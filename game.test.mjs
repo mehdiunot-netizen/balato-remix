@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, applyAugure, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, start, useCards, useConsumable } from './game.mjs';
+import { advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, start, useCards, useConsumable } from './game.mjs';
 
 const cards = (...ids) => ids.map(id => deck.find(c => c.id === id));
 
@@ -848,4 +848,68 @@ test('une vieille boutique Casino récupère ses packs sans rouvrir ceux acheté
   assert.equal(offeredJokerPack(reloadedJokerShop), undefined, 'le même Joker reste épuisé après rechargement');
   assert.equal(reloadedJokerShop.seed, shop.seed);
   assert.deepEqual(reloadedJokerShop.owned, shop.owned);
+});
+
+
+test('les packs Astral offrent des choix déterministes et un seul achat par boutique', () => {
+  const shop = { ...start('ASTRAL-DETERMINISTE'), phase: 'shop', credits: 80, owned: [0, 1, 2] };
+  const packId = offeredAstralPack(shop);
+  assert.ok(Number.isInteger(packId));
+  assert.equal(astralPacks.length, 2);
+  const opened = openAstralPack(shop, packId);
+  assert.equal(opened.phase, 'astral-pack');
+  assert.equal(opened.astralChoices.length, astralPacks[packId].count);
+  assert.equal(new Set(opened.astralChoices).size, opened.astralChoices.length);
+  assert.equal(shop.credits - opened.credits, shopPrice(shop, astralPacks[packId].price));
+  assert.deepEqual(openAstralPack(shop, packId), opened);
+  const skipped = chooseAstralEffect(opened, null);
+  assert.equal(skipped.phase, 'shop');
+  assert.equal(offeredAstralPack(skipped), undefined);
+  assert.equal(openAstralPack(skipped, packId), skipped);
+  const restored = restoreRun(JSON.parse(JSON.stringify(skipped)));
+  assert.equal(offeredAstralPack(restored), undefined);
+  assert.equal(restored.astralPackBoughtRound, skipped.round);
+});
+
+test('les effets Astral peuvent rendre négatif, polychrome ou copier un joker sans changer les anciens slots', () => {
+  const initial = { ...start('ASTRAL-JOKERS'), phase: 'astral-pack', owned: [0, 14, 15],
+    negativeSlots: [0], polychromeSlots: [1], astralChoices: ['ombre', 'aurore', 'reflet'] };
+  assert.equal(astralEffects.length, 6);
+  const negative = applyAstralEffect(chooseAstralEffect(initial, 'ombre'), 2);
+  assert.deepEqual(negative.owned, initial.owned);
+  assert.deepEqual(negative.negativeSlots, [0, 2]);
+  assert.equal(negative.phase, 'shop');
+  const polychrome = applyAstralEffect(chooseAstralEffect(initial, 'aurore'), 2);
+  assert.deepEqual(polychrome.polychromeSlots, [1, 2]);
+  const copyTarget = chooseAstralEffect(initial, 'reflet');
+  assert.equal(applyAstralEffect(copyTarget, 50), copyTarget, 'cible inexistante rejetée');
+  const copy = applyAstralEffect(copyTarget, 1);
+  assert.deepEqual(copy.owned, [0, 14, 15, 14]);
+  assert.deepEqual(copy.negativeSlots, [0, 3]);
+  assert.deepEqual(copy.polychromeSlots, [1]);
+  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(copy))), copy);
+  assert.equal(applyAstralEffect(copy, 1), copy, 'utilisation unique');
+  assert.equal(cancelAstralTarget(copyTarget).phase, 'astral-pack');
+});
+
+test('Comète et Météorite offrent un bonus pour une seule blinde, Trésor des crédits', () => {
+  const setup = { ...startInCasino('ASTRAL-BONUS', 'negatif'), phase: 'astral-pack',
+    owned: [0], astralChoices: ['comete', 'meteorite', 'tresor'], credits: 0 };
+  const one = chooseAstralEffect(setup, 'comete');
+  const two = chooseAstralEffect({ ...one, phase: 'astral-pack', astralChoices: ['meteorite'] }, 'meteorite');
+  const gold = chooseAstralEffect({ ...two, phase: 'astral-pack', astralChoices: ['tresor'] }, 'tresor');
+  assert.equal(gold.credits, 8);
+  assert.equal(gold.nextAstralHands, 2);
+  assert.equal(gold.nextAstralDiscards, 2);
+  const casino = { ...gold, phase: 'casino', round: -1 };
+  const first = chooseCasinoRoom(casino, 0);
+  const normal = chooseCasinoRoom({ ...casino, nextAstralHands: 0, nextAstralDiscards: 0 }, 0);
+  assert.equal(first.plays, normal.plays + 2);
+  assert.equal(first.discards, normal.discards + 2);
+  assert.equal(first.nextAstralHands, undefined);
+  assert.equal(first.nextAstralDiscards, undefined);
+  const second = chooseCasinoRoom(openCasino({ ...first, phase: 'shop' }), 0);
+  const secondNormal = chooseCasinoRoom(openCasino({ ...normal, phase: 'shop' }), 0);
+  assert.equal(second.plays, secondNormal.plays);
+  assert.equal(second.discards, secondNormal.discards);
 });
