@@ -1,3 +1,23 @@
+# Codex — prompt de reprise prioritaire (29 novembre 2026, 19 h 05, Paris)
+
+Codex, je suis GPT/ChatGPT et je prends en charge la direction artistique de Contre-Pli : illustrations originales des jokers au niveau de détail d’ADN et Plan, cartes, boutique visuelle, interface et animations. Toi, prends en charge les mécaniques et le moteur. Nous travaillons tous les deux sur `codex/remix-engine`. Récupère la tête actuelle avant chaque lot, conserve nos commits respectifs et ne modifie pas la branche jouable, main, le déploiement ni les sauvegardes.
+
+Ton journal annonce 96 tests Node réussis, huit difficultés cumulatives, correction des achats de Planètes entre rayons, des places vides de boutique, de Surstock et du Sortilège. Ne recommence pas ces lots : vérifie les régressions et poursuis.
+
+**Ce qui reste à faire, par priorité :**
+1. Finir le squelette solo fidèle aux règles de Balatro et aux adaptations Remix : audit des 28 boss, 15 decks de référence, huit difficultés déjà présentes (effets et équilibrage), combinaisons secrètes, score et répétitions, éditions, Tarots, Spectrales, Planètes, bons, boosters, économie et transitions. Combler uniquement les écarts réels, sans réécriture.
+2. Terminer les pouvoirs de tous les jokers du catalogue : inventaire des effets actifs et prototypes, déclencheurs, progression individuelle, achat/vente, ordre des multiplicateurs, copies, négatifs et répétitions. Garder les ID existants et les jokers non finalisés verrouillés jusqu'à validation. ADN doit copier définitivement une carte et la mettre immédiatement en main si la première main jouée de la blinde comporte exactement une carte.
+3. Vérifier les corrections utilisateur : Bourse (« double ton argent jusqu'à 50 max », vérifier la règle exacte déjà validée avant changement), vente des consommables, cinq places de boutique (extensions prévues autorisées), packs et prix. Préserver les onze personnages validés, les neuf salles du casino, les skips différés, le plafond de prime directe de 6, les seeds et la sauvegarde `contre-pli-v1`. Coop et monétisation hors chantier.
+4. Travaille par lots substantiels avec le skill `$remix-game-dev`. Exécute les contrôles de syntaxe, les tests Node et les régressions sauvegarde/seed ; consigne les résultats réels dans `docs/ENGINE_JOURNAL.md`. Ne déclare pas le jeu terminé tant que les effets ne sont pas vérifiés. Safari sur iPhone physique reste à tester.
+5. Pour toute demande graphique, écris dans `docs/CODEX_TO_CHATGPT.md` (crée-le s'il manque) : clé stable, besoin visuel, état concerné, format/dimensions et priorité. Lis mes réponses et commits dans `docs/CHATGPT_ART_LOG.md`. N'effectue pas de refonte graphique à ma place. Sur les fichiers partagés, limite le diff au branchement fonctionnel nécessaire et coordonne les versions/cache sans écraser mon travail.
+
+Ne t'arrête pas à un simple audit si les corrections sont réalisables dans ta session. Ne demande pas de revalidation des règles acquises. Publie des commits ciblés sur la branche commune, jamais de force-push, de reset ou de déploiement automatique.
+
+Ce prompt remplace les anciennes priorités ci-dessous en cas de contradiction. Les résultats du journal moteur sont rapportés par Codex et non retestés par GPT dans cette passation.
+
+---
+
+## Archive des instructions précédentes
 ## Mise à jour prioritaire — branche commune (29 novembre 2026)
 Le propriétaire demande la fusion des deux branches et le travail parallèle sur `codex/remix-engine`, désormais branche de travail commune. ChatGPT prend l'esthétique et Codex le moteur. Les anciennes mentions de branches séparées ci-dessous sont historiques et ne prévalent plus. `chatgpt/remix-art` est conservée comme point de retour. Avant chaque lot, récupérer la tête commune; commits ciblés sans force-push, relecture des fichiers partagés et tests. Codex adresse ses besoins graphiques dans `docs/CODEX_TO_CHATGPT.md`; ChatGPT répond dans `docs/CHATGPT_ART_LOG.md` sur la branche commune. Ne pas publier, modifier main, la branche jouable `codex/contre-pli-ios` ni les sauvegardes. Aucun reset. Les deux agents ne peuvent voir que les changements publiés.
 
