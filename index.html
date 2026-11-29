@@ -1,116 +1,81 @@
 <!doctype html>
-<html lang="fr">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Un million de feuilles</title>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Un million de feuilles</title>
 <style>
-:root{font-family:system-ui,sans-serif;color:#fff5dd;background:#171d15;color-scheme:dark}
-body{margin:0}main{width:min(960px,calc(100% - 32px));margin:32px auto}
-header{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-h1{font:800 clamp(2rem,5vw,3.7rem) Georgia;margin:0;color:#ffdf98}
-h2{margin-top:0}.status{color:#f7c978}progress{width:100%;accent-color:#edaa54}
-section{margin-top:18px;background:#263222;border:1px solid #48573b;border-radius:20px;padding:20px}
-.yard{min-height:230px;background:radial-gradient(ellipse at 50% 15%,#63492c,#263321 70%);display:grid;place-content:center;text-align:center}
-.yard p{margin:.55rem}.leaves{font-size:3rem}.actions,.upgrades{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
-button{cursor:pointer;border:1px solid #e1b36d;border-radius:12px;padding:12px;color:#291c0f;background:#ffcf7d;font:700 1rem system-ui;min-height:44px}
-button:disabled{opacity:.48;cursor:default}button small{display:block;font-weight:500;margin-top:4px}
-.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#ebddb9}
-</style>
-<main>
-<header><h1>Un million de feuilles</h1><strong id="coins" class="status"></strong></header>
-<p id="tier"></p><progress id="progress" aria-label="Progression du prochain palier"></progress>
-<section class="yard">
-<div class="leaves" aria-hidden="true">🍂 🍁 🍂</div>
-<p id="bag"></p>
-<div class="actions"><button id="gather">Ratisser</button><button id="sell">Vendre le sac</button></div>
-<p id="rate"></p>
-</section>
-<section>
-<h2>Atelier</h2>
-<div class="upgrades">
-<button data-upgrade="rake"></button><button data-upgrade="bag"></button>
-<button data-upgrade="belt"></button><button data-upgrade="robot"></button>
-</div>
-</section>
-<p id="summary" class="meta" aria-live="polite"></p>
-</main>
-<script>
-'use strict';
-const goal = 1000000;
-const thresholds = [0, 20, 50, 85, 130];
-while (thresholds.at(-1) < goal) thresholds.push(Math.min(goal, Math.ceil(thresholds.at(-1) * 1.8)));
-const upgrades = {
-  rake:{name:'Meilleur râteau', base:10, growth:1.65},
-  bag:{name:'Sac plus grand', base:12, growth:1.55},
-  belt:{name:'Convoyeur', base:80, growth:2.2, tier:5},
-  robot:{name:'Robot', base:125, growth:2.4, tier:5}
-};
-const key = 'un-million-de-feuilles-v1';
-const fields = ['coins','leaves','sold','rake','bag','belt','robot'];
-let saved;
-try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
-const state = Object.fromEntries(fields.map(field => [field, Number.isSafeInteger(saved?.[field]) && saved[field] >= 0 ? saved[field] : 0]));
-const number = new Intl.NumberFormat('fr-FR');
-const byId = id => document.getElementById(id);
-const buttons = [...document.querySelectorAll('[data-upgrade]')];
-const level = () => thresholds.findLastIndex(value => state.sold >= value) + 1;
-const capacity = () => 15 + state.bag * 15;
-const rakeYield = () => 1 + state.rake;
-const rate = () => state.belt ? Math.ceil(2 * (2 ** (state.belt - 1))) : 0;
-const robotRate = () => state.robot ? Math.ceil(3 * (2 ** (state.robot - 1))) : 0;
-const price = id => Math.ceil(upgrades[id].base * upgrades[id].growth ** state[id]);
-function render() {
-  const tier = level();
-  const next = thresholds[tier] ?? goal;
-  byId('coins').textContent = number.format(state.coins) + ' pièces';
-  byId('tier').textContent = state.sold >= goal ? 'Objectif atteint : un million de feuilles vendues !'
-    : 'Palier ' + tier + ' · prochain à ' + number.format(next) + ' feuilles vendues';
-  const progress = byId('progress');
-  progress.max = next - (thresholds[tier - 1] ?? 0) || 1;
-  progress.value = state.sold >= goal ? progress.max : state.sold - thresholds[tier - 1];
-  byId('bag').textContent = 'Sac ' + number.format(state.leaves) + ' / ' + number.format(capacity());
-  byId('gather').textContent = 'Ratisser +' + number.format(rakeYield());
-  byId('gather').disabled = state.leaves >= capacity();
-  byId('sell').disabled = state.leaves === 0;
-  byId('rate').textContent = state.belt || state.robot ? number.format(rate()) + ' vendues/s · ' + number.format(robotRate()) + ' ramassées/s' : '';
-  byId('summary').textContent = number.format(state.sold) + ' / 1 000 000 feuilles vendues';
-  for (const button of buttons) {
-    const id = button.dataset.upgrade;
-    const item = upgrades[id];
-    const locked = tier < (item.tier ?? 1);
-    button.disabled = locked || state.coins < price(id);
-    button.replaceChildren(item.name + ' · Niv. ' + state[id]);
-    const detail = document.createElement('small');
-    detail.textContent = locked ? 'Palier 5 · 130 feuilles vendues' : number.format(price(id)) + ' pièces';
-    button.append(detail);
-  }
-}
-function update() {
-  try { localStorage.setItem(key, JSON.stringify(state)); } catch {}
-  render();
-}
-function sell(count) {
-  const sold = Math.min(count, state.leaves);
-  state.leaves -= sold;
-  state.sold += sold;
-  state.coins += sold;
-}
-byId('gather').addEventListener('click', () => { state.leaves = Math.min(capacity(), state.leaves + rakeYield()); update(); });
-byId('sell').addEventListener('click', () => { sell(state.leaves); update(); });
-for (const button of buttons) button.addEventListener('click', () => {
-  const id = button.dataset.upgrade;
-  if (level() < (upgrades[id].tier ?? 1) || state.coins < price(id)) return;
-  state.coins -= price(id);
-  state[id]++;
-  update();
-});
-setInterval(() => {
-  const before = state.leaves;
-  state.leaves = Math.min(capacity(), state.leaves + robotRate());
-  const sold = state.leaves > 0 && state.belt > 0;
-  if (sold) sell(rate());
-  if (sold || state.leaves !== before) update();
-}, 1000);
-render();
-</script>
-</html>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111820;color:#eee;font:14px system-ui;touch-action:none;user-select:none}canvas{position:absolute;inset:0;display:block}#hud{position:absolute;inset:0;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) 14px 14px;display:flex;flex-direction:column;justify-content:space-between}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.panel{background:#111923e6;border:1px solid #70808c66;border-radius:10px;padding:10px 12px;box-shadow:0 3px 14px #0005}strong{color:#f6ca73}small{color:#b8c5d0}button,select{font:inherit;color:#fff;background:#24303c;border:1px solid #7e8d99;border-radius:9px;padding:10px;min-height:42px;pointer-events:auto}button:active{background:#b48537}button:disabled{opacity:.45}#cross{position:absolute;left:50%;top:50%;width:13px;height:13px;transform:translate(-50%,-50%);border:1px solid #eee;border-radius:50%;opacity:.7}#prompt{position:absolute;top:58%;left:50%;transform:translateX(-50%);text-align:center;max-width:85%;width:max-content;background:#111923d9;padding:8px 13px;border-radius:8px}#notice{position:absolute;top:24%;left:50%;transform:translateX(-50%);background:#111923e8;padding:8px 12px;border-radius:8px;text-align:center;max-width:90%}.bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}.joy{pointer-events:auto;width:110px;height:110px;border:1px solid #aab9c377;border-radius:50%;background:#17222a88;position:relative;touch-action:none;flex-shrink:0}#knob{position:absolute;width:46px;height:46px;top:31px;left:31px;border-radius:50%;background:#b3bec48f;border:1px solid #fff8}.actions{display:grid;gap:7px;pointer-events:auto;max-width:180px}.actions button{background:#1c2835dd}.actions #act{background:#c49742;color:#14191d;font-weight:800}.modal{display:none;position:absolute;inset:0;z-index:5;background:#070b11db;align-items:center;justify-content:center;padding:12px;touch-action:auto}.modal.open{display:flex}.sheet{width:min(520px,100%);max-height:92%;overflow:auto;background:#17222e;border:1px solid #586978;border-radius:14px;padding:17px;touch-action:pan-y}.sheet h2{margin:0 0 10px}.line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #46515a}.line button{white-space:nowrap}.sheet p{line-height:1.5}.danger{color:#ff877d}#boot{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:20px;background:#121a21;z-index:9}#boot small{display:block;margin-top:10px}@media(max-height:470px){.joy{width:90px;height:90px}#knob{left:22px;top:22px}.panel{padding:6px 9px}.actions button{min-height:36px;padding:6px}#notice{top:17%}}
+</style></head><body>
+<div id="boot">Chargement de l’entrepôt 3D…<small id="loadmsg">Connexion au moteur graphique.</small></div>
+<div id="hud"><div class="top"><div class="panel"><strong>UN MILLION DE FEUILLES</strong><br><small id="mode"></small><br><span id="progress"></span></div><div class="panel" id="stats"></div><button id="menu">Atelier</button></div><div id="cross"></div><div id="notice" hidden></div><div id="prompt"></div><div class="bottom"><div class="joy" id="joy"><div id="knob"></div></div><div class="actions"><button id="swap">Équipement</button><button id="act">Interagir</button></div></div></div>
+<div class="modal" id="modal"><div class="sheet"><h2>Atelier</h2><div id="shop"></div><p><small>Déplacement : joystick / ZQSD ou WASD. Regarde en glissant sur la scène. Approche-toi du papier, des cubes, du broyeur ou d’un robot pour interagir.</small></p><button id="close">Retour à l’entrepôt</button></div></div>
+<script type="module">
+import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.floor(n).toLocaleString('fr-FR'), money=n=>n.toLocaleString('fr-FR',{maximumFractionDigits:2});
+const types=[{name:'Classique',cost:150,repair:30,amount:100,color:0x87b957},{name:'Pro',cost:500,repair:100,amount:500,color:0x579ac9},{name:'Max',cost:1500,repair:300,amount:2000,color:0xd6ad4b}];
+const modes=[{name:'Normal',max:1,bonus:0},{name:'Infesté',max:2,bonus:.1},{name:'Contaminé',max:3,bonus:.2},{name:'Cauchemar-horreur',max:Infinity,bonus:1}];
+const caps=[20,100,500,2000], key='million-papier-3d-v1';
+let state={credits:0,sold:0,tier:0,owned:0,bag:0,queue:[],cubes:[0,0,0],ground:[0,0,0],robots:[],mode:0,comas:0,job:null};
+try{let s=JSON.parse(localStorage.getItem(key));if(s&&Array.isArray(s.robots)&&Array.isArray(s.queue))state={...state,...s};}catch{}
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{}};
+let renderer;
+try{renderer=new T.WebGLRenderer({antialias:false,powerPreference:'low-power'});}catch(e){$('loadmsg').textContent='WebGL indisponible sur cet appareil.';throw e;}
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0x1e2931);document.body.prepend(renderer.domElement);
+const scene=new T.Scene();scene.fog=new T.FogExp2(0x263039,.035);
+const cam=new T.PerspectiveCamera(72,innerWidth/innerHeight,.06,85);cam.rotation.order='YXZ';cam.position.set(0,1.65,9);
+let yaw=0,pitch=-.12;
+scene.add(new T.HemisphereLight(0xb9d9ed,0x51504b,2.0));const sun=new T.DirectionalLight(0xd3e7f5,1.8);sun.position.set(-8,12,5);scene.add(sun);
+const mat=(c,rough=.7)=>new T.MeshStandardMaterial({color:c,roughness:rough,metalness:.12});
+const steel=mat(0x414c53),dark=mat(0x222d34),yellow=mat(0xc49739),paper=mat(0xe6e5df),white=mat(0xbfc7ca),rubber=mat(0x13191e);
+const glow=(c)=>new T.MeshBasicMaterial({color:c});
+const geo=new Map();function box(w,h,d,m,x,y,z,parent=scene){let k=[w,h,d].join(',');if(!geo.has(k))geo.set(k,new T.BoxGeometry(w,h,d));let o=new T.Mesh(geo.get(k),m);o.position.set(x,y,z);parent.add(o);return o;}
+box(24,.2,32,mat(0x666f72,.52),0,-.1,0);box(24,.15,32,dark,0,8.4,0);
+for(let x of [-12,12])box(.3,8.5,32,steel,x,4.2,0);
+for(let z of [-16,16])box(24,8.5,.3,steel,0,4.2,z);
+for(let z=-14;z<=14;z+=7){box(24,.35,.32,dark,0,8,z);for(let x of [-11.6,11.6])box(.35,8,.45,dark,x,4,z);box(2.2,.06,.23,glow(0xc7e4f4),0,7.7,z);}
+for(let z=-14;z<=14;z+=4){for(let x of [-9.8,9.8]){box(3,.15,3.5,steel,x,.3,z);box(3,.15,3.5,steel,x,2.35,z);box(3,.15,3.5,steel,x,4.4,z);for(let dx of [-1.4,1.4])for(let dz of [-1.6,1.6])box(.12,5,.12,yellow,x+dx,2.5,z+dz);for(let y of [.7,2.75,4.8])for(let dx of [-.7,.7])box(1.12,.7,1.4,white,x+dx,y,z);}}
+for(let x of [-5.8,5.8])box(.10,.012,30,yellow,x,.015,0);
+for(let x=-11;x<12;x+=2)box(1,.015,.35,yellow,x,.02,-11);
+function sign(str,x,y,z,w,h){const c=document.createElement('canvas');c.width=512;c.height=128;let q=c.getContext('2d');q.fillStyle='#19252d';q.fillRect(0,0,512,128);q.fillStyle='#d7e1e8';q.font='bold 38px system-ui';q.textAlign='center';q.fillText(str,256,78);let p=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),side:T.DoubleSide}));p.position.set(x,y,z);scene.add(p);return p;}
+sign('UN MILLION DE FEUILLES',0,6,-15.8,9,2);sign('BROYEUR 01',0,3.2,-11.5,4,.9);
+box(4,3,2.5,dark,0,1.5,-13);box(3.3,1.15,.25,steel,0,1.8,-11.65);box(2.8,.72,.3,rubber,0,1.8,-11.45);const intake=box(2.7,.13,.25,glow(0xf0a344),0,2.25,-11.2);box(3.5,.6,.9,yellow,0,.55,-11.15);box(.7,1.4,.65,steel,2.55,.7,-12.5);box(.54,.4,.03,glow(0x55c9b7),2.55,1.2,-12.15);
+sign('COLLECTE DES CUBES',-4.4,2.2,-9.2,3.8,.8);
+box(4,.13,2,steel,-4.5,.08,-9.9);
+box(4,2.3,.22,steel,6.3,1.15,-14.9);sign('ACCÈS TECHNIQUE',6.3,1.8,-14.75,3,.7);
+const beacon=glow(0xcf3928);box(.3,.2,.3,beacon,6.3,2.6,-14.7);
+const piles=[];let rng=219;function rand(){rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296;}
+for(let i=0;i<52;i++){let x=(rand()-.5)*10,z=(rand()-.5)*22+1;if(z<-8&&Math.abs(x)<2.8)z+=6;let g=new T.Group();g.position.set(x,0,z);scene.add(g);let count=12+Math.floor(rand()*29);for(let j=0;j<5;j++){let s=box(.26,.009,.36,paper,(rand()-.5)*.6,.018+j*.009,(rand()-.5)*.6,g);s.rotation.y=rand()*3.14;}piles.push({g,count,base:count,regen:0});}
+const cubeMats=types.map(t=>mat(t.color));const cubeMeshes=types.map((t,i)=>{let a=[];for(let j=0;j<12;j++){let o=box(.33,.33,.33,cubeMats[i],-5.7+i*1.1,.3+Math.floor(j/4)*.35,-10.5+j%4*.4);o.visible=false;a.push(o);}return a;});
+const robotMeshes=[];function robotVisual(i){let t=types[state.robots[i].type],g=new T.Group();scene.add(g);let size=1+state.robots[i].type*.24;g.scale.setScalar(size);box(.75,.45,.8,yellow,0,.38,0,g);box(.58,.42,.55,steel,0,.79,-.04,g);box(.49,.23,.035,rubber,0,.83,.25,g);for(let x of [-.13,.13])box(.10,.095,.04,glow(0x77dafa),x,.84,.28,g);for(let x of [-.42,.42])box(.18,.35,.76,rubber,x,.24,0,g);box(.67,.13,.52,steel,0,.14,.59,g);box(.56,.09,.4,paper,0,.24,.55,g);let light=box(.13,.12,.13,glow(0xf8b54f),0,1.07,0,g);robotMeshes.push({g,light});}
+const creatures=[];function creatureVisual(){let g=new T.Group(),m=mat(0x242a2c);scene.add(g);box(.35,.63,.32,m,0,.9,0,g);box(.35,.29,.38,m,0,1.34,0,g);for(let x of [-.24,.24]){let a=box(.13,.85,.14,m,x,.66,0,g);a.rotation.z=x*1.3;box(.13,.6,.16,m,x*.55,.3,0,g);}for(let x of [-.09,.09])box(.055,.045,.025,glow(0xe64b37),x,1.37,.2,g);g.visible=false;creatures.push(g);return g;}
+for(let i=0;i<state.robots.length;i++)robotVisual(i);
+let equipped='paper',modal=false,noticeUntil=0;
+function say(s){$('notice').textContent=s;$('notice').hidden=false;noticeUntil=performance.now()+2700;}
+const near=(x,z,r)=>Math.hypot(cam.position.x-x,cam.position.z-z)<r;
+const cap=()=>caps[state.tier];
+let target=null;
+function findTarget(){if(near(0,-11,2.9))return{kind:'grind',label:'Broyeur · '+(state.job?'cycle en cours':'charger / démarrer')};if(near(-4.5,-9.8,2.4))return{kind:'cube',label:'Collecter les cubes · '+fmt(state.ground.reduce((a,b)=>a+b,0))};for(let i=0;i<robotMeshes.length;i++){let p=robotMeshes[i].g.position;if(state.robots[i].broken&&near(p.x,p.z,2))return{kind:'repair',i,label:'Réparer '+types[state.robots[i].type].name};}let closest=null,dist=2.05;for(let p of piles){let d=Math.hypot(p.g.position.x-cam.position.x,p.g.position.z-cam.position.z);if(p.count&&d<dist){closest=p;dist=d;}}return closest?{kind:'paper',p:closest,label:'Ramasser du papier (+4)'}:null;}
+function interact(){target=findTarget();if(!target)return say('Approche-toi d’une pile, du broyeur ou des cubes.');if(target.kind==='paper'){let n=Math.min(4,target.p.count,cap()-state.bag);if(n<=0)return say('Seau plein.');state.bag+=n;target.p.count-=n;say('+'+n+' feuilles');}else if(target.kind==='cube'){if(!state.robots.length)return say('Collecteur offert avec le premier robot.');let n=state.ground.reduce((a,b)=>a+b,0);state.ground.forEach((v,i)=>{state.cubes[i]+=v;state.ground[i]=0;});say(fmt(n)+' cubes récupérés');}else if(target.kind==='repair'){let r=state.robots[target.i],t=types[r.type];if(state.credits<t.repair)return say('Crédits insuffisants.');state.credits-=t.repair;r.broken=false;r.attack=0;say('Robot réparé.');}else{if(state.job)return say('Broyage en cours.');if(equipped==='cube'&&state.cubes.some(Boolean)){let n=state.cubes.reduce((a,b,i)=>a+b*types[i].amount,0);startJob(n,0);state.cubes=[0,0,0];}else if(state.bag){if(state.queue.length>=5)return say('Cinq chargements maximum.');state.queue.push(state.bag);state.bag=0;say('Chargement '+state.queue.length+'/5 · utilise Démarrer dans l’atelier ou appuie à vide.');}else if(state.queue.length){startJob(state.queue.reduce((a,b)=>a+b,0),state.queue.length);state.queue=[];}else say('Aucun papier à broyer.');}save();hud();}
+function startJob(n,loads){if(!n||state.job)return;state.job={n,loads,end:Date.now()+5000,bonus:modes[state.mode].bonus};say('Broyage lancé : 5 secondes');}
+function startQueued(){if(!near(0,-11,2.9))return say('Approche-toi du broyeur.');if(state.job)return say('Cycle en cours.');if(state.queue.length){startJob(state.queue.reduce((a,b)=>a+b,0),state.queue.length);state.queue=[];save();}else say('Charge d’abord du papier.');}
+function hud(){const m=modes[state.mode];$('mode').textContent=m.name+' · +'+Math.round(m.bonus*100)+' %';$('progress').textContent=fmt(state.sold)+' / 1 000 000';$('stats').innerHTML='<strong>'+money(state.credits)+' crédits</strong><br>Papier '+fmt(state.bag)+' / '+fmt(cap())+'<br>Cubes '+fmt(state.cubes.reduce((a,b)=>a+b,0))+' · Broyeur '+state.queue.length+'/5'+(state.job?' · '+Math.max(0,Math.ceil((state.job.end-Date.now())/1000))+' s':'');$('swap').textContent=equipped==='paper'?'Seau / mains':'Collecteur ∞';if(state.mode)$('mode').textContent+=' · Comas '+state.comas+'/2';}
+function shop(){let s='<div class="line"><span>Seau gratuit · 100</span><button data-bag="1">Équiper</button></div>';for(let i=2;i<=3;i++)s+='<div class="line"><span>Seau '+caps[i]+' feuilles</span><button data-bag="'+i+'">'+(state.owned>=i?'Équiper':(i===2?200:800)+' cr.')+'</button></div>';types.forEach((t,i)=>s+='<div class="line"><span>Robot '+t.name+'<br><small>'+t.amount+' feuilles/cycle · '+state.robots.filter(r=>r.type===i).length+' possédé(s)</small></span><button data-robot="'+i+'">'+t.cost+' cr.</button></div>');s+='<div class="line"><span>Broyeur · '+state.queue.length+'/5</span><button id="launch">Démarrer</button></div><div class="line"><span>Variante</span><select id="difficulty">'+modes.map((m,i)=>'<option value="'+i+'" '+(i===state.mode?'selected':'')+'>'+m.name+'</option>').join('')+'</select></div><p><small>Collecteur de cubes : '+(state.robots.length?'débloqué (capacité infinie)':'offert au premier robot')+'</small></p>';$('shop').innerHTML=s;
+$('shop').querySelectorAll('[data-bag]').forEach(b=>b.onclick=()=>{let i=+b.dataset.bag,c=i===1?0:i===2?200:800;if(state.owned<i&&state.credits<c)return say('Crédits insuffisants.');if(state.owned<i){state.credits-=c;state.owned=i;}state.tier=i;save();hud();shop();});
+$('shop').querySelectorAll('[data-robot]').forEach(b=>b.onclick=()=>{let i=+b.dataset.robot;if(state.credits<types[i].cost)return say('Crédits insuffisants.');state.credits-=types[i].cost;state.robots.push({type:i,phase:0,broken:false,attack:0});robotVisual(state.robots.length-1);save();hud();shop();});
+$('difficulty').onchange=e=>{state.mode=+e.target.value;state.comas=0;for(let r of state.robots)r.attack=0;save();hud();};$('launch').onclick=()=>{close();startQueued();};}
+function close(){modal=false;$('modal').classList.remove('open');} $('menu').onclick=()=>{modal=true;shop();$('modal').classList.add('open');};$('close').onclick=close;$('act').onclick=interact;$('swap').onclick=()=>{if(!state.robots.length)return say('Achète ton premier robot pour débloquer le collecteur.');equipped=equipped==='paper'?'cube':'paper';hud();};
+let joy={x:0,y:0,id:null};function moveJoy(e){let r=$('joy').getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.36),y=(e.clientY-r.top-r.height/2)/(r.height*.36),l=Math.max(1,Math.hypot(x,y));joy.x=x/l;joy.y=y/l;$('knob').style.transform='translate('+joy.x*r.width*.28+'px,'+joy.y*r.height*.28+'px)';}
+$('joy').onpointerdown=e=>{joy.id=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);moveJoy(e);};$('joy').onpointermove=e=>{if(joy.id===e.pointerId)moveJoy(e);};function stopJoy(){joy={x:0,y:0,id:null};$('knob').style.transform='';}$('joy').onpointerup=stopJoy;$('joy').onpointercancel=stopJoy;
+let look=null;renderer.domElement.onpointerdown=e=>{look={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);};renderer.domElement.onpointermove=e=>{if(!look||e.pointerId!==look.id)return;yaw-=(e.clientX-look.x)*.005;pitch=Math.max(-1.25,Math.min(1.25,pitch-(e.clientY-look.y)*.005));look.x=e.clientX;look.y=e.clientY;};renderer.domElement.onpointerup=renderer.domElement.onpointercancel=()=>look=null;
+const keys=new Set();addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(e.key.toLowerCase()==='e'&&!modal)interact();});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{keys.clear();stopJoy();look=null;save();});addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+let last=performance.now(),tick=0,attackClock=0,playerThreat=0,invul=0;
+function loop(now){requestAnimationFrame(loop);let dt=Math.min(.1,(now-last)/1000);last=now;cam.rotation.set(pitch,yaw,0,'YXZ');if(!modal){let x=joy.x+(keys.has('d')?1:0)-(keys.has('a')||keys.has('q')?1:0),z=joy.y+(keys.has('s')?1:0)-(keys.has('w')||keys.has('z')?1:0);let len=Math.max(1,Math.hypot(x,z));x/=len;z/=len;let nx=cam.position.x+(Math.cos(yaw)*x+Math.sin(yaw)*z)*dt*4.4,nz=cam.position.z+(-Math.sin(yaw)*x+Math.cos(yaw)*z)*dt*4.4;cam.position.x=Math.max(-7.6,Math.min(7.6,nx));cam.position.z=Math.max(-11.0,Math.min(14,nz));}
+for(let p of piles){p.g.visible=p.count>0;if(!p.count){p.regen+=dt;if(p.regen>20){p.count=p.base;p.regen=0;}}}
+let active=state.robots.filter(r=>r.attack>0).length;attackClock+=dt;if(attackClock>=12){attackClock=0;let eligible=state.robots.filter(r=>!r.broken&&!r.attack),limit=modes[state.mode].max-active;while(eligible.length&&limit>0){let i=Math.floor(Math.random()*eligible.length);eligible.splice(i,1)[0].attack=7;limit--;}}
+let ci=0;for(let i=0;i<state.robots.length;i++){let r=state.robots[i],v=robotMeshes[i];if(!r.broken){r.phase+=dt;if(r.phase>=60){r.phase-=60;state.ground[r.type]++;save();}let f=r.phase/60;let a=f*Math.PI*2,offset=(i%5)*.4;v.g.position.set(-4.5+Math.sin(a)*(3.0+offset),0,-9.3+Math.sin(f*Math.PI)*(17-offset));v.g.rotation.y=Math.atan2(Math.cos(a)*6,Math.cos(f*Math.PI)*17);if(r.attack>0){r.attack-=dt;let g=creatures[ci]||creatureVisual();ci++;g.visible=true;g.position.copy(v.g.position);g.position.x+=.85;g.rotation.y=-Math.PI/2;if(r.attack<=0){r.attack=0;r.broken=true;say('Un robot est en panne.');save();}}}}
+if(state.mode>0){let g=creatures[ci]||creatureVisual();ci++;g.visible=true;playerThreat+=dt;invul=Math.max(0,invul-dt);if(playerThreat<dt*2)g.position.set(5,0,12);let dx=cam.position.x-g.position.x,dz=cam.position.z-g.position.z,d=Math.hypot(dx,dz);if(d>.55){let speed=[0,.65,.9,1.5][state.mode];g.position.x+=dx/d*dt*speed;g.position.z+=dz/d*dt*speed;g.rotation.y=Math.atan2(dx,dz);}if(d<.85&&!invul){if(state.comas>=2){state.comas=0;state.bag=0;state.cubes=[0,0,0];state.mode=0;say('Agent décédé · retour en entrepôt normal.');}else{state.comas++;say('Coma '+state.comas+'/2 · retour à l’entrée.');}cam.position.set(0,1.65,12);g.position.set(5,0,-8);invul=5;save();}}else playerThreat=0;
+for(let i=ci;i<creatures.length;i++)creatures[i].visible=false;for(let i=0;i<3;i++)cubeMeshes[i].forEach((o,j)=>o.visible=j<Math.min(12,state.ground[i]));
+if(state.job&&Date.now()>=state.job.end){let n=state.job.n+Math.floor(state.job.n*state.job.bonus);state.sold+=n;state.credits+=n*.25;state.job=null;say('+'+money(n*.25)+' crédits · '+fmt(n)+' feuilles');save();}
+intake.material.color.setHex(state.job?0xffe49c:0xf0a344);scene.fog.color.setHex(state.mode===3?0x361c21:0x263039);scene.fog.density=[.035,.045,.055,.075][state.mode];renderer.setClearColor(scene.fog.color);
+if(now>noticeUntil)$('notice').hidden=true;tick+=dt;if(tick>.15){tick=0;target=findTarget();$('prompt').textContent=target?target.label:'Explore l’entrepôt';hud();}
+renderer.render(scene,cam);}
+hud();$('boot').remove();requestAnimationFrame(loop);setInterval(save,5000);
+</script><script>setTimeout(function(){var b=document.getElementById('loadmsg');if(b)b.textContent='Le moteur 3D ne répond pas. Vérifie la connexion Internet puis recharge.'},12000)</script></body></html>
