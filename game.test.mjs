@@ -952,7 +952,7 @@ test('les Bons de boutique sont déterministes, uniques et conservés', () => {
   assert.equal(next.voucherBoughtRound, shop.round);
   assert.equal(voucherOffer(next), undefined);
   assert.equal(buyVoucher(next, offered.id), next);
-  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(next)).vouchers), next.vouchers);
+  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(next))).vouchers, next.vouchers);
 });
 
 test('les Bons modifient les prix, les relances et la capacité de consommables', () => {
