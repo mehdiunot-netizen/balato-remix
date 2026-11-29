@@ -64,7 +64,8 @@ const neutralBonus = () => [0, 0, 1];
 const markFor = (rarity, kind) => kind === 'scored' ? '✦' : kind === 'held' ? '◆' :
   rarity === 'legendary' ? '★' : rarity === 'rare' ? '✷' : '◇';
 // First audited passive batch; complex effects remain locked behind prototype.
-export const playableBalatroKeys = new Set(['balatro-joker', 'jolly', 'zany', 'mad', 'crazy', 'droll', 'sly', 'wily', 'clever', 'devious', 'crafty', 'half-joker', 'blackboard', 'flower-pot', 'seeing-double', 'duo', 'trio', 'family', 'order', 'tribe']);
+export const playableBalatroKeys = new Set(['balatro-joker', 'jolly', 'zany', 'mad', 'crazy', 'droll', 'sly', 'wily', 'clever', 'devious', 'crafty', 'half-joker', 'blackboard', 'flower-pot', 'seeing-double', 'duo', 'trio', 'family', 'order', 'tribe',
+  'banner', 'mystic-summit', 'abstract', 'blue-joker', 'bull', 'bootstraps', 'stencil', 'swashbuckler', 'card-sharp', 'supernova', 'erosion', 'misprint', 'acrobat', 'baseball-card', 'steel-joker', 'stone-joker', 'drivers-license', 'loyalty-card', 'greedy', 'lusty', 'wrathful', 'gluttonous', 'even-steven', 'odd-todd', 'fibonacci', 'scholar', 'scary-face', 'smiley-face', 'walkie-talkie', 'arrowhead', 'onyx-agate', 'triboulet', 'photograph', 'baron', 'shoot-the-moon', 'raised-fist', 'hanging-chad', 'hack', 'sock-buskin', 'dusk', 'mime', 'blueprint', 'brainstorm']);
 const contrePliNames = {
   'balatro-joker': 'Le Saltimbanque',
   'jolly': 'Rire complice',
