@@ -54,7 +54,7 @@ test('huit mises, contraintes des boss, boutique et victoire', () => {
     const id = state.offers[0];
     assert.equal(buy({ ...state, credits: 0 }, id).credits, 0);
     const next = buy(state, id);
-    if (state.owned.length < 5) {
+    if (state.owned.length < 5 && state.credits >= shopPrice(state,jokers[id].price)) {
       assert.equal(next.owned.length, state.owned.length + 1);
       assert.ok(next.credits < state.credits);
       assert.equal(buy(next, id), next);

@@ -140,3 +140,5 @@ Le propriétaire a validé ces grandes orientations : **ne pas redemander une va
 
 ## 29 novembre 2026 — économie de victoire
 - Récompense directe : petite/grosse/boss 3/4/5 crédits, +1 par main non utilisée, plafond 6 ; intérêt séparé 1 par tranche de 5 crédits détenus au moment de la victoire, plafond 5 ; Ducat et skips boss distincts. Choix de barème classique pour respecter le plafond validé. Anciennes parties sans seed conservent l'ancien barème ; les soldes existants restent intacts. Détail affiché en boutique. Un test ajouté et deux attentes de l'ancien barème actualisées. Cache 80. CI et iPhone à vérifier.
+
+- CI v80 initiale : 69/70, l'achat automatique de la première offre dans le test de progression n'était plus nécessairement abordable après le nouveau barème ; le scénario vérifie maintenant l'achat uniquement si le prix est couvert et le refus sinon. Aucun changement supplémentaire au moteur. CI de correction à vérifier.
