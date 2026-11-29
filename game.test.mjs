@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bossCatalogue, bossDebuffsCard, advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, blindPayout, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
+import { bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossCatalogue, bossDebuffsCard, advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, blindPayout, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
 
 const cards = (...ids) => ids.map(id => deck.find(c => c.id === id));
 
@@ -1288,7 +1288,7 @@ test('Cascadeur et Troubadour modifient la prochaine distribution',()=>{
 test('nouveau catalogue boss déterministe et compatible avec anciennes sauvegardes',()=>{
  const run=startInCasino('BOSSES');
  const choices=casinoBoard(run).filter(x=>x.column===2);
- assert.equal(bossCatalogue.length,21);
+ assert.equal(bossCatalogue.length,28);
  assert.equal(new Set(choices.map(x=>x.blind.key)).size,3);
  assert.deepEqual(choices,casinoBoard(restoreRun(JSON.parse(JSON.stringify(run)))).filter(x=>x.column===2));
  const {bossRulesVersion,...old}=run;
@@ -1339,4 +1339,33 @@ test('boss crédits, cartes déjà jouées, crochet et serpent',()=>{
  assert.equal(next.hand.filter(c=>hand.slice(2).some(h=>h.id===c.id)).length,4);
  const serpent=bossRun('serpent',{hand});
  assert.equal(useCards(serpent,ids,'discard').pile.length,serpent.pile.length-3);
+});
+
+test('les cinq boss finaux sont accessibles et seules leurs règles sont appliquées',()=>{
+ const run={...startInCasino('FINALE'),round:20};
+ const choices=casinoBoard(run).filter(x=>x.column===2);
+ assert.equal(choices.length,3);assert.ok(choices.every(x=>x.blind.final));
+ assert.ok(choices.every(x=>x.blind.plays===undefined&&x.blind.size===undefined&&x.blind.discards===undefined));
+});
+test('boss cartes cachées et cloche : effet persistant et sélection forcée',()=>{
+ const hand=cards('♥10','♠10','♣2','♦3','♠4','♣5','♦6','♣7');
+ let s=bossRun('fish',{hand});
+ const n=useCards(s,['♥10'],'play');
+ assert.equal(n.bossHiddenIds.length,1);assert.ok(bossHiddenCard(n,n.hand.at(-1)));
+ s=bossRun('bell',{hand,bossForcedId:'♥10'});
+ assert.equal(bossForcedCard(s),'♥10');
+ assert.equal(useCards(s,['♠10'],'play'),s);
+ const next=useCards(s,['♥10'],'discard');
+ assert.ok(next.hand.some(c=>c.id===bossForcedCard(next)));
+});
+test('boss cœur écarlate : joker et édition neutralisés, alternance déterministe',()=>{
+ const hand=cards('♥10','♠10');
+ let s=bossRun('heart',{hand,owned:[0,1],bossDisabledSlot:0,polychromeSlots:[0]});
+ assert.equal(bossDisabledJoker(s),0);
+ assert.equal(previewHand(s,hand).chips,35);
+ assert.equal(previewHand(s,hand).mult,5);
+ const next=useCards(s,hand.map(c=>c.id),'play');
+ assert.equal(bossDisabledJoker(next),1);
+ assert.equal(bossHiddenJokers(bossRun('acorn',{owned:[0,1]})),true);
+ assert.equal(bossDisabledJoker(reorderJoker(s,0,1)),1);
 });

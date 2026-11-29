@@ -1,4 +1,4 @@
-import { bossDebuffsCard, advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=46';
+import { bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossDebuffsCard, advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=47';
 import { jokerArtwork } from './joker-art.mjs?v=5';
 
 const game = document.querySelector('#game');
@@ -142,7 +142,7 @@ function persist() {
 
 /* Keep the chosen visual order even when cards are selected or replaced. */
 function displayedHand(run) {
-  const sorted = [...run.hand].sort((a, b) => b.rank - a.rank || a.suit.localeCompare(b.suit));
+  const sorted = run.hand.some(c=>bossHiddenCard(run,c))?[...run.hand]:[...run.hand].sort((a, b) => b.rank - a.rank || a.suit.localeCompare(b.suit));
   const lookup = new Map(sorted.map(card => [card.id, card]));
   const order = (run.handOrder ?? []).filter(id => lookup.has(id));
   for (const card of sorted) if (!order.includes(card.id)) order.push(card.id);
@@ -165,7 +165,9 @@ function render(focus, scored = false) {
   const casinoChoices = state.phase === 'casino' ? casinoOffers(state) : [];
   const casinoTiles = state.phase === 'casino' ? casinoBoard(state) : [];
   const playCards = state.phase === 'play' ? displayedHand(state) : [];
-  const playPreview = state.phase === 'play' && selected.size
+  const forced=bossForcedCard(state);
+  if(forced)selected.add(forced);
+  const playPreview = state.phase === 'play' && selected.size && !playCards.some(c=>bossHiddenCard(state,c)) && !bossHiddenJokers(state)
     ? previewHand(state, playCards.filter(card => selected.has(card.id))) : null;
   const blind = state.phase === 'casino' ? casinoChoices[0]?.blind : blindFor(state);
   const activations = state.last?.steps?.filter(step => step.id !== undefined) ?? [];
@@ -176,16 +178,18 @@ function render(focus, scored = false) {
     const fanAngle = state.owned.length === 1 ? 0 : Math.round(spread * Math.min(15, 3 + state.owned.length * 1.1) * 10) / 10;
     const fanDrop = state.owned.length === 1 ? 0 : Math.round(Math.pow(Math.abs(spread), 1.45) * 8);
     const { mark, name } = jokers[id];
+    const hidden=bossHiddenJokers(state), disabled=bossDisabledJoker(state)===index;
     const activation = activations.findIndex(step => step.slot === undefined ? step.id === id : step.slot === index);
     const pulse = scored && activation >= 0;
     const negative = state.negativeSlots?.includes(index);
     const polychrome = state.polychromeSlots?.includes(index);
     return `<li class="joker-stack-card${pulse ? ' triggered' : ''}${negative ? ' negative-joker' : ''}${polychrome ? ' polychrome-joker' : ''} reorderable-joker${state.phase === 'shop' ? ' draggable-joker' : ''}" data-joker-slot="${index}" style="--joker-order:${index};--fan-angle:${fanAngle}deg;--fan-drop:${fanDrop}px">
       <button type="button" class="joker-card-face illustrated-joker" data-joker-info="${index}"
-        aria-label="${name}${negative ? ', négatif' : ''}${polychrome ? ', polychrome' : ''} : voir les détails ou faire glisser pour vendre">
+        aria-label="${hidden?'Joker retourné':name}${disabled?', neutralisé':''}${!hidden&&negative ? ', négatif' : ''}${!hidden&&polychrome ? ', polychrome' : ''} : voir les détails ou faire glisser pour vendre">
         <span class="joker-card-top" aria-hidden="true">✦ <span>${index + 1}</span></span>
-        ${jokerPortrait(id, mark)}
-        ${negative ? '<span class="joker-card-edition" aria-hidden="true">NÉG.</span>' : ''}
+        ${hidden?'<span style="display:grid;place-items:center;font-size:2em;height:100%">✦</span>':jokerPortrait(id,mark)}
+        ${disabled?'<span aria-label="Joker neutralisé" style="position:absolute;inset:20%;color:#e33;font-size:2em;pointer-events:none">×</span>':''}
+        ${!hidden&&negative ? '<span class="joker-card-edition" aria-hidden="true">NÉG.</span>' : ''}
         ${polychrome ? '<span class="joker-card-edition rainbow" aria-hidden="true">POLY.</span>' : ''}
       </button>
     </li>`;
@@ -214,6 +218,7 @@ function render(focus, scored = false) {
         <div class="hand-info"><h3>Votre main</h3></div>
         <div class="cards" style="--adaptive-card-width:calc(${(100 / cards.length).toFixed(4)}% + ${((cards.length - 1) / cards.length * 10).toFixed(3)}px)">${cards.map((card, i) => {
           const rank = faces[card.rank] || card.rank;
+          if(bossHiddenCard(state,card))return `<button class="card" data-card="${card.id}" aria-label="Carte retournée" aria-pressed="${selected.has(card.id)}" style="background:#27394c;color:#f5d68b"><span style="font-size:2em">✦</span></button>`;
           return `<button class="card ${'♥♦'.includes(card.suit) ? 'red' : ''} ${card.augure || ''}" data-card="${card.id}" style="--tilt:${(i - (cards.length - 1) / 2) * 1.65}deg;--arc:${Math.abs(i - (cards.length - 1) / 2) * 1.7}px"
             aria-label="${court[card.rank] || (card.rank === 14 ? 'As' : rank)} de ${names[card.suit]}${card.augure ? ' · ' + augures[card.augure].name : ''}" aria-pressed="${selected.has(card.id)}"
             aria-disabled="${selected.size === 5 && !selected.has(card.id)}">
@@ -1055,9 +1060,9 @@ game.addEventListener('click', event => {
     if (!Number.isInteger(slot) || slot < 0 || slot >= state.owned.length) return;
     const id = state.owned[slot];
     const joker = jokers[id];
-    document.querySelector('#joker-dialog-art').innerHTML = jokerPortrait(id, joker.mark);
-    document.querySelector('#joker-dialog-title').textContent = joker.name;
-    document.querySelector('#joker-dialog-text').textContent = joker.text;
+    document.querySelector('#joker-dialog-art').innerHTML = bossHiddenJokers(state)?'✦':jokerPortrait(id, joker.mark);
+    document.querySelector('#joker-dialog-title').textContent = bossHiddenJokers(state)?'Joker retourné':joker.name;
+    document.querySelector('#joker-dialog-text').textContent = bossHiddenJokers(state)?'Identité cachée par le boss.':joker.text;
     const editions = [
       state.negativeSlots?.includes(slot) ? 'Négatif : aucune place utilisée' : '',
       state.polychromeSlots?.includes(slot) ? 'Polychrome : ×1,5 au multiplicateur final' : '',
@@ -1080,7 +1085,7 @@ game.addEventListener('click', event => {
     return;
   }
   if (card) {
-    if (selected.has(card)) selected.delete(card);
+    if (selected.has(card)&&card!==bossForcedCard(state)) selected.delete(card);
     else if (selected.size < 5) selected.add(card);
     render('[data-card="' + card + '"]');
     return;
@@ -1108,6 +1113,7 @@ game.addEventListener('click', event => {
   }
 
   if (action === 'deck-view') {
+    if(state.hand.some(c=>bossHiddenCard(state,c)))return;
     const fullDeck = deckFor(state);
     const inHand = new Set((state.hand ?? []).map(card => card.id));
     const inDraw = new Set((state.pile ?? []).map(card => card.id));
@@ -1162,7 +1168,7 @@ game.addEventListener('click', event => {
   }
 
   if (action === 'sort-value' || action === 'sort-suit') {
-    if (state.phase !== 'play') return;
+    if (state.phase !== 'play'||state.hand.some(c=>bossHiddenCard(state,c))) return;
     const suits = ['♠', '♥', '♣', '♦'];
     const ordered = [...state.hand].sort((a, b) => action === 'sort-value'
       ? b.rank - a.rank || suits.indexOf(a.suit) - suits.indexOf(b.suit)
