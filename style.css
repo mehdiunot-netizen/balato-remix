@@ -2846,3 +2846,68 @@ button.primary {
 .shop-store .shop-card-shelf .shop-offers > li {
   border: 0 !important;
 }
+
+
+/* v57 — Owned Jokers must look like full portrait playing cards, not stretched
+   square image tiles. Keep the existing fan height and touch/drag behavior. */
+#game .loadout .joker-collection .joker-fan > .joker-stack-card {
+  box-sizing: border-box;
+  height: 100%;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  flex: 0 0 auto;
+  aspect-ratio: 2 / 3;
+  padding: 0;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card > .joker-card-face.illustrated-joker {
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: 2 / 3;
+  padding: 2px;
+  border: 2px solid #dfc28a;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #43334c, #182536) !important;
+  box-shadow: 1px 2px 4px #030e19b8;
+  overflow: hidden;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card > .joker-card-face.illustrated-joker > .joker-made-card {
+  position: absolute;
+  inset: 3px;
+  box-sizing: border-box;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  min-height: 0;
+  max-width: none;
+  max-height: none;
+  border-radius: 2px;
+  overflow: hidden;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card .joker-made-card .joker-pixel-svg {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 2 / 3;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card.negative-joker > .joker-card-face.illustrated-joker {
+  border-color: #bda3ee;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card.polychrome-joker > .joker-card-face.illustrated-joker {
+  border-color: #ffe092;
+}
+
+/* The earlier transparent shelf was still sitting on an opaque shop counter.
+   Remove only that counter backdrop, not the cards, prices or controls. */
+.shop-store.shop {
+  background: transparent !important;
+}
+.shop-store .shop-counter {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.shop-store .shop-card-shelf {
+  background: transparent !important;
+}
