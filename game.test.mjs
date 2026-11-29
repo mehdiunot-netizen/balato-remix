@@ -1034,3 +1034,46 @@ test('un bonus Astral différé survit aussi au passage par une boutique classiq
   assert.equal(boosted.nextAstralDiscards, undefined);
   assert.equal(boosted.seed, baseline.seed);
 });
+
+test('socle Joker : effets par carte marquante, cartes gardées et copies', () => {
+  const id = key => jokers.findIndex(j => j.key === key);
+  const heartPair = cards('♥10','♦10');
+  assert.equal(evaluate(heartPair,[id('greedy')]).mult,5,'carreau marquant +3');
+  assert.equal(evaluate(heartPair,[id('lusty')]).mult,5,'coeur marquant +3');
+  assert.equal(evaluate(cards('♥14'),[id('scholar')]).mult,5,'As +4 mult');
+  assert.equal(evaluate(cards('♥14'),[id('scholar')]).chips,39,'As +20 jetons');
+  assert.equal(evaluate(cards('♠13'),[id('baron')],{hand:cards('♠13','♥13')}).mult,1.5,'roi gardé ×1.5');
+  assert.equal(evaluate(heartPair,[id('greedy'),id('blueprint')]).mult,5,
+    'Blueprint en dernière position ne peut pas copier hors limites');
+  assert.equal(evaluate(heartPair,[id('brainstorm'),id('greedy')]).mult,5,
+    'Brainstorm ne doit pas se copier lui-même');
+  assert.equal(evaluate(heartPair,[id('greedy'),id('brainstorm')]).mult,8,
+    'Brainstorm copie le premier Joker');
+  assert.equal(evaluate(heartPair,[id('blueprint'),id('greedy')]).mult,8,
+    'Blueprint copie celui de droite');
+  assert.equal(evaluate(cards('♥2'),[id('lusty'),id('hack')]).mult,7,
+    '2 de coeur marqué deux fois par Pirate');
+  assert.equal(evaluate(cards('♥2'),[id('lusty'),id('hanging-chad')]).mult,10,
+    'première carte marquante répétée deux fois');
+  assert.equal(evaluate(cards('♥10','♦10'),[id('banner')],{
+    jokerState:{discards:2}
+  }).chips,95,'Bannière +60 jetons');
+  assert.ok(!jokers[id('hanging-chad')].prototype);
+  assert.ok(!jokers[id('blueprint')].prototype);
+});
+
+test('socle Joker : contextes persistants, score et prévisualisation déterministes', () => {
+  const id = key => jokers.findIndex(j => j.key === key);
+  const base = start('JOKERS-CONTEXTES');
+  const room = { ...base, owned:[id('banner'),id('bull'),id('misprint')],
+    credits:20, discards:3 };
+  const played = room.hand.slice(0,2);
+  const a = previewHand(room,played), b = previewHand(room,played);
+  assert.deepEqual(a,b,'le calcul répété ne consomme aucun hasard');
+  assert.equal(a.chips - evaluate(played).chips >= 130,true,
+    'Bannière 90 + Taureau 40');
+  assert.deepEqual(room.owned,[id('banner'),id('bull'),id('misprint')]);
+  const restored = restoreRun(JSON.parse(JSON.stringify(room)));
+  assert.deepEqual(previewHand(restored,played),a);
+  assert.equal(jokers.length,106,'identifiants numériques inchangés');
+});
