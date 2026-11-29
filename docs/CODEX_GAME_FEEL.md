@@ -1,0 +1,13 @@
+# Mission Codex — sensations de jeu inspirées de Balatro
+
+Demande du propriétaire du 29 novembre 2026. GPT conserve la direction artistique; Codex réalise le moteur, les événements et les branchements fonctionnels. Travailler sur la branche commune codex/remix-engine. Lire aussi docs/CODEX_DRAG_DROP.md : toutes les actions de jeu par glisser-déposer, sauf sélection/désélection des cartes de poker. Ne pas toucher à la version stable.
+
+1. Priorité absolue : calcul du score animé. Exposer une trace déterministe des événements du moteur (base de la main, cartes marquantes, éditions, sceaux, répétitions, cartes gardées, jokers dans leur ordre effectif, copies, bonus, multiplicateurs, score final). Jetons et multiplicateur évoluent à chaque événement; afficher la source et la valeur. Ne pas recalculer dans l'interface ni muter deux fois l'état. Aperçu et résolution cohérents, animations sans consommation de seed.
+2. Distribuer, retourner, déplacer, défausser, détruire et dupliquer les cartes avec transitions lisibles; produire les événements de rendu que GPT pourra styliser.
+3. Boutique : conserver cinq offres de jokers et les extensions prévues, rayons distincts, prix et places vides. Ouverture des packs, révélation progressive; choix et achats par dépôt valide.
+4. Auditer les synergies et l'ordre des déclenchements, copies, répétitions et éditions (brillant/foil, holographique, polychrome, négatif); distinguer jetons, multiplicateurs additifs et multiplicatifs, capacité d'emplacement. Préserver les règles Remix validées.
+5. Décomposer les gains de fin de blinde (prime directe plafonnée à 6 selon le projet, mains restantes, intérêts, autres bonus), animer chaque montant sans payer deux fois.
+6. Ajouter des événements pour sons et retours haptiques si supportés par iOS, réglage de vitesse, réduction des animations et possibilité d'accélérer sans bloquer les commandes. GPT fournit les styles et ressources originales; Codex expose les hooks.
+7. Préserver casino à neuf salles, onze personnages, skips différés, seeds, sauvegardes, difficulté et identité graphique de Contre-Pli. Les règles spécifiques validées priment sur Balatro.
+
+Vérifier le code actuel avant chaque lot. Ajouter des tests sur ordre des événements, score identique animations activées/désactivées, sauvegardes, seed, double déclenchement, reprise, interactions tactiles et cache. Tester en paysage 896 × 414. Signaler les limites. Consulter docs/CODEX_BALATRO_REFERENCES.md. Ne pas redessiner les assets GPT ni importer de sprites/sons commerciaux. Aucun déploiement sur la branche jouable.
