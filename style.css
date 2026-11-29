@@ -2935,3 +2935,20 @@ button.primary {
 .shop-store .shop-counter {
   border-color: transparent;
 }
+
+/* v68 — Resell consumables via their detail dialog, including legacy cards. */
+.consumable-dialog-actions { flex-wrap: wrap; align-items: center; }
+.consumable-dialog-actions .consumable-sell {
+  background: linear-gradient(#bb6948, #87402c);
+  border: 1px solid #edbd82;
+  color: #fff4d8;
+  font-weight: 800;
+}
+.consumable-dialog-actions .consumable-sell:focus-visible {
+  outline: 3px solid #ffe4b0;
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .consumable-dialog-actions { gap: 4px; }
+  .consumable-dialog-actions > button,
+  .consumable-dialog-actions form button { min-height: 29px; }
+}
