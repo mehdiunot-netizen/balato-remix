@@ -1096,3 +1096,31 @@ test('les facteurs des cartes gardées précèdent les bonus globaux et les trac
   assert.equal(result.mult,6*Math.PI);
   assert.deepEqual(result.steps.slice(1).map(s=>s.type),['factor','add','factor']);
 });
+
+
+test('cinq Jokers supplémentaires : effets de Tarot, pack passé, relance, crédit et cartes marquantes', () => {
+  const id = key => jokers.findIndex(j => j.key === key);
+  const keys = ['fortune-teller','red-card','flash-card','rough-gem','splash'];
+  for (const key of keys) assert.equal(jokers[id(key)].prototype,false,key);
+  const base = {...start('JOKER-LOT-2'),owned:[id('fortune-teller'),id('red-card'),id('flash-card')],phase:'shop',credits:100};
+  const pack = openPack(base,offeredPack(base));
+  assert.equal(pack.phase,'pack');
+  const skipped = chooseAugure(pack,null);
+  assert.equal(skipped.jokerProgress.red,3);
+  const rolled = rerollShop(skipped);
+  assert.equal(rolled.jokerProgress.flash,2);
+  const secondPack = openPack({...base,round:base.round+1},offeredPack({...base,round:base.round+1}));
+  const choice = secondPack.choices.find(card=>card.augure!=='prune');
+  const target = chooseAugure(secondPack,choice.id);
+  const applied = applyAugure(target,deckFor(target)[0].id);
+  assert.equal(applied.tarotsUsed,1);
+  const played = cards('♥10','♦10');
+  assert.equal(evaluate(played,base.owned,{jokerState:{progress:rolled.jokerProgress,tarotsUsed:applied.tarotsUsed}}).mult,8);
+  const gem = evaluate(played,[id('rough-gem')]);
+  assert.equal(gem.creditsEarned,1);
+  const gemState = {...start('GEMME'),owned:[id('rough-gem')],hand:played,target:1};
+  const win = useCards(gemState,played.map(c=>c.id),'play');
+  assert.equal(win.credits,gemState.credits+win.reward+1);
+  assert.equal(evaluate(cards('♥10','♦10','♠7'),[id('splash')]).chips,42);
+  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(rolled))).jokerProgress,rolled.jokerProgress);
+});

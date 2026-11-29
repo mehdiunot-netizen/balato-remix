@@ -1,4 +1,4 @@
-import { cardChips, jokers, matchesSuit } from './jokers.mjs?v=26';
+import { cardChips, jokers, matchesSuit } from './jokers.mjs?v=27';
 export { jokers };
 
 const suits = ['♠', '♥', '♣', '♦'];
