@@ -40,8 +40,21 @@ export const characters = [
   { id: 'tricheur', name: 'Le Tricheur', mark: '♠', text: 'Chaque main jouée est considérée comme la première de la blinde.' },
 ];
 export const characterFor = state => characters.find(c => c.id === state?.character) ?? characters[0];
-export const shopPrice = (state, price) =>
-  state?.character === 'marchand' ? Math.max(1, Math.floor(price * 0.8)) : price;
+// Purchased Bons are kept by the run and never consume a Joker slot.
+export const vouchers = [
+  { id: 'remise', name: 'Bon de remise', mark: '◇', price: 7,
+    text: '−1 crédit sur tous les prix futurs en boutique.' },
+  { id: 'relance', name: 'Bon du second souffle', mark: '↺', price: 7,
+    text: 'Les relances de boutique coûtent 2 crédits de moins.' },
+  { id: 'main', name: 'Bon de la main', mark: '♠', price: 8,
+    text: '+1 main à chaque nouvelle blinde.' },
+  { id: 'poche', name: 'Bon de poche', mark: '✧', price: 8,
+    text: '+1 emplacement permanent de consommable.' },
+];
+export const shopPrice = (state, price) => {
+  const base = state?.character === 'marchand' ? Math.floor(price * 0.8) : price;
+  return Math.max(1, base - Number((state?.vouchers ?? []).includes('remise')));
+};
 
 
 function blindAt(round) {
@@ -297,7 +310,8 @@ export const consumables = [
   { id: 'souffle', name: 'Souffle', mark: '✷', text: '+1 main pour cette blinde.', price: 5 },
 ];
 export const CONSUMABLE_SLOTS = 2;
-export const consumableSlotsFor = state => CONSUMABLE_SLOTS + (state?.character === 'magicien' ? 2 : 0);
+export const consumableSlotsFor = state => CONSUMABLE_SLOTS +
+  (state?.character === 'magicien' ? 2 : 0) + Number((state?.vouchers ?? []).includes('poche'));
 
 export function consumableOffer(state) {
   if (state.phase !== 'shop' || state.consumableBought) return undefined;
@@ -510,6 +524,7 @@ function deal(carry) {
     eclipseBought: _oldEclipsePurchase, astralPackBought: _oldAstralPurchase,
     packBoughtRound: _oldTarotRound, jokerPackBoughtRound: _oldJokerRound,
     astralPackBoughtRound: _oldAstralRound,
+    voucherBoughtRound: _oldVoucherRound,
     nextAstralHands: pendingAstralHands = 0,
     nextAstralDiscards: pendingAstralDiscards = 0,
     ...nextBlindCarry } = carry;
@@ -527,7 +542,8 @@ function deal(carry) {
   return { ...carry,
     ...(previousShopOffers ? { previousShopOffers } : {}),
     target, phase: 'play', score: 0,
-    plays: plays + (carry.casinoExtraHands ?? 0) + pendingAstralHands,
+    plays: plays + (carry.casinoExtraHands ?? 0) + pendingAstralHands +
+      Number((carry.vouchers ?? []).includes('main')),
     discards: (blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0) + pendingAstralDiscards,
     firstHandPlayed: false,
     consumableBought: false, hand, pile, offers: [], last: null, reward: 0 };
@@ -686,7 +702,8 @@ export function buy(state, id) {
 // Shop rerolls are buttons, not inventory consumables. Their cost increases
 // within a shop and resets after a blind; the seed reproduces every reroll.
 export function rerollPrice(state) {
-  return 5 + (state.rerolls ?? 0);
+  return Math.max(1, 5 + (state.rerolls ?? 0) -
+    ((state.vouchers ?? []).includes('relance') ? 2 : 0));
 }
 
 export function rerollShop(state) {
@@ -743,6 +760,23 @@ export function offeredJokerPack(state) {
     .filter(({ pack }) => count >= pack.count);
   const random = seededRandom(state.seed, 'joker-pack-offer-cycle', 0);
   return available[(Math.floor(random() * available.length) + state.round) % available.length].id;
+}
+
+// The voucher offer is deterministic for each seed and shop. Only one Bon can
+// be purchased per shop and owning a Bon removes it from future offer pools.
+export function voucherOffer(state) {
+  if (state.phase !== 'shop' || state.voucherBoughtRound === state.round) return undefined;
+  const eligible = vouchers.filter(voucher => !(state.vouchers ?? []).includes(voucher.id));
+  if (!eligible.length) return undefined;
+  const random = seededRandom(state.seed, 'voucher-offer', state.round);
+  return eligible[Math.floor(random() * eligible.length)];
+}
+
+export function buyVoucher(state, id) {
+  const offer = voucherOffer(state);
+  if (!offer || id !== offer.id || state.credits < shopPrice(state, offer.price)) return state;
+  return { ...state, credits: state.credits - shopPrice(state, offer.price),
+    vouchers: [...(state.vouchers ?? []), offer.id], voucherBoughtRound: state.round };
 }
 
 // The same seed and round always offer the same Astral pack. Purchases are
@@ -942,6 +976,7 @@ export function advance(state) {
     credits: state.credits, owned: state.owned, catalogSize: jokers.length,
     shopSeen: state.shopSeen ?? [],
     previousShopOffers: state.offers?.length ? [...state.offers] : [...(state.previousShopOffers ?? [])],
+    vouchers: state.vouchers ?? [],
     consumables: state.consumables ?? [], character: state.character,
     handHistory: state.handHistory ?? [],
     bonusCards: state.bonusCards, polychromeSlots: state.polychromeSlots,
