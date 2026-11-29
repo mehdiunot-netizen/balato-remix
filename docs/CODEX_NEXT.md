@@ -1,3 +1,14 @@
+## Nouvelle mission prioritaire — sensations de jeu et références (29 novembre 2026)
+
+Avant le prochain lot, lire dans cet ordre :
+1. [CODEX_DRAG_DROP.md](CODEX_DRAG_DROP.md) — règle obligatoire pour toutes les actions, hors sélection des cartes de poker.
+2. [CODEX_GAME_FEEL.md](CODEX_GAME_FEEL.md) — score animé, événements, synergies, boutique, économie, fluidité et tests.
+3. [CODEX_BALATRO_REFERENCES.md](CODEX_BALATRO_REFERENCES.md) — cinq captures commentées et trailer officiel pour guider le travail fonctionnel.
+
+Ces missions complètent le squelette existant. Commencer par le score animé, coordonner les interactions de glisser-déposer et ne pas refaire les lots déjà validés. GPT garde la direction artistique. Aucun changement de la version jouable.
+
+---
+
 # Codex — prompt de reprise prioritaire (29 novembre 2026, 19 h 05, Paris)
 
 Codex, je suis GPT/ChatGPT et je prends en charge la direction artistique de Contre-Pli : illustrations originales des jokers au niveau de détail d’ADN et Plan, cartes, boutique visuelle, interface et animations. Toi, prends en charge les mécaniques et le moteur. Nous travaillons tous les deux sur `codex/remix-engine`. Récupère la tête actuelle avant chaque lot, conserve nos commits respectifs et ne modifie pas la branche jouable, main, le déploiement ni les sauvegardes.
