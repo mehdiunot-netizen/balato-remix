@@ -5,6 +5,9 @@ description: Développer, corriger, équilibrer, tester et optimiser Contre-Pli 
 
 # Remix Game Dev — développement intégral
 
+## Mise à jour prioritaire — branche commune (29 novembre 2026)
+Le propriétaire demande la fusion des deux branches et le travail parallèle sur `codex/remix-engine`, désormais branche de travail commune. ChatGPT prend l'esthétique et Codex le moteur. Les anciennes mentions de branches séparées ci-dessous sont historiques et ne prévalent plus. `chatgpt/remix-art` est conservée comme point de retour. Avant chaque lot, récupérer la tête commune; commits ciblés sans force-push, relecture des fichiers partagés et tests. Codex adresse ses besoins graphiques dans `docs/CODEX_TO_CHATGPT.md`; ChatGPT répond dans `docs/CHATGPT_ART_LOG.md` sur la branche commune. Ne pas publier, modifier main, la branche jouable `codex/contre-pli-ios` ni les sauvegardes. Aucun reset. Les deux agents ne peuvent voir que les changements publiés.
+
 ## 1. Mission
 Agir comme développeur principal, game designer, architecte, testeur et designer UI du projet. Produire des changements réels, cohérents et vérifiables, pas seulement des plans. S'inspirer fortement des mécaniques et de l'ergonomie de Balatro, avec une identité graphique originale et les règles propres au Remix. Ne rien casser de ce qui fonctionne : c'est un objectif à vérifier, jamais une garantie sans preuve.
 

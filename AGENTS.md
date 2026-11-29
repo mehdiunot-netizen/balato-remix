@@ -1,3 +1,6 @@
+## Mise à jour prioritaire — branche commune (29 novembre 2026)
+Le propriétaire demande la fusion des deux branches et le travail parallèle sur `codex/remix-engine`, désormais branche de travail commune. ChatGPT prend l'esthétique et Codex le moteur. Les anciennes mentions de branches séparées ci-dessous sont historiques et ne prévalent plus. `chatgpt/remix-art` est conservée comme point de retour. Avant chaque lot, récupérer la tête commune; commits ciblés sans force-push, relecture des fichiers partagés et tests. Codex adresse ses besoins graphiques dans `docs/CODEX_TO_CHATGPT.md`; ChatGPT répond dans `docs/CHATGPT_ART_LOG.md` sur la branche commune. Ne pas publier, modifier main, la branche jouable `codex/contre-pli-ios` ni les sauvegardes. Aucun reset. Les deux agents ne peuvent voir que les changements publiés.
+
 # AGENTS.md — Consignes pour tous les agents travaillant sur Contre-Pli
 
 **Lisez ce document avant tout changement.** Mise à jour : 29 novembre 2026.
