@@ -425,7 +425,11 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
     (ranks[0] - ranks[4] === 4 || ranks.join() === '14,5,4,3,2');
 
   let result;
-  if (straight && flush) result = ['Quinte flush', 90, 8, sorted];
+  // Duplicates from ADN can unlock combinations impossible in a normal 52-card deck.
+  if (flush && first.length === 5) result = ['Quintuplé couleur', 160, 16, sorted];
+  else if (flush && first.length === 3 && second.length === 2) result = ['Full couleur', 140, 14, sorted];
+  else if (first.length === 5) result = ['Quintuplé', 120, 12, sorted];
+  else if (straight && flush) result = ['Quinte flush', 90, 8, sorted];
   else if (first.length === 4) result = ['Carré', 65, 7, first];
   else if (first.length === 3 && second.length === 2) result = ['Full', 50, 6, sorted];
   else if (flush) result = ['Couleur', 40, 5, sorted];
@@ -476,12 +480,16 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   let factor = 1;
   const steps = trace ? [{ type: 'base', chips: base, mult: multiplier, cardChips: chips - base }] : null;
   const factors = [];
+  // Card and held-card factors resolve at their trigger, before Joker-wide bonuses.
+  // Keep the established final-factor contract for existing global Jokers.
+  let cardStage = true;
   let creditsEarned = 0;
   const applied = (payout, source = {}) => {
     const [extraChips = 0, extraMult = 0, extraFactor = 1] = payout ?? [0,0,1];
     chips += extraChips;
     mult += extraMult;
-    factor *= extraFactor;
+    if (cardStage) mult *= extraFactor;
+    else factor *= extraFactor;
     if (source.credit) {
       creditsEarned += source.credit;
       steps?.push({ type:'credit',name:source.name??'Joker',credits:source.credit });
@@ -489,7 +497,7 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
     if (steps && (extraChips || extraMult))
       steps.push({ type:'add', ...source, chips:extraChips, mult:extraMult });
     if (steps && extraFactor !== 1)
-      factors.push({ type:'factor', ...source, factor:extraFactor });
+      (cardStage ? steps : factors).push({ type:'factor', ...source, factor:extraFactor });
   };
   // A copier resolves to the neighbouring ability, never to itself and never
   // through a circular chain. This works for scored, held and retrigger powers.
@@ -532,7 +540,7 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
     let repeats = 0;
     for (const joker of resolved) if (joker?.scoredRetriggers)
       repeats += Math.max(0, Math.min(10,joker.scoredRetriggers(card,cardContext) || 0));
-    for (let repeat=0;repeat<repeats;repeat++) perCard(card,index,true);
+    for (let repeat=1;repeat<=repeats;repeat++) perCard(card,index,repeat);
   }
   for (const card of context.held) {
     const repeats = resolved.reduce((n,joker) =>
@@ -543,6 +551,7 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
         applied(joker.heldBonus(card,{...context,currentSlot:slot}),{id:owned[slot],slot});
     }
   }
+  cardStage = false;
   for(const [slot,joker] of resolved.entries()) if(joker)
     applied(joker.bonus(scoring,{...context,currentSlot:slot}),{id:owned[slot],slot});
   for (const slot of polychromeSlots) {

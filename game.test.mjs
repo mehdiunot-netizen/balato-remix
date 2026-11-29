@@ -1077,3 +1077,22 @@ test('socle Joker : contextes persistants, score et prévisualisation détermini
   assert.deepEqual(previewHand(restored,played),a);
   assert.equal(jokers.length,106,'identifiants numériques inchangés');
 });
+
+
+test('les trois combinaisons secrètes des cartes dupliquées reconnaissent toutes les cartes', () => {
+  const [a,b,c,d,e] = cards('♥10','♦10','♣10','♠10','♥4');
+  const dup = (card, id) => ({...card, id});
+  const five = evaluate([a,b,c,d,dup(a,'adn-secret-1')]);
+  assert.deepEqual(five,{name:'Quintuplé',chips:170,mult:12,total:2040});
+  const fullFlush = evaluate([a,dup(a,'adn-secret-2'),dup(a,'adn-secret-3'),e,dup(e,'adn-secret-4')]);
+  assert.deepEqual(fullFlush,{name:'Full couleur',chips:178,mult:14,total:2492});
+  const fiveFlush = evaluate([a,...Array.from({length:4},(_,i)=>dup(a,'adn-five-'+i))]);
+  assert.deepEqual(fiveFlush,{name:'Quintuplé couleur',chips:210,mult:16,total:3360});
+});
+
+test('les facteurs des cartes gardées précèdent les bonus globaux et les traces suivent le calcul', () => {
+  const [a,b,c] = cards('♥10','♦10','♠4');
+  const result = evaluate([a,b],[1,6],{hand:[a,b,{...c,augure:'steel'}],trace:true});
+  assert.equal(result.mult,6*Math.PI);
+  assert.deepEqual(result.steps.slice(1).map(s=>s.type),['factor','add','factor']);
+});
