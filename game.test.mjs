@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, start, useCards, useConsumable } from './game.mjs';
+import { advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, start, useCards, useConsumable } from './game.mjs';
 
 const cards = (...ids) => ids.map(id => deck.find(c => c.id === id));
 
@@ -936,4 +936,44 @@ test('Comète et Météorite offrent un bonus pour une seule blinde, Trésor des
   const secondNormal = chooseCasinoRoom(openCasino({ ...normal, phase: 'shop' }), 0);
   assert.equal(second.plays, secondNormal.plays);
   assert.equal(second.discards, secondNormal.discards);
+});
+
+
+test('les Bons de boutique sont déterministes, uniques et conservés', () => {
+  const seed = 'BONS-PERMANENTS';
+  const shop = { ...start(seed), phase: 'shop', credits: 80 };
+  const offered = voucherOffer(shop);
+  assert.ok(offered);
+  assert.equal(vouchers.length, 4);
+  assert.deepEqual(voucherOffer(shop), offered);
+  const next = buyVoucher(shop, offered.id);
+  assert.deepEqual(next.vouchers, [offered.id]);
+  assert.equal(next.credits, shop.credits - shopPrice(shop, offered.price));
+  assert.equal(next.voucherBoughtRound, shop.round);
+  assert.equal(voucherOffer(next), undefined);
+  assert.equal(buyVoucher(next, offered.id), next);
+  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(next)).vouchers), next.vouchers);
+});
+
+test('les Bons modifient les prix, les relances et la capacité de consommables', () => {
+  const basic = { ...start('BONS-EFFETS'), phase: 'shop', credits: 100 };
+  const owned = { ...basic, vouchers: ['remise', 'relance', 'poche'] };
+  assert.equal(shopPrice(owned, 5), shopPrice(basic, 5) - 1);
+  assert.equal(rerollPrice(owned), rerollPrice(basic) - 2);
+  assert.equal(consumableSlotsFor(owned), consumableSlotsFor(basic) + 1);
+  const marchand = { ...owned, character: 'marchand' };
+  assert.equal(shopPrice(marchand, 10), 7, 'bonus du Marchand et Bon de remise se cumulent');
+  assert.equal(voucherOffer({ ...owned, vouchers: vouchers.map(v => v.id) }), undefined);
+});
+
+test('le Bon de la main ajoute une main à chaque nouvelle blinde et suit le joueur', () => {
+  const origin = startInCasino('BON-MAINS', 'classique');
+  const baseline = chooseCasinoRoom(origin, 0);
+  const bon = chooseCasinoRoom({ ...origin, vouchers: ['main', 'poche'] }, 0);
+  assert.equal(bon.plays, baseline.plays + 1);
+  const nextBaseline = chooseCasinoRoom(openCasino({ ...baseline, phase: 'shop' }), 1);
+  const nextBon = chooseCasinoRoom(openCasino({ ...bon, phase: 'shop' }), 1);
+  assert.equal(nextBon.plays, nextBaseline.plays + 1);
+  assert.deepEqual(nextBon.vouchers, ['main', 'poche']);
+  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(nextBon))).vouchers, nextBon.vouchers);
 });
