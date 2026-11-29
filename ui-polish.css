@@ -1263,3 +1263,37 @@ button:is([data-joker-pack-choice], [data-planet-pack-choice], [data-astral-effe
 .pack-drop-zone {
   pointer-events: none;
 }
+
+.casino-choice-token,
+button:is([data-action="reroll"], [data-action="advance"], [data-action="endless"], [data-action="restart"],
+[data-action^="skip-"], [data-action^="back-"], [data-action^="sort-"], [data-action="confirm-prune"],
+[data-augure-target], [data-astral-target], [data-prune], [data-confirm-shop-detail], #joker-dialog-sell,
+#consumable-dialog-sell, #consumable-dialog-use, #enter),
+#seed-form button[type="submit"] {
+  touch-action: none;
+}
+
+.casino-choice-token {
+  flex: none;
+  border-radius: 999px;
+  border: 1px solid #ffda8c;
+  background: #352639;
+  color: #fff1c9;
+  font-weight: 800;
+}
+
+.casino-drop-target {
+  outline: 2px solid #ffda8c;
+  outline-offset: 2px;
+}
+
+.consumable-action-drop[data-drop-action="use"] {
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + clamp(75px, 24dvh, 106px) + 8px);
+}
+.shop-payout-detail {
+  color: #ffe4a3;
+}
+
+.shop [data-shop-detail] {
+  touch-action: pan-x;
+}

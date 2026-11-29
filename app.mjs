@@ -5,6 +5,16 @@ const game = document.querySelector('#game');
 const announcement = document.querySelector('#announcement');
 const storageKey = 'contre-pli-v1';
 const names = { '♠': 'pique', '♥': 'cœur', '♣': 'trèfle', '♦': 'carreau' };
+const speedControl = document.querySelector('#animation-speed');
+let animationSpeed = 1;
+try { animationSpeed = Number(localStorage.getItem('contre-pli-animation-speed') ?? 1); } catch {}
+if (![0,1,2].includes(animationSpeed)) animationSpeed = 1;
+speedControl.value = String(animationSpeed);
+speedControl.addEventListener('change', () => {
+  animationSpeed = Number(speedControl.value);
+  try { localStorage.setItem('contre-pli-animation-speed',speedControl.value); } catch {}
+});
+const reduceMotion = () => animationSpeed === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const scoreFormat = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 });
 const faces = { 11: 'V', 12: 'D', 13: 'R', 14: 'A' };
 let state = restore();
@@ -177,6 +187,40 @@ function moveHandCard(run, sourceId, targetId) {
   return { ...run, handOrder: ids };
 }
 
+let lastRenderedState;
+function showRunTransition(previous) {
+  if (!previous || previous === state) return;
+  const reduced = reduceMotion();
+  const packPhases = ['pack','joker-pack','planet-pack','astral-pack','eclipse'];
+  if (!reduced && packPhases.includes(state.phase) && previous.phase !== state.phase) {
+    for (const [index, entry] of [...game.querySelectorAll('.offers > li')].entries())
+      entry.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],
+        {duration:180/animationSpeed,delay:index*45/animationSpeed,fill:'backwards'});
+  }
+  if (!reduced && state.phase === 'play') {
+    const previousCards = previous.phase === 'play' ? new Set(previous.hand.map(card => card.id)) : new Set();
+    for (const [index, card] of [...game.querySelectorAll('.cards [data-card]')]
+      .filter(card => !previousCards.has(card.dataset.card)).entries())
+      card.animate([{opacity:0},{opacity:1}], {duration:160/animationSpeed,delay:index*32/animationSpeed,fill:'backwards'});
+  }
+  if (previous.phase === 'play' && state.phase === 'shop' && state.rewardBreakdown) {
+    const p = state.rewardBreakdown;
+    const lines = [['Prime',p.base],['Mains restantes',p.handBonus],['Intérêts',p.interest],
+      ['Ducats',p.gold],['Boss',p.bossBonus],['Jokers',p.jokers],['Deck',p.deckBonus]].filter(([, value]) => value);
+    const payout = document.createElement('p');
+    payout.className = 'shop-payout-detail';
+    lines.forEach(([name,value], index) => {
+      if (index) payout.append(' · ');
+      const amount = document.createElement('span');
+      amount.textContent = name + ' +' + value;
+      payout.append(amount);
+      if (!reduced) amount.animate([{opacity:0},{opacity:1}],
+        {duration:180/animationSpeed,delay:index*100/animationSpeed,fill:'backwards'});
+    });
+    game.querySelector('.shop-header > div')?.append(payout);
+  }
+}
+
 function render(focus, scored = false) {
   if (state.phase !== 'shop' || !state.offers?.includes(selectedOfferId)) selectedOfferId = null;
   const casinoChoices = state.phase === 'casino' ? casinoOffers(state) : [];
@@ -272,7 +316,7 @@ function render(focus, scored = false) {
     content = `
       <section class="casino-board" aria-label="Carte des neuf blindes">
         <header class="casino-heading"><h3 tabindex="-1">Parcours des blindes</h3>
-          <p>Gauche → droite · ${columns[col]} · objectifs réels sur les cases éclairées</p></header>
+          <p>Glisse le jeton sur une case éclairée · ${columns[col]}</p></header>
         <div class="casino-map" role="group" aria-label="Trois petites, trois moyennes et trois boss">
           <svg class="casino-path-links" viewBox="0 0 900 300" preserveAspectRatio="none" aria-hidden="true">${links}</svg>
           ${casinoTiles.map(({ column,lane,blind:choice,reward,active,reachable,visited,skipped:wasSkipped }) => {
@@ -293,6 +337,7 @@ function render(focus, scored = false) {
             </button>`; }).join('')}
         </div>
         <div class="casino-commands">
+          <button type="button" class="casino-choice-token" aria-label="Glisser le jeton sur une salle, Passer ou une pochette offerte">◆ Jeton</button>
           ${col < 2 ? `<button class="primary casino-skip-all" data-action="casino-skip">SKIP ${columns[col]} · récupérer 3 bonus</button>` :
             '<span class="casino-boss-hint">✦ Boss obligatoire · choisis une blinde</span>'}
           ${(state.freeCasinoPacks??0)>0?`<button data-action="casino-bonus-pack">✧ Pochette offerte (${state.freeCasinoPacks})</button>`:''}
@@ -566,6 +611,9 @@ function render(focus, scored = false) {
   fitJokerFan();
 
   if (focus) game.querySelector(focus)?.focus();
+  showRunTransition(lastRenderedState);
+  lastRenderedState = state;
+
 }
 
 
@@ -719,7 +767,7 @@ function cleanupOfferDrag(pointerId, x, y, cancelled = false) {
   const drag = offerDrag;
   offerDrag = null;
   const zone = game.querySelector('.shop-buy-zone');
-  const dropped = !cancelled && drag.started && inBuyZone(zone, x, y);
+  const dropped = !cancelled && drag.started && (inBuyZone(zone, x, y) || inBuyZone(game.querySelector('.joker-collection'), x, y));
   if (!drag.touchId && drag.card.hasPointerCapture?.(pointerId)) {
     try { drag.card.releasePointerCapture(pointerId); } catch { /* capture already released */ }
   }
@@ -887,6 +935,7 @@ function animateHandScore(result) {
   const frames = result.timeline;
   const show = frame => {
     panel.dataset.scoreStage = frame.type;
+    panel.dispatchEvent(new CustomEvent('contrepli:score-stage', { bubbles:true, detail:frame }));
     chips.textContent = scoreFormat.format(frame.chips);
     chips.setAttribute('aria-label', chips.textContent + ' jetons');
     mult.textContent = scoreFormat.format(frame.mult);
@@ -894,7 +943,7 @@ function animateHandScore(result) {
     name.textContent = frame.type === 'total' ? result.name + ' · ' + scoreFormat.format(frame.total)
       : frame.name ?? (frame.id === undefined ? result.name : jokers[frame.id]?.name ?? result.name);
   };
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || frames.length === 1) {
+  if (reduceMotion() || frames.length === 1) {
     show(frames.at(-1));
     return;
   }
@@ -915,7 +964,7 @@ function animateHandScore(result) {
     if (!panel.isConnected) return;
     if (index === frames.length - 1) { finish(); return; }
     show(frames[index++]);
-    timer = setTimeout(tick, Math.min(130, 3200 / frames.length));
+    timer = setTimeout(tick, Math.min(130, 3200 / frames.length) / animationSpeed);
   };
   tick();
 }
@@ -986,6 +1035,8 @@ function cleanupConsumableDrag(pointerId, x, y, cancelled = false) {
   const target = !cancelled && drag.started
     ? document.elementFromPoint(x, y)?.closest('.consumable-slots [data-consumable-slot]') : null;
   const destination = target ? Number(target.dataset.consumableSlot) : null;
+  const zone = !cancelled && drag.zones?.find(item => dragOverSellZone(item, x, y));
+  drag.zones?.forEach(item => item.remove());
   game.querySelector('.consumable-drop-target')?.classList.remove('consumable-drop-target');
   if (drag.card.hasPointerCapture?.(pointerId)) drag.card.releasePointerCapture(pointerId);
   drag.card.classList.remove('consumable-drag-source');
@@ -993,6 +1044,18 @@ function cleanupConsumableDrag(pointerId, x, y, cancelled = false) {
   if (!drag.started) return;
   suppressDragClick = true;
   window.setTimeout(() => { suppressDragClick = false; }, 120);
+  if (zone) {
+    if (drag.run !== state) return;
+    const next = zone.dataset.dropAction === 'sell' ? sellConsumable(state, drag.slot) : useConsumable(state, drag.slot);
+    if (next === state) return;
+    saleNotice = zone.dataset.dropAction === 'sell' ? '+' + (next.credits - state.credits) + ' crédits' : null;
+    state = next;
+    selected.clear();
+    persist();
+    render();
+    announcement.textContent = saleNotice ? 'Consommable vendu : ' + saleNotice : 'Consommable utilisé.';
+    return;
+  }
   if (destination === null || !Number.isInteger(destination)) return;
   const next = reorderConsumable(state, drag.slot, destination);
   if (next === state) return;
@@ -1010,7 +1073,7 @@ game.addEventListener('pointerdown', event => {
   const slot = Number(card.dataset.consumableSlot);
   if (!Number.isInteger(slot) || !state.consumables?.[slot]) return;
   consumableDrag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
-    slot, card, started: false, ghost: null };
+    slot, card, run:state, started: false, ghost: null };
   try { card.setPointerCapture(event.pointerId); } catch { /* Not supported. */ }
 });
 
@@ -1107,6 +1170,16 @@ document.addEventListener('pointermove', event => {
     ghost.disabled = true;
     document.body.append(ghost);
     drag.card.classList.add('consumable-drag-source');
+    const allowed = !drag.card.classList.contains('consumable-card-inactive');
+    drag.zones = (allowed ? ['sell','use'] : ['sell']).map(action => {
+      const zone = document.createElement('div');
+      zone.className = 'sell-drop-zone consumable-action-drop';
+      zone.dataset.dropAction = action;
+      zone.textContent = action === 'sell' ? 'Vendre' : 'Utiliser';
+      zone.setAttribute('aria-hidden','true');
+      document.body.append(zone);
+      return zone;
+    });
     drag.ghost = ghost;
   }
   if (!drag.started) return;
@@ -1114,6 +1187,7 @@ document.addEventListener('pointermove', event => {
   drag.ghost.style.left = x + 'px';
   drag.ghost.style.top = y + 'px';
   game.querySelector('.consumable-drop-target')?.classList.remove('consumable-drop-target');
+  drag.zones.forEach(zone => zone.classList.toggle('is-over',dragOverSellZone(zone,x,y)));
   const over = document.elementFromPoint(x, y)?.closest('.consumable-slots [data-consumable-slot]');
   if (over && over !== drag.card) over.classList.add('consumable-drop-target');
 }, { passive: false });
@@ -1133,52 +1207,94 @@ document.addEventListener('pointercancel', event => {
 
 const packOpenControls = '.shop button:is([data-pack], [data-joker-pack], [data-planet-pack], [data-astral-pack], [data-action="open-eclipse"])';
 const packChoiceControls = 'button:is([data-joker-pack-choice], [data-planet-pack-choice], [data-astral-effect], [data-augure], [data-eclipse])';
-const packDragControls = packOpenControls + ', ' + packChoiceControls;
+const casinoTargets = 'button:is([data-casino-lane], [data-action="casino-skip"], [data-action="casino-bonus-pack"]):enabled';
+const commandLabels = {
+  reroll:'Relancer', advance:'Continuer', endless:'Continuer', restart:'Rejouer',
+  'skip-planet-pack':'Passer', 'skip-joker-pack':'Passer', 'skip-astral-pack':'Passer',
+  'skip-pack':'Passer', 'skip-eclipse':'Passer', 'confirm-prune':'Retirer',
+  'back-prune':'Retour', 'back-augure-target':'Retour', 'back-astral-target':'Retour',
+  'sort-value':'Trier', 'sort-suit':'Trier',
+};
+const commandSelector = Object.keys(commandLabels).map(action => 'button[data-action="' + action + '"]').join(',');
+const dialogCommands = '[data-confirm-shop-detail], #joker-dialog-sell, #consumable-dialog-sell, #consumable-dialog-use, #seed-form button[type="submit"], #enter';
+const additionalDragControls = commandSelector + ', ' + dialogCommands +
+  ', button:is([data-augure-target], [data-astral-target], [data-prune])';
+const shopPurchaseSources = '.shop [data-shop-detail]';
+const packDragControls = [packOpenControls, packChoiceControls, additionalDragControls, '.casino-choice-token'].join(', ');
+const dragSources = packDragControls + ', ' + shopPurchaseSources;
+document.addEventListener('click', event => {
+  if (event.detail === 0 || !event.target.closest(packDragControls + ', ' + casinoTargets + ', [data-action="buy-selected"]')) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);
 let packDrag = null;
 
-game.addEventListener('pointerdown', event => {
+document.addEventListener('pointerdown', event => {
   if (!event.isPrimary || event.button !== 0 || packDrag) return;
-  const source = event.target.closest(packDragControls);
+  const source = event.target.closest(dragSources);
   if (!source || source.disabled) return;
   packDrag = { source, run:state, pointerId:event.pointerId,
+    casino:source.matches('.casino-choice-token'),
+    scrollable:source.matches([packOpenControls, packChoiceControls, shopPurchaseSources].join(', ')),
     x:event.clientX, y:event.clientY, zone:null };
-  source.setPointerCapture(event.pointerId);
+  try { source.setPointerCapture(event.pointerId); } catch { packDrag = null; }
 });
 
 document.addEventListener('pointermove', event => {
   const drag = packDrag;
   if (!drag || drag.pointerId !== event.pointerId || state !== drag.run) return;
-  if (!drag.zone) {
+  if (!drag.ghost) {
     // Vertical movement starts the gesture while horizontal swipes scroll the shelf.
     const dy = Math.abs(event.clientY - drag.y);
-    if (dy < 9 || dy < Math.abs(event.clientX - drag.x)) return;
+    const dx = Math.abs(event.clientX - drag.x);
+    if (Math.hypot(dx,dy) < 9 || (drag.scrollable && dy < dx)) return;
     const zone = document.createElement('div');
     zone.className = 'sell-drop-zone pack-drop-zone';
-    zone.textContent = drag.source.matches(packOpenControls) ? 'Ouvrir' : 'Choisir';
+    const label = drag.source.matches(shopPurchaseSources) ? 'Acheter' : drag.source.hasAttribute('data-prune') ? 'Sélectionner' : commandLabels[drag.source.dataset.action] ??
+      (drag.source.matches(packOpenControls) ? 'Ouvrir' : drag.source.textContent.trim() || 'Choisir');
+    zone.textContent = drag.source.matches(packChoiceControls) ? 'Choisir' : label;
     zone.setAttribute('aria-hidden', 'true');
-    document.body.append(zone);
-    drag.zone = zone;
+    const layer = drag.source.closest('dialog') ?? document.body;
+    if (!drag.casino) {
+      layer.append(zone);
+      drag.zone = zone;
+    }
+
     drag.ghost = drag.source.cloneNode(true);
     drag.ghost.classList.add('pack-drag-ghost');
     drag.ghost.disabled = true;
     drag.ghost.setAttribute('aria-hidden', 'true');
-    document.body.append(drag.ghost);
+    layer.append(drag.ghost);
   }
   const { clientX:x, clientY:y } = event;
   drag.ghost.style.left = x + 'px';
   drag.ghost.style.top = y + 'px';
-  drag.zone.classList.toggle('is-over', dragOverSellZone(drag.zone, x, y));
+  if (drag.casino) {
+    game.querySelector('.casino-drop-target')?.classList.remove('casino-drop-target');
+    document.elementFromPoint(x,y)?.closest(casinoTargets)?.classList.add('casino-drop-target');
+  } else drag.zone.classList.toggle('is-over', dragOverSellZone(drag.zone, x, y));
 });
 
 function finishPackDrag(event) {
   const drag = packDrag;
   if (!drag || drag.pointerId !== event.pointerId) return;
   packDrag = null;
-  const dropped = event.type === 'pointerup' && drag.zone && drag.run === state &&
-    drag.source.isConnected && dragOverSellZone(drag.zone, event.clientX, event.clientY);
+  const { clientX:x, clientY:y } = event;
+  const valid = event.type === 'pointerup' && drag.ghost && drag.run === state && drag.source.isConnected;
+  const target = valid && (drag.casino ? document.elementFromPoint(x,y)?.closest(casinoTargets)
+    : dragOverSellZone(drag.zone,x,y) ? drag.source : null);
+  game.querySelector('.casino-drop-target')?.classList.remove('casino-drop-target');
   drag.zone?.remove();
   drag.ghost?.remove();
-  if (dropped) drag.source.click();
+  if (target?.matches(shopPurchaseSources)) {
+    openShopDetail(target.dataset.shopDetail);
+    const confirm = shopDetailDialog.querySelector('[data-confirm-shop-detail]');
+    if (shopDetailDialog.open && !confirm.disabled) confirm.click();
+  } else if (target) target.click();
+  if (drag.ghost && drag.source.matches(shopPurchaseSources)) {
+    suppressDragClick = true;
+    setTimeout(() => { suppressDragClick = false; }, 120);
+  }
 }
 
 document.addEventListener('pointerup', finishPackDrag);
@@ -1188,7 +1304,6 @@ document.addEventListener('lostpointercapture', finishPackDrag);
 game.addEventListener('click', event => {
   const target = event.target.closest('button');
   if (!target) return;
-  if (event.detail !== 0 && target.matches(packDragControls)) return;
   const { card, action } = target.dataset;
   if (action === 'play' || action === 'discard') {
     if (event.detail === 0) resolveHandAction(action, [...selected]);
