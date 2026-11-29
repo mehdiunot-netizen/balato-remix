@@ -504,6 +504,8 @@ function deal(carry) {
   carry = resolveCasinoTagsOnDeal(carry);
   // Purchase markers from a finished shop must never follow the Casino route.
   // Drop the fields instead of adding new ones, preserving older save shapes.
+  const previousShopOffers = carry.offers?.length ? [...carry.offers] :
+    carry.previousShopOffers?.length ? [...carry.previousShopOffers] : null;
   const { packBought: _oldTarotPurchase, jokerPackBought: _oldJokerPurchase,
     eclipseBought: _oldEclipsePurchase, astralPackBought: _oldAstralPurchase,
     packBoughtRound: _oldTarotRound, jokerPackBoughtRound: _oldJokerRound,
@@ -522,7 +524,9 @@ function deal(carry) {
   const target = carry.legacy ? blind.target : Math.min(
     blind.target, reachableScore(hand, pile, plays, carry.owned, carry),
   );
-  return { ...carry, target, phase: 'play', score: 0,
+  return { ...carry,
+    ...(previousShopOffers ? { previousShopOffers } : {}),
+    target, phase: 'play', score: 0,
     plays: plays + (carry.casinoExtraHands ?? 0) + pendingAstralHands,
     discards: (blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0) + pendingAstralDiscards,
     firstHandPlayed: false,
@@ -617,7 +621,8 @@ export function useCards(state, ids, action) {
       next.rerolls = 0;
       if (!lastLegacyBlind) {
         Object.assign(next, drawShopJokers({ ...next, shopSeen: state.shopSeen ?? [],
-          offers: state.offers ?? [], round: state.round }));
+          offers: state.offers?.length ? state.offers : state.previousShopOffers ?? [],
+          round: state.round }));
       }
       if (dnaCopies.length) next.hand = state.hand.filter(c => !ids.includes(c.id)).concat(dnaCopies);
       return next;
@@ -935,7 +940,9 @@ export function advance(state) {
   if (state.phase !== 'shop') return state;
   return deal({ seed: state.seed, legacy: state.legacy ?? false, endless: state.endless ?? false, round: state.round + 1,
     credits: state.credits, owned: state.owned, catalogSize: jokers.length,
-    shopSeen: state.shopSeen ?? [], consumables: state.consumables ?? [], character: state.character,
+    shopSeen: state.shopSeen ?? [],
+    previousShopOffers: state.offers?.length ? [...state.offers] : [...(state.previousShopOffers ?? [])],
+    consumables: state.consumables ?? [], character: state.character,
     handHistory: state.handHistory ?? [],
     bonusCards: state.bonusCards, polychromeSlots: state.polychromeSlots,
     enhancements: state.enhancements, removed: state.removed, negativeSlots: state.negativeSlots,
