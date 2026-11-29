@@ -360,3 +360,63 @@ body { background:radial-gradient(ellipse at 48% 24%,#655036 0%,#342c29 48%,#191
 #game .card.suit-diamond, .deck-dialog .deck-mini-card.suit-diamond { color:var(--suit-diamond); }
 #game .card.suit-club, .deck-dialog .deck-mini-card.suit-club { color:var(--suit-club); }
 #game .card.suit-spade, .deck-dialog .deck-mini-card.suit-spade { color:var(--suit-spade); }
+
+/* v60 — Persistent booster shelf: Tarot / Joker remain visible as actual pack
+   cards even when this shop has no purchasable offer. The lower shelf is
+   separately scrollable on narrow landscape phones (never the whole page). */
+.shop-store .shop-pack-bay {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.shop-store .shop-pack-bay .shop-pack-items {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  width: max-content;
+  min-width: 100%;
+  gap: clamp(5px, .8vw, 9px);
+  padding-right: 8px;
+}
+.shop-store .shop-pack-bay .shop-pack-items > .shop-booster-slot {
+  position: relative;
+  flex: 0 0 clamp(70px, 9vw, 98px);
+  width: clamp(70px, 9vw, 98px);
+  min-width: 0;
+  isolation: isolate;
+}
+.shop-store .shop-pack-bay .shop-pack-items > .shop-booster-slot .shop-pack-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.shop-store .shop-pack-bay .shop-booster-name {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 2px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 4px);
+  padding: 2px 6px;
+  background: #172739e9;
+  border: 1px solid #e7c68a;
+  border-radius: 4px;
+  color: #ffe6b4;
+  font: 850 clamp(.5rem,1.15vw,.72rem)/1.05 system-ui, sans-serif;
+  text-shadow: 0 1px #0c1724;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.shop-store .shop-pack-bay .shop-booster-slot:disabled {
+  opacity: .78;
+}
+.shop-store .shop-pack-bay .shop-booster-slot:disabled .shop-pack-image {
+  filter: grayscale(.25) brightness(.8);
+}
+.shop-store .shop-pack-bay .shop-booster-slot:disabled .shop-cost {
+  background: #2a3542f5;
+  color: #e3d3b7;
+  font-size: clamp(.5rem,1vw,.66rem);
+}
