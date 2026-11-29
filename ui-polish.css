@@ -572,3 +572,126 @@ body { background:radial-gradient(ellipse at 48% 24%,#655036 0%,#342c29 48%,#191
   outline: 3px solid #ffefbb;
   outline-offset: 1px;
 }
+
+/* v65 — iPhone screenshot: 12 Jokers remain accessible. Keep 1–5 separate,
+ * overlap cards 6+, and provide arrows instead of requiring a competing
+ * horizontal finger gesture on draggable Joker cards. */
+#game .loadout .joker-collection > h3 {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: clamp(4px,.75vw,9px);
+}
+#game .loadout .joker-collection .joker-count {
+  margin-left: 0;
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+#game .loadout .joker-fan-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  margin-left: auto;
+}
+#game .loadout .joker-fan-nav button {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: clamp(25px,4.2dvh,35px);
+  height: clamp(25px,4.2dvh,35px);
+  min-width: 25px;
+  min-height: 25px;
+  padding: 0;
+  border: 1px solid #bca77a;
+  border-radius: 5px;
+  background: #163641ed;
+  color: #fbe9ba;
+  font: 900 clamp(1.05rem,3.1dvh,1.55rem)/1 Georgia, serif;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+#game .loadout .joker-fan-nav button:active {
+  background: #35536a;
+}
+#game .loadout .joker-fan-nav button:focus-visible {
+  outline: 2px solid #fff0b1;
+  outline-offset: -2px;
+}
+#game .loadout .joker-collection .joker-fan:has(> .joker-stack-card:nth-child(6)) {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  padding-right: 28px;
+  justify-content: flex-start;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-padding-inline: 8px;
+}
+#game .loadout .joker-collection .joker-fan::-webkit-scrollbar {
+  display: none;
+}
+/* The fifth card must not permanently cover all later cards. */
+#game .loadout .joker-collection .joker-fan > .joker-stack-card:nth-child(5) {
+  z-index: 5;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card:focus-within {
+  z-index: 110;
+}
+/* One readable button replaces repeated, clipped mini labels. Its dialog
+ * shows the exact effect and countdown of each separate saved reward. */
+#game .loadout .joker-collection .casino-tokens {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 1px 0;
+  min-height: clamp(18px,3.7dvh,25px);
+}
+#game .loadout .joker-collection .casino-token-summary {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  max-width: 100%;
+  min-height: clamp(20px,3.6dvh,26px);
+  padding: 1px 9px;
+  border: 1px solid #d8bf82;
+  border-radius: 5px;
+  background: linear-gradient(125deg,#213e47,#1b3044);
+  color: #ffe0a8;
+  font: 750 clamp(.63rem,1.2vw,.78rem)/1.05 system-ui,sans-serif;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+#game .loadout .joker-collection .casino-token-summary strong {
+  background: #caa86a;
+  color: #122d36;
+  border-radius: 9px;
+  padding: 0 5px;
+  font-size: .9em;
+}
+.bonus-dialog {
+  width: min(540px,calc(100vw - 24px));
+  max-height: calc(100dvh - 18px);
+  overflow-y: auto;
+  color: #ffedc9;
+}
+.bonus-dialog h2 {
+  font-size: clamp(1.08rem,3.6dvh,1.6rem);
+}
+.bonus-dialog p {
+  font-size: clamp(.66rem,1.3vw,.85rem);
+  line-height: 1.3;
+}
+.bonus-dialog #bonus-list {
+  padding-left: 1.4rem;
+  max-height: 43dvh;
+  overflow-y: auto;
+  font-size: clamp(.68rem,1.4vw,.9rem);
+  line-height: 1.25;
+}
+.bonus-dialog #bonus-list li { margin: 5px 0; }
+.bonus-dialog form button { min-height: 34px; width: 100%; }
