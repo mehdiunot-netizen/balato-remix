@@ -695,3 +695,105 @@ body { background:radial-gradient(ellipse at 48% 24%,#655036 0%,#342c29 48%,#191
 }
 .bonus-dialog #bonus-list li { margin: 5px 0; }
 .bonus-dialog form button { min-height: 34px; width: 100%; }
+
+/* v66 — Balatro reference comparison: the Petite/Grosse Blinde roundel
+ * must never split words into single characters in landscape Safari.
+ * An explicit two-line label already exists in app.mjs. */
+@media (orientation: landscape) {
+  #game:has(> .play) .bl-goal {
+    grid-template-columns: clamp(53px, 6.8vw, 84px) minmax(0, 1fr);
+    column-gap: clamp(3px, .65vw, 7px);
+    align-items: center;
+    min-width: 0;
+    padding: 3px 4px;
+  }
+  #game:has(> .play) .bl-goal-medal {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 1;
+    padding: 2px 1px;
+    border-width: 2px;
+    font: 900 clamp(.49rem, 1.01vw, .72rem)/1.04 system-ui, sans-serif;
+    letter-spacing: -.045em;
+    text-align: center;
+    white-space: nowrap;
+    word-break: keep-all;
+    overflow-wrap: normal;
+    hyphens: none;
+  }
+  #game:has(> .play) .bl-goal-medal > span {
+    display: block;
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+    word-break: keep-all;
+    overflow-wrap: normal;
+    hyphens: none;
+  }
+  #game:has(> .play) .bl-goal-text {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    min-height: 0;
+    justify-content: space-evenly;
+    padding: 2px 1px;
+    gap: 2px;
+    overflow: hidden;
+  }
+  #game:has(> .play) .bl-goal-text span {
+    font-size: clamp(.56rem, 1.18vw, .75rem);
+    line-height: 1.12;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+  }
+  #game:has(> .play) .bl-goal-text strong {
+    font-size: clamp(.85rem, 2.85dvh, 1.6rem);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  #game:has(> .play) .bl-goal-text small {
+    display: block;
+    max-width: 100%;
+    font-size: clamp(.5rem, 1.03vw, .71rem);
+    line-height: 1.12;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+  }
+  /* Preserve the separated type label and the lane indicator in the title.
+     The blind card name itself must not gain arbitrary mid-word breaks. */
+  #game:has(> .play) > .blind h2 {
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+    line-height: 1.06;
+  }
+  #game:has(> .play) > .blind .score strong,
+  #game:has(> .play) > .blind .bl-metrics strong,
+  #game:has(> .play) > .blind .wallet {
+    font-variant-numeric: tabular-nums;
+  }
+}
+/* Short landscape screens still display the complete roundel label. */
+@media (orientation: landscape) and (max-height: 355px) {
+  #game:has(> .play) .bl-goal {
+    grid-template-columns: clamp(51px, 6.7vw, 66px) minmax(0, 1fr);
+    min-height: 63px;
+  }
+  #game:has(> .play) .bl-goal-medal {
+    font-size: clamp(.47rem, 1vw, .61rem);
+  }
+  #game:has(> .play) .bl-goal-text small {
+    font-size: clamp(.46rem, .95vw, .6rem);
+  }
+}
