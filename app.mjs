@@ -381,6 +381,7 @@ function render(focus, scored = false) {
       <section class="shop shop-store">
         <header class="shop-header ${scored ? 'blind-cleared' : ''}">
           <div><h3 tabindex="-1">Boutique <small class="shop-swipe-hint">⇆ Glisser</small></h3><p>Blinde franchie · +${state.reward} crédits${state.goldReward ? ' (dont ' + state.goldReward + ' Ducat)' : ''}</p></div>
+          <button type="button" class="shop-pack-shortcut" data-action="shop-jump-packs" aria-label="Accéder aux packs Tarot, Joker et Astral">Packs ↓</button>
         </header>
         <aside class="shop-inspect" role="tooltip" aria-live="polite" hidden><strong></strong><small></small></aside>
         <div class="shop-counter">
@@ -418,23 +419,23 @@ function render(focus, scored = false) {
         <div class="pack-shelf shop-pack-items" aria-label="Packs Tarot, Joker, Astral, Éclipse et consommables">
           <button type="button" class="shop-foil-pack shop-booster-slot" ${pack ? `data-pack="${packId}"` : 'disabled'}
             ${pack && state.credits < shopPrice(state, pack.price) ? 'disabled' : ''}
-            aria-label="${pack ? 'Ouvrir ' + pack.name + ' pour ' + shopPrice(state, pack.price) + ' crédits' : 'Pack Tarot indisponible dans cette boutique'}">
+            aria-label="${pack ? 'Ouvrir ' + pack.name + ' pour ' + shopPrice(state, pack.price) + ' crédits' : state.packBought ? 'Pack Tarot déjà ouvert dans cette boutique' : 'Pack Tarot indisponible dans cette boutique'}">
             <img class="shop-pack-image" src="./art/${tarotPackArtwork[shownTarotId]}" alt="" draggable="false">
             <span class="shop-booster-name">Tarot</span>
-            <span class="shop-cost">${pack ? shopPrice(state, pack.price) + ' cr.' : 'Indispo.'}</span></button>
+            <span class="shop-cost">${pack ? shopPrice(state, pack.price) + ' cr.' : state.packBought ? 'Ouvert' : 'Indispo.'}</span></button>
           <button type="button" class="shop-foil-pack shop-booster-slot" ${jokerPack ? `data-joker-pack="${jokerPackId}"` : 'disabled'}
             ${jokerPack && state.credits < shopPrice(state, jokerPack.price) ? 'disabled' : ''}
-            aria-label="${jokerPack ? 'Ouvrir ' + jokerPack.name + ' avec ' + jokerPack.count + ' choix pour ' + shopPrice(state, jokerPack.price) + ' crédits' : 'Pack Joker indisponible dans cette boutique'}">
+            aria-label="${jokerPack ? 'Ouvrir ' + jokerPack.name + ' avec ' + jokerPack.count + ' choix pour ' + shopPrice(state, jokerPack.price) + ' crédits' : state.jokerPackBought ? 'Pack Joker déjà ouvert dans cette boutique' : 'Pack Joker indisponible dans cette boutique'}">
             <img class="shop-pack-image" src="./art/${jokerPackArtwork[shownJokerId]}" alt="" draggable="false">
             <span class="shop-booster-name">Joker</span>
-            <span class="shop-cost">${jokerPack ? shopPrice(state, jokerPack.price) + ' cr.' : 'Indispo.'}</span></button>
+            <span class="shop-cost">${jokerPack ? shopPrice(state, jokerPack.price) + ' cr.' : state.jokerPackBought ? 'Ouvert' : 'Indispo.'}</span></button>
           <button type="button" class="shop-foil-pack shop-booster-slot shop-astral-slot"
             ${astralPack ? `data-astral-pack="${astralPackId}"` : 'disabled'}
             ${astralPack && state.credits < shopPrice(state, astralPack.price) ? 'disabled' : ''}
-            aria-label="${astralPack ? 'Ouvrir ' + astralPack.name + ' pour ' + shopPrice(state, astralPack.price) + ' crédits' : 'Pack Astral déjà ouvert dans cette boutique'}">
+            aria-label="${astralPack ? 'Ouvrir ' + astralPack.name + ' pour ' + shopPrice(state, astralPack.price) + ' crédits' : state.astralPackBought ? 'Pack Astral déjà ouvert dans cette boutique' : 'Pack Astral indisponible dans cette boutique'}">
             <img class="shop-pack-image" src="./art/${astralPackArtwork[shownAstralId]}" alt="" draggable="false">
             <span class="shop-booster-name">Astral</span>
-            <span class="shop-cost">${astralPack ? shopPrice(state, astralPack.price) + ' cr.' : 'Indispo.'}</span></button>
+            <span class="shop-cost">${astralPack ? shopPrice(state, astralPack.price) + ' cr.' : state.astralPackBought ? 'Ouvert' : 'Indispo.'}</span></button>
           ${eclipse ? `<button class="shop-foil-pack" data-action="open-eclipse" ${state.credits < shopPrice(state, ECLIPSE_PRICE) ? 'disabled' : ''}
             aria-label="Ouvrir le pack des Éclipses pour ${shopPrice(state, ECLIPSE_PRICE)} crédits">
             <img class="shop-pack-image" src="./art/pack-eclipses.svg" alt="" draggable="false">
@@ -1128,6 +1129,16 @@ game.addEventListener('click', event => {
     state = { ...state, handOrder: ordered.map(card => card.id) };
     persist();
     render();
+    return;
+  }
+
+  if (action === 'shop-jump-packs') {
+    if (state.phase !== 'shop') return;
+    const shelf = game.querySelector('.shop-pack-bay');
+    if (shelf) {
+      shelf.scrollTo({ left: 0, behavior: 'smooth' });
+      shelf.focus({ preventScroll: true });
+    }
     return;
   }
 
