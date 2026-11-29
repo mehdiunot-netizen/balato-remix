@@ -420,3 +420,87 @@ body { background:radial-gradient(ellipse at 48% 24%,#655036 0%,#342c29 48%,#191
   color: #e3d3b7;
   font-size: clamp(.5rem,1vw,.66rem);
 }
+
+/* v62 — Astral booster and original special-effect cards.
+ * Keep touchscreen hit areas and shop horizontal scrolling intact. */
+.shop-store .shop-pack-bay .shop-pack-items > .shop-astral-slot {
+  border-color: #b7b5ff;
+}
+.shop-store .shop-pack-bay .shop-astral-slot .shop-booster-name {
+  border-color: #d2c2ff;
+  color: #f2dfff;
+  background: #332556ee;
+}
+.shop.astral-shop {
+  min-height: 0;
+  overflow: auto;
+}
+.astral-shop .shop-header { padding-bottom: clamp(2px,.8dvh,6px); }
+.astral-shop .astral-options {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: clamp(5px,1vw,14px);
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: auto;
+}
+.astral-shop .astral-options > li {
+  flex: 0 1 clamp(85px,12vw,160px);
+  min-width: clamp(75px,11vw,105px);
+  max-height: 100%;
+  border: 2px solid #b5a3ed;
+  border-radius: 7px;
+  background: radial-gradient(circle at 40% 20%, #4e5c8c, #29223d 74%);
+  color: #fff2df;
+  box-shadow: 1px 3px 4px #10131cbd;
+}
+.astral-shop .astral-emblem {
+  border-color: #e5bcff;
+  background: radial-gradient(circle at 42% 35%, #b5c4ff, #6a348b 65%, #2d2256);
+  color: #fff4d3;
+}
+.astral-shop .astral-options > li small {
+  color: #f0e5ff;
+  font-size: clamp(.58rem,1.15vw,.78rem);
+  line-height: 1.15;
+  overflow: auto;
+}
+.astral-shop .astral-options .primary,
+.astral-shop .astral-target-options .primary {
+  background: linear-gradient(#6e67c2, #423c84);
+  border-color: #b7aeef;
+}
+.astral-shop .astral-target-options {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: clamp(5px,.75vw,9px);
+  align-items: center;
+  justify-content: flex-start;
+  overflow-x: auto;
+  padding: 3px;
+  min-height: 0;
+}
+.astral-shop .astral-target-options > li {
+  min-width: clamp(70px,9.5vw,100px);
+  max-width: clamp(95px,13vw,125px);
+  border: 1px solid #afa2dd;
+  border-radius: 6px;
+  background: #202a41;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+}
+.astral-shop .astral-target-options .joker-made-card {
+  height: clamp(60px,17dvh,95px);
+  max-width: 70px;
+  aspect-ratio: 2 / 3;
+}
+.astral-shop .astral-target-options strong {
+  color: #ffefcf;
+  font-size: clamp(.57rem,1.2vw,.76rem);
+  text-align: center;
+}
