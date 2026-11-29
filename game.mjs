@@ -87,8 +87,12 @@ export function createSeed() {
 export function restoreRun(state) {
   // Older saved runs were restricted to seven launch jokers. Preserve the save
   // itself, but make today's full tested shop pool available on continuation.
-  const next = { ...state, seed: state.seed ?? createSeed(), legacy: state.legacy ?? !state.seed,
+  const next = { ...state, seed: state.seed ?? createSeed(),
     catalogSize: jokers.length };
+  // A modern saved run with a seed is already non-legacy. Do not inject a
+  // redundant legacy:false field: it changes the save shape on each reload.
+  // Only seedless prototype runs need explicit legacy migration.
+  if (state.legacy === undefined && !state.seed) next.legacy = true;
   // Older Casino saves accidentally inherited "pack purchased" flags from
   // previous rounds. Recover only unmarked flags in an active Casino shop;
   // modern purchases carry their own round stamp and remain one per shop.
