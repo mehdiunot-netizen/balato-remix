@@ -1,0 +1,35 @@
+name: Contre-Pli — tests du moteur
+
+on:
+  push:
+    branches:
+      - codex/contre-pli-ios
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests Node 22 et syntaxe des modules
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+      - name: Installer Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Vérifier la syntaxe
+        run: |
+          node --check game.mjs
+          node --check app.mjs
+          node --check jokers.mjs
+          node --check joker-art.mjs
+          node --check sw.js
+      - name: Exécuter les tests
+        run: node --test game.test.mjs
