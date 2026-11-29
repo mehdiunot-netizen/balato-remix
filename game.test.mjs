@@ -323,7 +323,7 @@ test('consommables : deux emplacements, achat, activation et sauvegarde', () => 
   const used = useConsumable(round, slot);
   assert.equal(used.consumables.length, 1);
   const kind = round.consumables[slot];
-  if (kind === 'bourse') assert.equal(used.credits, round.credits + 5);
+  if (kind === 'bourse') assert.equal(used.credits, round.credits + Math.min(50, round.credits));
   if (kind === 'relance') assert.equal(used.discards, round.discards + 1);
   if (kind === 'souffle') assert.equal(used.plays, round.plays + 1);
   assert.equal(useConsumable(round, 2), round);
@@ -331,6 +331,26 @@ test('consommables : deux emplacements, achat, activation et sauvegarde', () => 
   assert.equal(useConsumable(finished, slot), finished);
 });
 
+
+test('Bourse : double les crédits avec un gain plafonné à 50, sans modifier le reste', () => {
+  for (const [credits, expected] of [[0, 0], [1, 2], [30, 60], [50, 100], [80, 130]]) {
+    const original = { ...start('BOURSE-DOUBLE-' + credits), phase: 'play',
+      credits, plays: 2, discards: 1, consumables: ['bourse', 'souffle'] };
+    const used = useConsumable(original, 0);
+    assert.equal(used.credits, expected, 'starting credits ' + credits);
+    assert.deepEqual(used.consumables, ['souffle']);
+    assert.equal(used.plays, original.plays);
+    assert.equal(used.discards, original.discards);
+    assert.equal(original.credits, credits);
+    assert.deepEqual(original.consumables, ['bourse', 'souffle']);
+  }
+  const inShop = { ...start('BOURSE-BOUTIQUE'), phase: 'shop',
+    credits: 75, consumables: ['bourse'] };
+  assert.equal(useConsumable(inShop, 0).credits, 125);
+  assert.deepEqual(useConsumable(inShop, 0).consumables, []);
+  assert.equal(consumables.find(c => c.id === 'bourse').text,
+    'Double tes crédits (gain maximal : 50 crédits).');
+});
 
 test('consommables : vendre la carte sélectionnée sans activer son effet', () => {
   const original = { ...start('REVENTE-CONSOMMABLES'), phase: 'play',
@@ -374,7 +394,7 @@ test('consommables : glisser change l’ordre, sans consommer ni perdre la sauve
   assert.equal(reorderConsumable(run, 0.5, 1), run);
   const used = useConsumable(moved, 2);
   assert.deepEqual(used.consumables, ['souffle', 'relance']);
-  assert.equal(used.credits, run.credits + 5);
+  assert.equal(used.credits, run.credits + Math.min(50, run.credits));
   const duplicates = { ...run, consumables: ['bourse', 'souffle', 'bourse'] };
   assert.deepEqual(reorderConsumable(duplicates, 0, 2).consumables,
     ['souffle', 'bourse', 'bourse']);
