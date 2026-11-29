@@ -1,10 +1,21 @@
 # AGENTS.md — Consignes pour tous les agents travaillant sur Contre-Pli
 
-**Lisez ce document avant tout changement.** Mise à jour : 26 novembre 2026.
+**Lisez ce document avant tout changement.** Mise à jour : 29 novembre 2026.
 Projet : `mehdiunot-netizen/balato-remix` — jeu de cartes iPhone 11, en paysage, inspiré des mécaniques de Balatro, avec son identité graphique originale.
 
-## Où travailler
-- **Branche active unique : `codex/contre-pli-ios`.** Le dépôt a `main` comme branche par défaut, mais elle n'a pas reçu les changements récents.
+## Coordination ChatGPT / Codex — décision du propriétaire du 29 novembre 2026
+
+Cette section prime sur les anciennes mentions de branche unique et de priorité esthétique pour Codex dans les documents historiques et le skill. Les garde-fous permanents restent valables.
+
+- `chatgpt/remix-art` : ChatGPT, direction artistique, illustrations originales, cartes, CSS, animation, interface et ergonomie iPhone.
+- `codex/remix-engine` : Codex, moteur, score, jokers et pouvoirs, boss, difficultés, économie, packs, seeds, sauvegardes et tests.
+- `codex/contre-pli-ios` : base commune et intégration après contrôle; ne pas y développer les deux chantiers simultanément.
+- `main` et déploiement : inchangés. Ne pas fusionner la PR #1 sans autorisation.
+
+Lire [docs/COORDINATION.md](docs/COORDINATION.md) pour les frontières de fichiers et la procédure d'intégration, et [docs/CODEX_NEXT.md](docs/CODEX_NEXT.md) pour les instructions récentes de Codex. Le skill `.agents/skills/remix-game-dev/SKILL.md` s'applique dans le périmètre de chacun. Les anciennes consignes de branche unique ne s'appliquent plus aux deux branches explicitement autorisées.
+
+## Où travailler (historique, voir coordination ci-dessus)
+- **Base d'intégration : `codex/contre-pli-ios`.** Le dépôt a `main` comme branche par défaut, mais elle n'a pas reçu les changements récents.
 - **Pull request #1** : `codex/contre-pli-ios` → `main`, **brouillon, non fusionnée**. Ne pas la fusionner / marquer prête sans demande explicite et tests sérieux.
 - `codex/contre-pli-rebuild` et `chatgpt/joker-selling-safety` sont d'anciennes branches dont les commits sont déjà contenus dans la branche active ; **ne pas y développer**. Ne pas les supprimer sans accord du propriétaire.
 - Inventaire et justification : [docs/BRANCHES.md](docs/BRANCHES.md).
@@ -31,7 +42,7 @@ Projet : `mehdiunot-netizen/balato-remix` — jeu de cartes iPhone 11, en paysag
 **Avant tout nouveau travail, lire [docs/CODEX_HANDOFF.md](docs/CODEX_HANDOFF.md) et [docs/CODEX_ROUTINE.md](docs/CODEX_ROUTINE.md).** Le premier donne l'état vérifié, les captures comparées, les priorités et les écarts à corriger ; le second est la feuille de contrôles à cocher. L'utilisateur a demandé une passation propre sans nouvelle intervention de code à ce stade. La priorité de la prochaine reprise, après son feu vert, reste l'esthétique des cartes Joker, pas les mécaniques.
 
 ## Procédure de reprise
-1. Vérifier que la branche active est `codex/contre-pli-ios`, comparer sa tête GitHub avant toute écriture et ne pas changer `main` par défaut.
+1. Vérifier la branche attribuée et sa base `codex/contre-pli-ios`, comparer sa tête GitHub avant toute écriture et ne pas changer `main` par défaut.
 2. Lire [docs/REPRISE.md](docs/REPRISE.md), [docs/BRANCHES.md](docs/BRANCHES.md) et [docs/JOKER_ART.md](docs/JOKER_ART.md). Les historiques anciens peuvent contenir des descriptions dépassées : donner priorité au code actuel et à cette note.
 3. Modifier seulement les fichiers nécessaires ; préserver l'ordre numérique de `jokers` pour ne pas casser les sauvegardes.
 4. Exécuter `node --test game.test.mjs` quand un environnement JS est disponible. Tester sur Safari iPhone 11 avant de déclarer un rendu ou un geste validé.
