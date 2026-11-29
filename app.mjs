@@ -517,7 +517,7 @@ function render(focus, scored = false) {
           <button type="button" data-action="joker-scroll-right" aria-label="Voir les derniers jokers">›</button>
         </span>` : ''}
         <span class="joker-count">${state.character === 'negatif' ? state.owned.length + ' · ∞' : jokerSlotsUsed(state) + '/' + JOKER_SLOT_LIMIT}</span></h3>
-        ${loadout ? '<ul class="joker-fan${state.owned.length >= 12 ? ' joker-fan-dense' : ''}" aria-label="Jokers équipés, flèches pour parcourir la rangée, toucher pour voir les détails">' + loadout + '</ul>' : '<p>Aucun joker équipé.</p>'}
+        ${loadout ? '<ul class="joker-fan' + (state.owned.length >= 12 ? ' joker-fan-dense' : '') + '" aria-label="Jokers équipés, flèches pour parcourir la rangée, toucher pour voir les détails">' + loadout + '</ul>' : '<p>Aucun joker équipé.</p>'}
         ${pendingBonusCount ? `<div class="casino-tokens"><button type="button" class="casino-token-summary"
           data-action="bonus-detail" aria-label="Voir les ${pendingBonusCount} bonus différés et leur durée">
           ✦ Bonus en attente <strong>${pendingBonusCount}</strong></button></div>` : ''}</div>
