@@ -305,7 +305,7 @@ export const astralEffects = [
 
 // Two reusable inventory slots; purchase offers follow the same seed as the run.
 export const consumables = [
-  { id: 'bourse', name: 'Bourse', mark: '¤', text: 'Gagne 5 crédits.', price: 4 },
+  { id: 'bourse', name: 'Bourse', mark: '¤', text: 'Double tes crédits (gain maximal : 50 crédits).', price: 4 },
   { id: 'relance', name: 'Défausse bonus', mark: '↺', text: '+1 défausse pour cette blinde (ancienne sauvegarde).', price: 4 },
   { id: 'souffle', name: 'Souffle', mark: '✷', text: '+1 main pour cette blinde.', price: 5 },
 ];
@@ -366,7 +366,7 @@ export function useConsumable(state, slot) {
   const id = inventory[slot];
   if (id !== 'bourse' && state.phase !== 'play') return state;
   const next = { ...state, consumables: inventory.filter((_, i) => i !== slot) };
-  if (id === 'bourse') return { ...next, credits: state.credits + 5 };
+  if (id === 'bourse') return { ...next, credits: state.credits + Math.min(50, state.credits) };
   if (id === 'relance') return { ...next, discards: state.discards + 1 };
   if (id === 'souffle') return { ...next, plays: state.plays + 1 };
   return state;
