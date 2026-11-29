@@ -2632,3 +2632,90 @@ button.primary {
 .shop-store .shop-pack-bay .shop-pack-items button.shop-foil-pack:disabled .shop-pack-image {
   filter: grayscale(.48) brightness(.62);
 }
+
+/* v52 — touch-first joker purchasing: drag the card, not its price, to ACHETER. */
+.shop-store .shop-controls .shop-buy-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(48px, 12dvh, 74px);
+  background: linear-gradient(145deg, #327a68, #194c52);
+  color: #f3f7d2;
+  border: 2px dashed #e2c481;
+  transition: background .12s ease, box-shadow .12s ease;
+}
+.shop-store .shop-controls .shop-buy-zone strong {
+  font-weight: 900;
+  font-size: clamp(.63rem, 1.2vw, .86rem);
+}
+.shop-store .shop-controls .shop-buy-zone small {
+  font-size: clamp(.51rem, 1vw, .64rem);
+}
+.shop-store .shop-controls .shop-buy-zone:disabled {
+  opacity: .62;
+}
+.shop-store .shop-controls .shop-buy-zone.is-drop-target,
+.shop-store .shop-controls .shop-buy-zone.is-drop-target:disabled {
+  opacity: 1;
+  background: linear-gradient(145deg, #65b57b, #2a7866);
+  box-shadow: 0 0 0 3px #f6d990, 0 0 16px #4af9ac88;
+}
+.shop-store .shop-card-shelf .shop-offers .joker-offer-preview,
+.shop-store .shop-card-shelf .shop-offers .joker-offer-preview *,
+.shop-store .shop-card-shelf .shop-offers .joker-offer-preview .joker-made-card {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.shop-store .shop-card-shelf .shop-offers .joker-offer-preview.is-selected {
+  outline: 2px solid #f7d98a;
+  border-radius: 4px;
+  outline-offset: -2px;
+}
+.shop-store .shop-card-shelf .shop-offers .joker-offer-preview.shop-offer-drag-source {
+  opacity: .4;
+}
+.shop-store .shop-card-shelf .shop-offers .shop-joker-price {
+  display: block;
+  flex: 0 0 auto;
+  align-self: center;
+  min-height: 20px;
+  min-width: 51px;
+  padding: 2px 6px;
+  margin: 1px 0 0;
+  border-radius: 5px;
+  border: 1px solid #887342;
+  background: #152832;
+  color: #ffd57c;
+  font: 800 clamp(.64rem, 1.3vw, .79rem)/1.2 sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+.shop-store .shop-card-shelf .shop-offers .shop-offer-locked .shop-joker-price { opacity: .54; }
+.shop-buy-ghost {
+  position: fixed;
+  z-index: 99999;
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 114px;
+  left: 0;
+  top: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: .95;
+  filter: drop-shadow(2px 5px 5px #000a);
+}
+.shop-buy-ghost .joker-illustration,
+.shop-buy-ghost .joker-made-card {
+  display: block;
+  width: 68px;
+  height: 102px;
+  min-height: 0;
+  aspect-ratio: 2 / 3;
+  margin: 0;
+}
