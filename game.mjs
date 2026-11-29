@@ -255,7 +255,8 @@ export function restoreRun(state) {
   // Existing saved shops with three offers keep those same cards and receive
   // the two additional seeded offers when opened after this update.
   if (next.phase === 'shop' && Array.isArray(next.offers) &&
-      next.offers.length > 0 && next.offers.length < shopOfferLimit(next)) {
+      next.offers.length > 0 && !next.offers.includes(null) &&
+      next.offers.length < shopOfferLimit(next)) {
     const missing = shopOfferLimit(next) - next.offers.length;
     const additions = drawShopJokers(next, 'shop-five-migration', next.round).offers
       .filter(id => !next.offers.includes(id)).slice(0, missing);
@@ -638,7 +639,7 @@ function useSpecialConsumable(state,next,item){
  case 'tarot-wheel':{const eligible=next.owned.map((_,i)=>i).filter(i=>![...(next.negativeSlots??[]),...(next.polychromeSlots??[]),...(next.foilSlots??[]),...(next.holoSlots??[])].includes(i));if(!eligible.length)return state;if(rng()<.25){const slot=pick(eligible),field=pick(['foilSlots','holoSlots','polychromeSlots']);result={...next,[field]:[...(next[field]??[]),slot]};}break;}
  case 'tarot-judgement':case 'spectral-soul':case 'spectral-wraith':{result=addJoker(item.id==='spectral-soul'?'legendary':item.id==='spectral-wraith'?'rare':null);if(!result)return state;if(item.id==='spectral-wraith')result={...result,credits:0};break;}
  case 'spectral-black-hole':for(const p of planets)result=levelUp(result,p.hand);break;
- case 'spectral-hex':{const eligible=next.owned.map((_,i)=>i).filter(i=>![...(next.negativeSlots??[]),...(next.polychromeSlots??[]),...(next.foilSlots??[]),...(next.holoSlots??[])].includes(i));if(!eligible.length)return state;const slot=pick(eligible);result={...next,owned:[next.owned[slot]],negativeSlots:[],polychromeSlots:[0],foilSlots:[],holoSlots:[]};break;}
+ case 'spectral-hex':{const eligible=next.owned.map((_,i)=>i).filter(i=>![...(next.negativeSlots??[]),...(next.polychromeSlots??[]),...(next.foilSlots??[]),...(next.holoSlots??[])].includes(i));if(!eligible.length)return state;const slot=pick(eligible);result={...next,owned:[next.owned[slot]],negativeSlots:[],polychromeSlots:[0],foilSlots:[],holoSlots:[],...(state.bossDisabledSlot!=null?{bossDisabledSlot:state.bossDisabledSlot===slot?0:null}:{})};break;}
  default:return state;
  }
  return {...result,specialUsed:(state.specialUsed??0)+1,...(item.category==='tarot'?{tarotsUsed:(state.tarotsUsed??0)+1,...(item.id==='tarot-fool'?{}:{lastConsumable:item.id})}:{})};
@@ -1236,7 +1237,7 @@ export function buy(state, id) {
     negativeSlots: state.character === 'negatif'
       ? [...(state.negativeSlots ?? []), state.owned.length]
       : state.negativeSlots,
-    offers: state.offers.filter(offer => offer !== id) };
+    offers: state.offers.map(offer => offer === id ? null : offer) };
 }
 
 // Shop rerolls are buttons, not inventory consumables. Their cost increases
@@ -1317,8 +1318,15 @@ export function voucherOffer(state) {
 export function buyVoucher(state, id) {
   const offer = voucherOffer(state);
   if (!offer || id !== offer.id || state.credits < shopPrice(state, offer.price)) return state;
-  return { ...state, credits: state.credits - shopPrice(state, offer.price),
+  const next = { ...state, credits: state.credits - shopPrice(state, offer.price),
     vouchers: [...(state.vouchers ?? []), offer.id], voucherBoughtRound: state.round };
+  if (id !== 'overstock') return next;
+  const [added] = drawShopJokers(next, 'shop-overstock').offers
+    .filter(jokerId => !state.offers.includes(jokerId));
+  if (added === undefined) return next;
+  const offers = Array.from({length: shopOfferLimit(state)}, (_, slot) => state.offers[slot] ?? null);
+  return { ...next, offers: [...offers, added],
+    shopSeen: [...new Set([...(state.shopSeen ?? []), added])] };
 }
 
 // The same seed and round always offer the same Astral pack. Purchases are
@@ -1420,7 +1428,7 @@ export function chooseJokerPack(state, id) {
     owned: [...state.owned, id],
     negativeSlots: state.character === 'negatif'
       ? [...(state.negativeSlots ?? []), state.owned.length] : state.negativeSlots,
-    offers: (state.offers ?? []).filter(offer => offer !== id) };
+    offers: (state.offers ?? []).map(offer => offer === id ? null : offer) };
 }
 
 export function openPack(state, id) {

@@ -32,3 +32,12 @@ Après la fusion `3c2ff83`, le moteur distinguait les deux achats, mais le bouto
 Le bouton transmet désormais son rayon au moteur. Seul le rayon choisi se vide après confirmation. Les appels historiques sans rayon gardent leur comportement. Pour une Planète, le prix annoncé tient compte de l'Astronome dans les deux rayons. Versions coordonnées pour le cache hors ligne.
 
 Validation locale : 93 tests Node réussis. Chromium tactile en 896 × 414 : achat de deux exemplaires depuis les deux rayons, disparition de chaque offre au bon moment et inventaire enregistré. Safari sur iPhone physique reste à vérifier.
+
+## Correctifs après le lot artistique du 29 novembre
+
+- Boutique : un achat direct ou un choix dans un pack Joker laisse l'emplacement concerné vide. La reprise conserve sa position. Une ancienne boutique sans marqueur d'emplacement vide peut encore bénéficier une fois de la migration vers cinq offres.
+- Surstock : le ticket ajoute immédiatement une sixième offre déterministe, en conservant les offres et emplacements vides.
+- Boss Cœur : Sortilège conserve la neutralisation du Joker survivant si elle le concernait déjà. Autrement, la neutralisation disparaît avec le Joker détruit.
+- PWA : import Joker art v6 et cache 89. Le lot graphique `93b364c` est ainsi chargé par une installation existante après mise à jour.
+
+Validation : 96 tests Node réussis, syntaxe des modules vérifiée. Chromium tactile, paysage 896 × 414 : aucun remplissage à la reprise hors ligne, module artistique v6 présent dans le nouveau cache. Safari sur appareil physique reste à vérifier.

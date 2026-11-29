@@ -1511,3 +1511,52 @@ test('une Planète dans le rayon consommable ne permet pas des achats illimités
   const afterUse=useConsumable(b,0);
   assert.equal(buyConsumable(afterUse,shared),afterUse);
 });
+
+test('les emplacements Joker achetés restent vides et à la même place après reprise', () => {
+  const hand = cards('♥10', '♥11', '♥12', '♥13', '♥14');
+  const shop = useCards({ ...start('SHOP-EMPTY-RESTORE'), hand, target: 1 },
+    hand.map(card => card.id), 'play');
+  const purchasedId = shop.offers[1];
+  const bought = buy({ ...shop, credits: 100 }, purchasedId);
+  const expected = shop.offers.with(1, null);
+  assert.deepEqual(bought.offers, expected);
+  const restored = restoreRun(JSON.parse(JSON.stringify(bought)));
+  assert.deepEqual(restored.offers, expected);
+  assert.equal(buy(restored, purchasedId), restored);
+  assert.ok(rerollShop(restored).offers.every(Number.isInteger));
+
+  const packed = chooseJokerPack({
+    ...shop, phase: 'joker-pack', jokerPackChoices: [purchasedId],
+  }, purchasedId);
+  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(packed))).offers, expected);
+});
+
+test('Surstock ajoute immédiatement son offre et conserve les emplacements vendus', () => {
+  const hand = cards('♥10', '♥11', '♥12', '♥13', '♥14');
+  let shop;
+  for (let i = 0; i < 100 && !shop; i++) {
+    const state = start('OVERSTOCK-' + i, 'classique', 'red');
+    const won = useCards({ ...state, hand, target: 1 }, hand.map(card => card.id), 'play');
+    if (voucherOffer(won)?.id === 'overstock') shop = { ...won, credits: 100 };
+  }
+  assert.ok(shop, 'une boutique propose Surstock');
+  shop = buy(shop, shop.offers[0]);
+  const expanded = buyVoucher(shop, 'overstock');
+  assert.deepEqual(expanded.offers.slice(0, 5), shop.offers);
+  assert.equal(expanded.offers.length, 6);
+  assert.ok(Number.isInteger(expanded.offers[5]));
+  assert.ok(!shop.offers.includes(expanded.offers[5]));
+  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(expanded))), expanded);
+});
+
+test('Sortilège conserve la neutralisation du Cœur uniquement si le joker survit', () => {
+  const state = bossRun('heart', {
+    owned: [0, 1], polychromeSlots: [0], consumables: ['spectral-hex'],
+  });
+  const survivorDisabled = useConsumable({ ...state, bossDisabledSlot: 1 }, 0);
+  assert.deepEqual(survivorDisabled.owned, [1]);
+  assert.equal(survivorDisabled.bossDisabledSlot, 0);
+  const survivorEnabled = useConsumable({ ...state, bossDisabledSlot: 0 }, 0);
+  assert.deepEqual(survivorEnabled.owned, [1]);
+  assert.equal(survivorEnabled.bossDisabledSlot, null);
+});
