@@ -1041,3 +1041,39 @@ body { background:radial-gradient(ellipse at 48% 24%,#655036 0%,#342c29 48%,#191
   transform: translateY(-3px) !important;
   z-index: 110;
 }
+
+/* v73 — les jokers reprennent la géométrie de la main de cartes :
+   un vrai éventail courbé, même avec 12–18 jokers. Le mode dense ne doit
+   surtout pas désactiver les rotations. Les cartes restent dans une rangée
+   scrollable, chacune offrant une tranche cliquable. */
+#game .loadout .joker-collection .joker-fan {
+  display: flex;
+  align-items: flex-start;
+  gap: 0 !important;
+  justify-content: flex-start !important;
+  padding: 5px 24px 10px 9px;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card {
+  height: calc(100% - 9px) !important;
+  margin-left: calc(-1 * clamp(15px, 2.2vw, 23px)) !important;
+  transform-origin: 50% 90%;
+  transform: translateY(var(--fan-drop, 0px)) rotate(var(--fan-angle, 0deg)) !important;
+  transition: transform .12s ease-out;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card:first-child {
+  margin-left: 0 !important;
+}
+#game .loadout .joker-collection .joker-fan.joker-fan-dense > .joker-stack-card {
+  margin-left: calc(-1 * clamp(22px, 3.2vw, 29px)) !important;
+  transform: translateY(var(--fan-drop, 0px)) rotate(var(--fan-angle, 0deg)) !important;
+  transition: none !important;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card:is(:focus-within, :hover, .joker-reorder-target) {
+  transform: translateY(-4px) rotate(0deg) !important;
+  z-index: 110;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card.drag-source {
+  transform: translateY(var(--fan-drop, 0px)) rotate(var(--fan-angle, 0deg)) !important;
+}
