@@ -1,6 +1,6 @@
-const CACHE = 'contre-pli-50';
-const assets = ['./', './index.html', './style.css?v=42', './ui-polish.css?v=2', './app.mjs?v=44', './game.mjs?v=31',
-  './jokers.mjs?v=25', './art/joker-passive-20.css?v=1', './joker-art.mjs?v=5', './art/joker-signatures.mjs?v=1', './art/joker-blank.svg', './manifest.webmanifest', './emblem.svg', './touch.png', './art/observatoire.jpg', './art/figures.jpg', './art/emblemes.jpg', './art/augures.jpg', './art/joker-originals-v1.webp', './art/joker-originals-v2.webp', './art/chambre-echo.webp'];
+const CACHE = 'contre-pli-51';
+const assets = ['./', './index.html', './style.css?v=43', './ui-polish.css?v=2', './app.mjs?v=45', './game.mjs?v=31',
+  './jokers.mjs?v=25', './art/joker-passive-20.css?v=1', './joker-art.mjs?v=5', './art/joker-signatures.mjs?v=1', './art/joker-blank.svg', './manifest.webmanifest', './emblem.svg', './touch.png', './art/observatoire.jpg', './art/figures.jpg', './art/emblemes.jpg', './art/augures.jpg', './art/joker-originals-v1.webp', './art/joker-originals-v2.webp', './art/chambre-echo.webp', './art/pack-tarot.svg', './art/pack-tarot-grand.svg', './art/pack-tarot-geant.svg', './art/pack-joker.svg', './art/pack-joker-grand.svg', './art/pack-eclipses.svg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(assets)).then(() => self.skipWaiting()));
