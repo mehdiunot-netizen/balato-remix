@@ -63,11 +63,35 @@ jokers.push(
 const neutralBonus = () => [0, 0, 1];
 const markFor = (rarity, kind) => kind === 'scored' ? '✦' : kind === 'held' ? '◆' :
   rarity === 'legendary' ? '★' : rarity === 'rare' ? '✷' : '◇';
+// First audited passive batch; complex effects remain locked behind prototype.
+export const playableBalatroKeys = new Set(['balatro-joker', 'jolly', 'zany', 'mad', 'crazy', 'droll', 'sly', 'wily', 'clever', 'devious', 'crafty', 'half-joker', 'blackboard', 'flower-pot', 'seeing-double', 'duo', 'trio', 'family', 'order', 'tribe']);
+const contrePliNames = {
+  'balatro-joker': 'Le Saltimbanque',
+  'jolly': 'Rire complice',
+  'zany': 'Trois éclats',
+  'mad': 'Double parade',
+  'crazy': 'Marche folle',
+  'droll': 'La Mascarade',
+  'sly': 'La Petite Ruse',
+  'wily': 'Le Triplé',
+  'clever': 'L’Entente',
+  'devious': 'Ligne droite',
+  'crafty': 'La Teinte',
+  'half-joker': 'Le Demi-masque',
+  'blackboard': 'Tableau d’ombre',
+  'flower-pot': 'Bouquet des quatre',
+  'seeing-double': 'Reflet vert',
+  'duo': 'Les Inséparables',
+  'trio': 'Le Trident',
+  'family': 'La Dynastie',
+  'order': 'La File',
+  'tribe': 'Le Clan',
+};
 const addBalatro = (key, name, price, text, props = {}, rarity = 'common') => {
-  // These prototype definitions are not offered until their complex effects
-  // (retrigger/copy/held-card sequencing) are implemented and regression-tested.
-  jokers.push({ key, name, mark: markFor(rarity, props.scoredBonus ? 'scored' : props.heldBonus ? 'held' : ''),
-    price, text, rarity, prototype: true, bonus: neutralBonus, ...props });
+  jokers.push({ key, originalName: name, name: contrePliNames[key] ?? name,
+    mark: markFor(rarity, props.scoredBonus ? 'scored' : props.heldBonus ? 'held' : ''),
+    price, text, rarity, prototype: !playableBalatroKeys.has(key),
+    bonus: neutralBonus, ...props });
 };
 const indep = (key, name, price, text, bonus, rarity = 'common') =>
   addBalatro(key, name, price, text, { bonus }, rarity);
