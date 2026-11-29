@@ -1,4 +1,4 @@
-import { advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, buy, buyConsumable, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, shopPrice, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=35';
+import { advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=35';
 import { jokerArtwork } from './joker-art.mjs?v=5';
 
 const game = document.querySelector('#game');
@@ -375,6 +375,7 @@ function render(focus, scored = false) {
     const shownAstralId = astralPackId ?? offeredAstralPack({ ...state, astralPackBought: false }) ?? 0;
     const eclipse = eclipseOffer(state);
     const consumable = consumableOffer(state);
+    const voucher = voucherOffer(state);
     content = `
       <section class="shop shop-store">
         <header class="shop-header ${scored ? 'blind-cleared' : ''}">
@@ -401,9 +402,16 @@ function render(focus, scored = false) {
         }).join('')}</ul>
             </div>
             <div class="shop-lower-shelves">
-              <div class="shop-voucher-bay" aria-label="Emplacement des bons">
-                <span class="shop-bay-label">BON</span>
-                <span class="shop-voucher-pending">Bons à venir</span>
+              <div class="shop-voucher-bay" aria-label="Bons permanents à collectionner">
+                <span class="shop-bay-label">BON ${(state.vouchers ?? []).length}/4</span>
+                ${voucher ? `<button class="shop-voucher-card" data-buy-voucher="${voucher.id}"
+                  ${state.credits < shopPrice(state, voucher.price) ? 'disabled' : ''}
+                  aria-label="Acheter ${voucher.name} pour ${shopPrice(state, voucher.price)} crédits. ${voucher.text}">
+                  <span class="shop-voucher-icon" aria-hidden="true">${voucher.mark}</span>
+                  <strong>${voucher.name}</strong>
+                  <small>${voucher.text}</small>
+                  <span class="shop-voucher-cost">${shopPrice(state, voucher.price)} cr.</span>
+                </button>` : `<span class="shop-voucher-pending">${(state.vouchers ?? []).length >= 4 ? 'Collection complète' : 'Bon acheté'}</span>`}
               </div>
               <div class="shop-pack-bay" role="region" aria-label="Packs et consommables, balayer horizontalement" tabindex="0">
         <div class="pack-shelf shop-pack-items" aria-label="Packs Tarot, Joker, Astral, Éclipse et consommables">
@@ -1125,6 +1133,7 @@ game.addEventListener('click', event => {
   let next = state;
   if (target.dataset.sell !== undefined) next = sellJoker(state, Number(target.dataset.sell));
   else if (target.dataset.buyConsumable !== undefined) next = buyConsumable(state, target.dataset.buyConsumable);
+  else if (target.dataset.buyVoucher !== undefined) next = buyVoucher(state, target.dataset.buyVoucher);
   else if (target.dataset.augureTarget !== undefined) next = applyAugure(state, target.dataset.augureTarget);
   else if (action === 'back-augure-target') next = cancelAugureTarget(state);
   else if (action === 'buy-selected' && selectedOfferId !== null) next = buy(state, selectedOfferId);
