@@ -977,3 +977,15 @@ test('le Bon de la main ajoute une main à chaque nouvelle blinde et suit le jou
   assert.deepEqual(nextBon.vouchers, ['main', 'poche']);
   assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(nextBon))).vouchers, nextBon.vouchers);
 });
+
+
+test('un bonus Astral différé survit aussi au passage par une boutique classique', () => {
+  const origin = start('ASTRAL-CLASSIC-ADVANCE');
+  const baseline = advance({ ...origin, phase: 'shop' });
+  const boosted = advance({ ...origin, phase: 'shop', nextAstralHands: 2, nextAstralDiscards: 2 });
+  assert.equal(boosted.plays, baseline.plays + 2);
+  assert.equal(boosted.discards, baseline.discards + 2);
+  assert.equal(boosted.nextAstralHands, undefined);
+  assert.equal(boosted.nextAstralDiscards, undefined);
+  assert.equal(boosted.seed, baseline.seed);
+});
