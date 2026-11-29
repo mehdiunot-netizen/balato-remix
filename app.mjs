@@ -11,7 +11,6 @@ let state = restore();
 const selected = new Set();
 let saleNotice = null;
 let selectedOfferId = null; // Shop selection is UI-only; never stored in a save.
-let jokerFanScrollLeft = 0; // UI-only: preserve the visible Joker range across redraws.
 const table = document.querySelector('.table');
 const lobby = document.querySelector('.lobby');
 const enter = document.querySelector('#enter');
@@ -512,23 +511,37 @@ function render(focus, scored = false) {
     ${content}
     <section class="loadout ${state.character === 'magicien' ? 'character-magicien' : ''}" aria-label="Inventaire">
       <div class="joker-collection"><h3>Jokers
-        ${state.owned.length > 5 ? `<span class="joker-fan-nav" aria-label="Parcourir les jokers">
-          <button type="button" data-action="joker-scroll-left" aria-label="Voir les premiers jokers">‹</button>
-          <button type="button" data-action="joker-scroll-right" aria-label="Voir les derniers jokers">›</button>
-        </span>` : ''}
         <span class="joker-count">${state.character === 'negatif' ? state.owned.length + ' · ∞' : jokerSlotsUsed(state) + '/' + JOKER_SLOT_LIMIT}</span></h3>
-        ${loadout ? '<ul class="joker-fan' + (state.owned.length >= 12 ? ' joker-fan-dense' : '') + '" aria-label="Jokers équipés, flèches pour parcourir la rangée, toucher pour voir les détails">' + loadout + '</ul>' : '<p>Aucun joker équipé.</p>'}
+        ${loadout ? '<ul class="joker-fan' + (state.owned.length >= 12 ? ' joker-fan-dense' : '') + '" aria-label="Jokers équipés en éventail fixe, toucher pour voir les détails">' + loadout + '</ul>' : '<p>Aucun joker équipé.</p>'}
         ${pendingBonusCount ? `<div class="casino-tokens"><button type="button" class="casino-token-summary"
           data-action="bonus-detail" aria-label="Voir les ${pendingBonusCount} bonus différés et leur durée">
           ✦ Bonus en attente <strong>${pendingBonusCount}</strong></button></div>` : ''}</div>
       <div class="consumables"><h3>Consommables <span>${inventory.length}/${capacity}</span></h3>
         <div class="consumable-slots">${consumableSlots}</div></div>
     </section>`;
-  const jokerFan = game.querySelector('.joker-fan');
-  if (jokerFan) jokerFan.scrollLeft = jokerFanScrollLeft;
+  fitJokerFan();
+
   if (focus) game.querySelector(focus)?.focus();
 }
 
+
+// The owned Jokers form one fixed hand: fit every card into the available
+// space without horizontal scrolling, even with 18 negative/copied Jokers.
+// Only CSS layout changes; no game state or saved data is modified.
+function fitJokerFan() {
+  const fan = game.querySelector('.joker-fan');
+  if (!fan) return;
+  const cards = fan.querySelectorAll(':scope > .joker-stack-card');
+  if (cards.length < 2) return;
+  const cardWidth = cards[0].getBoundingClientRect().width;
+  const available = Math.max(0, fan.clientWidth - 34);
+  if (!cardWidth || !available) return;
+  const minOverlap = Math.round(cardWidth * .3);
+  const fitOverlap = Math.ceil((cardWidth * cards.length - available) / (cards.length - 1));
+  const overlap = Math.min(cardWidth - 8, Math.max(minOverlap, fitOverlap));
+  fan.style.setProperty('--joker-overlap', Math.max(0, overlap) + 'px');
+}
+window.addEventListener('resize', fitJokerFan);
 
 /* The temporary zone only sells on release inside its bounds. */
 let offerDrag = null;
@@ -768,8 +781,6 @@ document.addEventListener('touchcancel', event => {
 }, { passive: false });
 // The fixed tooltip must not stay behind if the shop shelf scrolls under it.
 game.addEventListener('scroll', event => {
-  if (event.target.classList?.contains('joker-fan'))
-    jokerFanScrollLeft = event.target.scrollLeft;
   if (event.target.closest?.('.shop-card-shelf')) game.querySelector('.shop-inspect')?.setAttribute('hidden', '');
 }, true);
 
@@ -1147,17 +1158,6 @@ game.addEventListener('click', event => {
     return;
   }
 
-  if (action === 'joker-scroll-left' || action === 'joker-scroll-right') {
-    const fan = game.querySelector('.joker-fan');
-    if (fan) {
-      const direction = action === 'joker-scroll-left' ? -1 : 1;
-      const amount = Math.max(90, Math.round(fan.clientWidth * .65));
-      jokerFanScrollLeft = Math.max(0, Math.min(fan.scrollWidth - fan.clientWidth,
-        fan.scrollLeft + direction * amount));
-      fan.scrollTo({ left: jokerFanScrollLeft, behavior: 'smooth' });
-    }
-    return;
-  }
   if (action === 'bonus-detail') {
     const dialog = document.querySelector('#bonus-dialog');
     const list = dialog?.querySelector('#bonus-list');
