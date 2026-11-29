@@ -1,4 +1,4 @@
-import { cardChips, jokers, matchesSuit } from './jokers.mjs?v=25';
+import { cardChips, jokers, matchesSuit } from './jokers.mjs?v=26';
 export { jokers };
 
 const suits = ['♠', '♥', '♣', '♦'];
@@ -373,7 +373,7 @@ export function useConsumable(state, slot) {
 }
 
 
-export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, trace = false, polychromeSlots = [] } = {}) {
+export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, trace = false, polychromeSlots = [], jokerState = {} } = {}) {
   if (!cards.length || cards.length > 5) throw new RangeError('Choisir de 1 à 5 cartes.');
   const sorted = [...cards].sort((a, b) => b.rank - a.rank);
   const groups = new Map();
@@ -410,47 +410,94 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
     four: sets.some(group => group.length >= 4),
     straight, flush,
   };
-  const context = { name, contains, played: cards,
-    held: hand.filter(card => !cards.some(c => c.id === card.id)), firstPlay };
+  const history = jokerState.handHistory ?? [];
+  const context = {
+    name, contains, played: cards, firstPlay,
+    held: hand.filter(card => !cards.some(c => c.id === card.id)),
+    owned, ownedCount: owned.length,
+    plays: jokerState.plays, discards: jokerState.discards,
+    credits: jokerState.credits ?? 0, pileCount: jokerState.pileCount ?? 0,
+    jokerSlots: JOKER_SLOT_LIMIT,
+    occupiedSlots: jokerState.occupiedSlots ?? owned.length,
+    stencilCount: owned.filter(id => jokers[id]?.key === 'stencil').length,
+    handCountBefore: history.filter(h => h.round === jokerState.round && h.name === name).length,
+    handCountTotal: history.filter(h => h.name === name).length,
+    handsPlayed: history.length,
+    fullDeckCount: jokerState.fullDeckCount ?? 52,
+    enhancedCount: jokerState.enhancedCount ?? 0,
+    steelCount: jokerState.steelCount ?? 0,
+    stoneCount: jokerState.stoneCount ?? 0,
+    progress: jokerState.progress ?? {},
+    lowestHeldId: null,
+    misprintRoll: jokerState.misprintRoll ?? 0,
+  };
+  if (context.held.length) context.lowestHeldId =
+    [...context.held].sort((a,b) => a.rank - b.rank)[0].id;
   let chips = base + scoring.reduce((sum, card) => sum + cardChips(card), 0);
   let mult = multiplier;
   let factor = 1;
   const steps = trace ? [{ type: 'base', chips: base, mult: multiplier, cardChips: chips - base }] : null;
-  for (const card of scoring) {
-    if (card.augure === 'prism') {
-      mult += 10;
-      steps?.push({ type: 'augure', name: augures.prism.name, mult: 10 });
-    } else if (card.augure === 'bonus') {
-      chips += 30;
-      steps?.push({ type: 'augure', name: augures.bonus.name, chips: 30 });
-    }
-  }
-  for (const card of context.held) {
-    if (card.augure !== 'steel') continue;
-    mult *= 1.5;
-    steps?.push({ type: 'augure', name: augures.steel.name, factor: 1.5 });
-  }
   const factors = [];
-  // A Plan copies the next joker's ability, including another Plan, but never loops.
-  const bonusAt = (slot, seen = new Set()) => {
-    if (seen.has(slot) || slot >= owned.length || !jokers[owned[slot]]) return [0, 0, 1];
-    const joker = jokers[owned[slot]];
-    return joker.copyNext ? bonusAt(slot + 1, new Set([...seen, slot])) : joker.bonus(scoring, context);
-  };
-  for (const [slot, id] of owned.entries()) {
-    const [extraChips, extraMult, extraFactor] = bonusAt(slot);
+  const applied = (payout, source = {}) => {
+    const [extraChips = 0, extraMult = 0, extraFactor = 1] = payout ?? [0,0,1];
     chips += extraChips;
     mult += extraMult;
     factor *= extraFactor;
-    if (steps) {
-      if (extraChips || extraMult) steps.push({ type: 'add', id, slot, chips: extraChips, mult: extraMult });
-      if (extraFactor !== 1) factors.push({ type: 'factor', id, slot, factor: extraFactor });
+    if (steps && (extraChips || extraMult))
+      steps.push({ type:'add', ...source, chips:extraChips, mult:extraMult });
+    if (steps && extraFactor !== 1)
+      factors.push({ type:'factor', ...source, factor:extraFactor });
+  };
+  // A copier resolves to the neighbouring ability, never to itself and never
+  // through a circular chain. This works for scored, held and retrigger powers.
+  const jokerAt = (slot, seen = new Set()) => {
+    if (!Number.isInteger(slot) || slot < 0 || slot >= owned.length || seen.has(slot))
+      return null;
+    const joker = jokers[owned[slot]];
+    if (!joker) return null;
+    const nextSeen = new Set([...seen,slot]);
+    if (joker.copyNext) return jokerAt(slot + 1, nextSeen);
+    if (joker.copyLeftmost) return jokerAt(0, nextSeen);
+    return joker;
+  };
+  const resolved = owned.map((_, slot) => jokerAt(slot));
+  const perCard = (card, index, repeat) => {
+    const cardContext = { ...context, firstScored:index===0, firstScoredFace:
+      card.rank >= 11 && card.rank <= 13 &&
+      scoring.findIndex(c => c.rank >= 11 && c.rank <= 13) === index };
+    if (repeat) applied([cardChips(card),0,1], { name:'Carte répétée' });
+    if (card.augure === 'prism')
+      applied([0,10,1], { name:augures.prism.name });
+    else if (card.augure === 'bonus')
+      applied([30,0,1], { name:augures.bonus.name });
+    for (const [slot, joker] of resolved.entries()) {
+      if (joker?.scoredBonus)
+        applied(joker.scoredBonus(card,{...cardContext,currentSlot:slot}),{id:owned[slot],slot});
+    }
+    return cardContext;
+  };
+  // Card triggers take place before independent Joker effects.
+  for (const [index, card] of scoring.entries()) {
+    const cardContext = perCard(card,index,false);
+    let repeats = 0;
+    for (const joker of resolved) if (joker?.scoredRetriggers)
+      repeats += Math.max(0, Math.min(10,joker.scoredRetriggers(card,cardContext) || 0));
+    for (let repeat=0;repeat<repeats;repeat++) perCard(card,index,true);
+  }
+  for (const card of context.held) {
+    const repeats = resolved.reduce((n,joker) =>
+      n + (joker?.heldRetriggers ? Math.max(0,Math.min(10,joker.heldRetriggers(card,context)||0)) : 0),0);
+    for(let repeat=0;repeat<=repeats;repeat++) {
+      if (card.augure === 'steel') applied([0,0,1.5],{name:augures.steel.name});
+      for(const [slot,joker] of resolved.entries()) if(joker?.heldBonus)
+        applied(joker.heldBonus(card,{...context,currentSlot:slot}),{id:owned[slot],slot});
     }
   }
+  for(const [slot,joker] of resolved.entries()) if(joker)
+    applied(joker.bonus(scoring,{...context,currentSlot:slot}),{id:owned[slot],slot});
   for (const slot of polychromeSlots) {
     if (!Number.isInteger(slot) || slot < 0 || slot >= owned.length) continue;
-    factor *= 1.5;
-    factors.push({ type: 'factor', name: 'Polychrome', slot, factor: 1.5 });
+    applied([0,0,1.5],{name:'Polychrome',slot});
   }
   mult *= factor;
   const resultScore = { name, chips, mult, total: Math.floor(chips * mult) };
@@ -499,6 +546,18 @@ export function previewHand(state, cards, trace = false) {
       (state.plays >= opening && !state.firstHandPlayed),
     trace,
     polychromeSlots: state.polychromeSlots ?? [],
+    jokerState: {
+      plays:state.plays, discards:state.discards, credits:state.credits,
+      pileCount:state.pile?.length ?? 0, occupiedSlots:jokerSlotsUsed(state),
+      round:state.round, handHistory:state.handHistory ?? [],
+      fullDeckCount:remainingDeck(state).length,
+      enhancedCount:Object.keys(state.enhancements ?? {}).length,
+      steelCount:Object.values(state.enhancements ?? {}).filter(x=>x==='steel').length,
+      stoneCount:Object.values(state.enhancements ?? {}).filter(x=>x==='stone').length,
+      progress:state.jokerProgress ?? {},
+      misprintRoll:Math.floor(seededRandom(state.seed,'joker-misprint',
+        state.round*100000+(state.handHistory?.length??0))()*24),
+    },
   });
 }
 
