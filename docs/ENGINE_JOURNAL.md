@@ -90,3 +90,5 @@ Le filtre des commandes par glisser-déposer bloquait aussi le toucher du bouton
 
 ## Correctif public — gestes de boutique et navigation
 Un déplacement immédiat de Joker n'attend plus 190 ms. Le défilement horizontal commence seulement dans le rayon et s'il peut défiler dans le sens demandé. Les cibles Acheter et inventaire Joker acceptent le dépôt et s'illuminent avec une offre valide. Relancer, Manche suivante, choix de salle et départ de partie sont au toucher. App v85, cache 98. Les 100 tests moteur passent. Parcours tactile Chromium : achats Joker rapides vers les deux cibles, annulation sans achat, contrôle du pack Joker, relance, progression et choix de salle.
+
+Les choix à l'intérieur des packs, leurs cibles et les commandes de retour acceptent aussi le toucher direct. Le geste de dépôt reste utilisable. App v86, cache 99. Les deux modes de choix du pack Joker ont été vérifiés séparément en Chromium tactile.

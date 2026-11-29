@@ -1346,7 +1346,7 @@ const shopPurchaseSources = '.shop [data-shop-detail]';
 const packDragControls = [packOpenControls, packChoiceControls, additionalDragControls, '.casino-choice-token'].join(', ');
 const dragSources = packDragControls + ', ' + shopPurchaseSources;
 document.addEventListener('click', event => {
-  if (event.detail === 0 || !event.target.closest(packDragControls + ', [data-action="buy-selected"]')) return;
+  if (event.detail === 0 || !event.target.closest(packOpenControls + ', ' + dialogCommands + ', [data-action="buy-selected"]')) return;
   event.preventDefault();
   event.stopImmediatePropagation();
 }, true);
@@ -1414,7 +1414,7 @@ function finishPackDrag(event) {
     const confirm = shopDetailDialog.querySelector('[data-confirm-shop-detail]');
     if (shopDetailDialog.open && !confirm.disabled) confirm.click();
   } else if (target) target.click();
-  if (drag.ghost && drag.source.matches(shopPurchaseSources)) {
+  if (drag.ghost) {
     suppressDragClick = true;
     setTimeout(() => { suppressDragClick = false; }, 120);
   }
