@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Un million de feuilles</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#fff5dd;background:#171d15;color-scheme:dark}
+body{margin:0}main{width:min(960px,calc(100% - 32px));margin:32px auto}
+header{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font:800 clamp(2rem,5vw,3.7rem) Georgia;margin:0;color:#ffdf98}
+h2{margin-top:0}.status{color:#f7c978}progress{width:100%;accent-color:#edaa54}
+section{margin-top:18px;background:#263222;border:1px solid #48573b;border-radius:20px;padding:20px}
+.yard{min-height:230px;background:radial-gradient(ellipse at 50% 15%,#63492c,#263321 70%);display:grid;place-content:center;text-align:center}
+.yard p{margin:.55rem}.leaves{font-size:3rem}.actions,.upgrades{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+button{cursor:pointer;border:1px solid #e1b36d;border-radius:12px;padding:12px;color:#291c0f;background:#ffcf7d;font:700 1rem system-ui;min-height:44px}
+button:disabled{opacity:.48;cursor:default}button small{display:block;font-weight:500;margin-top:4px}
+.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#ebddb9}
+</style>
+<main>
+<header><h1>Un million de feuilles</h1><strong id="coins" class="status"></strong></header>
+<p id="tier"></p><progress id="progress" aria-label="Progression du prochain palier"></progress>
+<section class="yard">
+<div class="leaves" aria-hidden="true">🍂 🍁 🍂</div>
+<p id="bag"></p>
+<div class="actions"><button id="gather">Ratisser</button><button id="sell">Vendre le sac</button></div>
+<p id="rate"></p>
+</section>
+<section>
+<h2>Atelier</h2>
+<div class="upgrades">
+<button data-upgrade="rake"></button><button data-upgrade="bag"></button>
+<button data-upgrade="belt"></button><button data-upgrade="robot"></button>
+</div>
+</section>
+<p id="summary" class="meta" aria-live="polite"></p>
+</main>
+<script>
+'use strict';
+const goal = 1000000;
+const thresholds = [0, 20, 50, 85, 130];
+while (thresholds.at(-1) < goal) thresholds.push(Math.min(goal, Math.ceil(thresholds.at(-1) * 1.8)));
+const upgrades = {
+  rake:{name:'Meilleur râteau', base:10, growth:1.65},
+  bag:{name:'Sac plus grand', base:12, growth:1.55},
+  belt:{name:'Convoyeur', base:80, growth:2.2, tier:5},
+  robot:{name:'Robot', base:125, growth:2.4, tier:5}
+};
+const key = 'un-million-de-feuilles-v1';
+const fields = ['coins','leaves','sold','rake','bag','belt','robot'];
+let saved;
+try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+const state = Object.fromEntries(fields.map(field => [field, Number.isSafeInteger(saved?.[field]) && saved[field] >= 0 ? saved[field] : 0]));
+const number = new Intl.NumberFormat('fr-FR');
+const byId = id => document.getElementById(id);
+const buttons = [...document.querySelectorAll('[data-upgrade]')];
+const level = () => thresholds.findLastIndex(value => state.sold >= value) + 1;
+const capacity = () => 15 + state.bag * 15;
+const rakeYield = () => 1 + state.rake;
+const rate = () => state.belt ? Math.ceil(2 * (2 ** (state.belt - 1))) : 0;
+const robotRate = () => state.robot ? Math.ceil(3 * (2 ** (state.robot - 1))) : 0;
+const price = id => Math.ceil(upgrades[id].base * upgrades[id].growth ** state[id]);
+function render() {
+  const tier = level();
+  const next = thresholds[tier] ?? goal;
+  byId('coins').textContent = number.format(state.coins) + ' pièces';
+  byId('tier').textContent = state.sold >= goal ? 'Objectif atteint : un million de feuilles vendues !'
+    : 'Palier ' + tier + ' · prochain à ' + number.format(next) + ' feuilles vendues';
+  const progress = byId('progress');
+  progress.max = next - (thresholds[tier - 1] ?? 0) || 1;
+  progress.value = state.sold >= goal ? progress.max : state.sold - thresholds[tier - 1];
+  byId('bag').textContent = 'Sac ' + number.format(state.leaves) + ' / ' + number.format(capacity());
+  byId('gather').textContent = 'Ratisser +' + number.format(rakeYield());
+  byId('gather').disabled = state.leaves >= capacity();
+  byId('sell').disabled = state.leaves === 0;
+  byId('rate').textContent = state.belt || state.robot ? number.format(rate()) + ' vendues/s · ' + number.format(robotRate()) + ' ramassées/s' : '';
+  byId('summary').textContent = number.format(state.sold) + ' / 1 000 000 feuilles vendues';
+  for (const button of buttons) {
+    const id = button.dataset.upgrade;
+    const item = upgrades[id];
+    const locked = tier < (item.tier ?? 1);
+    button.disabled = locked || state.coins < price(id);
+    button.replaceChildren(item.name + ' · Niv. ' + state[id]);
+    const detail = document.createElement('small');
+    detail.textContent = locked ? 'Palier 5 · 130 feuilles vendues' : number.format(price(id)) + ' pièces';
+    button.append(detail);
+  }
+}
+function update() {
+  try { localStorage.setItem(key, JSON.stringify(state)); } catch {}
+  render();
+}
+function sell(count) {
+  const sold = Math.min(count, state.leaves);
+  state.leaves -= sold;
+  state.sold += sold;
+  state.coins += sold;
+}
+byId('gather').addEventListener('click', () => { state.leaves = Math.min(capacity(), state.leaves + rakeYield()); update(); });
+byId('sell').addEventListener('click', () => { sell(state.leaves); update(); });
+for (const button of buttons) button.addEventListener('click', () => {
+  const id = button.dataset.upgrade;
+  if (level() < (upgrades[id].tier ?? 1) || state.coins < price(id)) return;
+  state.coins -= price(id);
+  state[id]++;
+  update();
+});
+setInterval(() => {
+  const before = state.leaves;
+  state.leaves = Math.min(capacity(), state.leaves + robotRate());
+  const sold = state.leaves > 0 && state.belt > 0;
+  if (sold) sell(rate());
+  if (sold || state.leaves !== before) update();
+}, 1000);
+render();
+</script>
+</html>
