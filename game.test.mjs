@@ -687,7 +687,7 @@ test('nouvelle et ancienne sauvegarde : toute la boutique jouable et variation p
       const playState = { ...state, hand: straight, target: 1 };
       const won = useCards(playState, straight.map(card => card.id), 'play');
       assert.equal(won.phase, 'shop');
-      assert.equal(won.offers.length, 3);
+      assert.equal(won.offers.length, 5);
       assert.equal(new Set(won.offers).size, won.offers.length);
       assert.ok(won.offers.every(id => !jokers[id].prototype && !jokers[id].legendary));
       assert.deepEqual(useCards(playState, straight.map(card => card.id), 'play').offers, won.offers);
@@ -715,10 +715,23 @@ test('relancer une boutique conserve sa seed et évite les mêmes jokers', () =>
   const wealthy = { ...shop, credits: 100 };
   const rerolled = rerollShop(wealthy);
   assert.equal(rerolled.phase, 'shop');
-  assert.equal(rerolled.offers.length, 3);
+  assert.equal(rerolled.offers.length, 5);
   assert.ok(rerolled.offers.every(id => !wealthy.offers.includes(id)));
   assert.deepEqual(rerollShop(wealthy), rerolled);
   assert.equal(rerolled.credits, 100 - rerollPrice(wealthy));
+});
+
+test('la sauvegarde d’une ancienne boutique passe de trois à cinq offres sans remplacer les jokers existants', () => {
+  const hand = cards('♥10', '♥11', '♥12', '♥13', '♥14');
+  const fresh = start('SHOP-MIGRATION-5');
+  const shop = useCards({ ...fresh, hand, target: 1 }, hand.map(c => c.id), 'play');
+  const oldShop = { ...shop, offers: shop.offers.slice(0, 3), shopSeen: shop.offers.slice(0, 3) };
+  const migrated = restoreRun(oldShop);
+  assert.deepEqual(migrated.offers.slice(0, 3), oldShop.offers);
+  assert.equal(migrated.offers.length, 5);
+  assert.equal(new Set(migrated.offers).size, 5);
+  assert.equal(migrated.credits, oldShop.credits);
+  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(migrated))), migrated);
 });
 
 test('la vente fonctionne en cours de blinde et réindexe une Éclipse ouverte', () => {
