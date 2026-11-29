@@ -2432,3 +2432,115 @@ button.primary {
   height: clamp(45px, 19dvh, 86px);
   aspect-ratio: 2 / 3;
 }
+
+/* v49: swipeable shop; cards display artwork first and names only on tap. */
+.shop-store .shop-swipe-hint {
+  font: 600 .65rem/1 sans-serif;
+  letter-spacing: .03em;
+  color: #d7e7d5;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+.shop-store .shop-carousel {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  padding: 6px 4px 11px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scroll-snap-type: x proximity;
+}
+.shop-store .shop-carousel .pack-shelf {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 8px;
+  margin: 0;
+}
+.shop-store .shop-carousel .pack-shelf button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 clamp(90px, 13vw, 126px);
+  width: clamp(90px, 13vw, 126px);
+  min-height: clamp(106px, 28dvh, 150px);
+  padding: 7px;
+  margin: 0;
+  white-space: normal;
+  font-size: clamp(.62rem, 1.4vw, .82rem);
+  scroll-snap-align: start;
+}
+.shop-store .shop-carousel .offers {
+  display: flex;
+  align-items: stretch;
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: max-content;
+  min-height: 0;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  list-style: none;
+  touch-action: pan-x;
+}
+.shop-store .shop-carousel .offers > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 clamp(83px, 12vw, 116px);
+  width: clamp(83px, 12vw, 116px);
+  min-height: clamp(106px, 28dvh, 150px);
+  min-width: 0;
+  gap: 4px;
+  padding: 5px;
+  scroll-snap-align: start;
+}
+.shop-store .shop-carousel .joker-offer-preview,
+.shop .joker-pack-options .joker-offer-preview {
+  display: grid;
+  place-items: center;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: 2px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+.shop-store .shop-carousel .joker-offer-preview .joker-made-card,
+.shop .joker-pack-options .joker-offer-preview .joker-made-card {
+  flex: 0 0 auto;
+  height: clamp(51px, 19dvh, 86px);
+  width: auto;
+  aspect-ratio: 2 / 3;
+  max-width: 100%;
+}
+.shop-store .shop-carousel .offers > li > button[data-buy] {
+  flex: 0 0 auto;
+  min-height: 28px;
+  width: 100%;
+  margin: 0;
+  padding: 2px 4px;
+}
+.shop .joker-pack-options > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.shop .joker-pack-options > li > button[data-joker-pack-choice] {
+  flex: 0 0 auto;
+}
+.shop .joker-pack-options .joker-offer-preview .joker-illustration {
+  margin: auto;
+}
