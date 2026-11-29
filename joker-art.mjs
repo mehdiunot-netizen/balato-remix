@@ -1,5 +1,30 @@
 import { signatureSheet, signaturePositions } from './art/joker-signatures.mjs?v=1';
 
+// Distinct portraits for the first 20 playable Balatro-inspired Jokers.
+// Key-based so saved numeric Joker IDs do not need to migrate.
+const PASSIVE_POSITIONS = {
+  'balatro-joker': [0, 0], // Le Saltimbanque
+  'jolly': [33.333333333333336, 0], // Rire complice
+  'zany': [66.66666666666667, 0], // Trois éclats
+  'mad': [100, 0], // Double parade
+  'crazy': [0, 25], // Marche folle
+  'droll': [33.333333333333336, 25], // La Mascarade
+  'sly': [66.66666666666667, 25], // La Petite Ruse
+  'wily': [100, 25], // Le Triplé
+  'clever': [0, 50], // L’Entente
+  'devious': [33.333333333333336, 50], // Ligne droite
+  'crafty': [66.66666666666667, 50], // La Teinte
+  'half-joker': [100, 50], // Le Demi-masque
+  'blackboard': [0, 75], // Tableau d’ombre
+  'flower-pot': [33.333333333333336, 75], // Bouquet des quatre
+  'seeing-double': [66.66666666666667, 75], // Reflet vert
+  'duo': [100, 75], // Les Inséparables
+  'trio': [0, 100], // Le Trident
+  'family': [33.333333333333336, 100], // La Dynastie
+  'order': [66.66666666666667, 100], // La File
+  'tribe': [100, 100], // Le Clan
+};
+
 /*
  * Contre-Pli pixel Joker illustrations.
  * An original 50 × 75 pixel-card layout, based on the CC0 blank-card format
@@ -101,6 +126,11 @@ export function jokerArtwork(joker,id) {
   const sprite = signaturePositions[id];
   if (sprite) {
     return '<span class="joker-illustration joker-made-card joker-signature-image" aria-hidden="true" data-art-id="' + id + '" style="background-image:url(' + signatureSheet + ');background-size:200% 200%;background-position:' + sprite[0] + '% ' + sprite[1] + '%;background-repeat:no-repeat"></span>';
+  }
+  const passivePosition = PASSIVE_POSITIONS[joker.key];
+  if (passivePosition) {
+    return '<span class="joker-illustration joker-made-card joker-passive-image" aria-hidden="true" data-art-id="' + id +
+      '" style="background-position:' + passivePosition[0] + '% ' + passivePosition[1] + '%"></span>';
   }
   const rank = joker.legendary || joker.rarity === 'legendary' ? 3 : joker.rarity === 'rare' ? 2 : joker.rarity === 'uncommon' ? 1 : 0;
   const p=PALETTES[(id + rank * 2) % PALETTES.length];
