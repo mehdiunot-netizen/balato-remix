@@ -24,3 +24,11 @@ Le sélecteur `#difficulty-select` et sa description `#difficulty-description` s
 ### Suite du moteur
 
 Auditer les effets de boss et les économies de boutique contre le cahier des charges. Les huit niveaux sont jouables avec les modificateurs ci-dessus. Les éditions de difficulté propres au jeu de référence et l'équilibrage approfondi ne font pas partie de ce lot.
+
+## Achat dans deux rayons qui proposent la même Planète
+
+Après la fusion `3c2ff83`, le moteur distinguait les deux achats, mais le bouton de détail ne transmettait que l'identifiant de la carte. Quand les rayons affichaient la même Planète, toucher l'offre de consommables achetait celle du rayon Planète en priorité.
+
+Le bouton transmet désormais son rayon au moteur. Seul le rayon choisi se vide après confirmation. Les appels historiques sans rayon gardent leur comportement. Pour une Planète, le prix annoncé tient compte de l'Astronome dans les deux rayons. Versions coordonnées pour le cache hors ligne.
+
+Validation locale : 93 tests Node réussis. Chromium tactile en 896 × 414 : achat de deux exemplaires depuis les deux rayons, disparition de chaque offre au bon moment et inventaire enregistré. Safari sur iPhone physique reste à vérifier.

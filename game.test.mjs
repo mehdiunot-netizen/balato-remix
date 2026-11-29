@@ -1500,6 +1500,14 @@ test('une Planète dans le rayon consommable ne permet pas des achats illimités
   const a=buyConsumable(identical,shared),b=buyConsumable(a,shared);
   assert.equal(planetOffer(a),undefined);assert.equal(consumableOffer(a).id,shared);
   assert.equal(consumableOffer(b),undefined);assert.deepEqual(b.consumables,[shared,shared]);
+  const selectedRegular=buyConsumable(identical,shared,'consumable');
+  assert.equal(consumableOffer(selectedRegular),undefined);
+  assert.equal(planetOffer(selectedRegular).id,shared);
+  assert.equal(buyConsumable(selectedRegular,shared,'consumable'),selectedRegular);
+  const selectedDedicated=buyConsumable(selectedRegular,shared,'planet');
+  assert.deepEqual(selectedDedicated.consumables,[shared,shared]);
+  assert.equal(planetOffer(selectedDedicated),undefined);
+  assert.equal(buyConsumable(distinct,regular.id,'planet'),distinct);
   const afterUse=useConsumable(b,0);
   assert.equal(buyConsumable(afterUse,shared),afterUse);
 });

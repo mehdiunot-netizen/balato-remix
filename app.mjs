@@ -1,4 +1,4 @@
-import { shopOfferLimit,difficulties,difficultyFor,decks,deckRule,jokerSlotLimit,handSizeFor,planetPrice,vouchers,consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossDebuffsCard, advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=50';
+import { shopOfferLimit,difficulties,difficultyFor,decks,deckRule,jokerSlotLimit,handSizeFor,planetPrice,vouchers,consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossDebuffsCard, advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=51';
 import { jokerArtwork } from './joker-art.mjs?v=5';
 
 const game = document.querySelector('#game');
@@ -489,8 +489,8 @@ function render(focus, scored = false) {
             <img class="shop-pack-image" src="./art/pack-eclipses.svg" alt="" draggable="false">
             <span class="shop-cost">${shopPrice(state, ECLIPSE_PRICE)} cr.</span></button>` : ''}
           ${consumable ? `<button class="shop-single-card" data-shop-detail="consumable:${consumable.id}"
-            aria-label="Acheter ${consumable.name} pour ${shopPrice(state, consumable.price)} crédits"><span class="shop-cost">${consumable.category==='planet'?planetPrice(state,consumable.price):shopPrice(state,consumable.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(consumable.id)}</span></button>` : ''}
-          ${planet ? `<button class="shop-single-card" data-shop-detail="consumable:${planet.id}"
+            aria-label="Acheter ${consumable.name} pour ${consumable.category==='planet'?planetPrice(state,consumable.price):shopPrice(state,consumable.price)} crédits"><span class="shop-cost">${consumable.category==='planet'?planetPrice(state,consumable.price):shopPrice(state,consumable.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(consumable.id)}</span></button>` : ''}
+          ${planet ? `<button class="shop-single-card" data-shop-detail="planet:${planet.id}"
             aria-label="Acheter ${planet.name} : ${planet.text}"><span class="shop-cost">${planetPrice(state, planet.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(planet.id)}</span></button>` : ''}</div>
               </div>
             </div>
@@ -666,7 +666,7 @@ let shopDetailChoice=null;
 function openShopDetail(key){
   if(state?.phase!=='shop')return;
   const [kind,id]=key.split(':');
-  const item=kind==='voucher'?voucherOffer(state):[consumableOffer(state),planetOffer(state)].find(x=>x?.id===id);
+  const item=kind==='voucher'?voucherOffer(state):kind==='planet'?planetOffer(state):consumableOffer(state);
   if(!item||item.id!==id)return;
   const price=item.category==='planet'?planetPrice(state,item.price):shopPrice(state,item.price);
   const affordable=state.credits>=price;
@@ -683,7 +683,7 @@ function openShopDetail(key){
 shopDetailDialog.querySelector('[data-confirm-shop-detail]').addEventListener('click',()=>{
   const choice=shopDetailChoice;
   if(!choice||state!==choice.run||state.phase!=='shop'){shopDetailDialog.close();return;}
-  const next=choice.kind==='voucher'?buyVoucher(state,choice.id):buyConsumable(state,choice.id);
+  const next=choice.kind==='voucher'?buyVoucher(state,choice.id):buyConsumable(state,choice.id,choice.kind);
   if(next===state)return;
   state=next;shopDetailDialog.close();persist();render('h3[tabindex="-1"]');
 });

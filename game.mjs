@@ -561,10 +561,10 @@ export function consumableOffer(state) {
   return available[(Math.floor(random() * available.length) + state.round) % available.length];
 }
 
-export function buyConsumable(state, id) {
+export function buyConsumable(state, id, shelf) {
   const planet = planets.some(p => p.id === id);
   const dedicated = planetOffer(state);
-  const fromPlanetSlot = dedicated?.id === id;
+  const fromPlanetSlot = shelf === 'planet' || (shelf === undefined && dedicated?.id === id);
   const offer = fromPlanetSlot ? dedicated : consumableOffer(state);
   if (!offer || id !== offer.id ||
       consumableSlotsUsed(state) >= consumableSlotsFor(state) ||
