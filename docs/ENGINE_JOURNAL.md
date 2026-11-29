@@ -63,3 +63,9 @@ La main sélectionnée au toucher se joue ou se défausse en la déposant sur sa
 Le moteur fournit `last.timeline`, avec les compteurs résultants pour la base, les cartes, les répétitions, les effets, les facteurs, les éditions et le total. L'interface affiche les compteurs transmis, avec accélération et respect de la préférence système de mouvement réduit. Ce lot conserve les calculs existants. Import artistique v8, cache 92.
 
 Vérifié : 100 tests Node, syntaxe, Chromium paysage 896 × 414 avec événements tactiles réels pour sélection multiple, toucher d'une commande sans exécution, annulation et dépôt vers Jouer, avec une seule écriture du score. Safari physique reste à vérifier. Les autres commandes tactiles des deux missions (boutique, inventaire, casino et dialogues), ainsi que les animations de distribution, packs et gains, restent à traiter.
+
+## Deuxième lot tactile — ouverture et choix des packs
+
+Les packs Tarot, Joker, Planète, Astral et Éclipse s'ouvrent par dépôt sur Ouvrir. Les contrôles de choix des packs se déposent sur Choisir. Le mouvement vertical révèle la cible et le mouvement horizontal garde le défilement du rayon. Le clavier reste utilisable. Un dépôt valide appelle la commande existante une fois, sans nouvelle règle ni nouveau tirage. App v81, styles v16 et cache 94.
+
+Validation : 100 tests Node réussis et syntaxe JS vérifiée. En Chromium tactile paysage 896 × 414, toucher et annuler laissent les crédits intacts, le dépôt ouvre le pack Joker, puis le choix par dépôt équipe un seul Joker sans deuxième paiement. Les autres familles partagent le branchement, mais leur parcours tactile n'a pas été testé individuellement. Vente et usage des consommables, tickets, relance, casino, dialogues et animations de distribution, de révélation et de gains restent à traiter. Safari physique reste à vérifier.

@@ -1131,9 +1131,64 @@ document.addEventListener('pointercancel', event => {
   cleanupConsumableDrag(event.pointerId, event.clientX, event.clientY, true);
 });
 
+const packOpenControls = '.shop button:is([data-pack], [data-joker-pack], [data-planet-pack], [data-astral-pack], [data-action="open-eclipse"])';
+const packChoiceControls = 'button:is([data-joker-pack-choice], [data-planet-pack-choice], [data-astral-effect], [data-augure], [data-eclipse])';
+const packDragControls = packOpenControls + ', ' + packChoiceControls;
+let packDrag = null;
+
+game.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0 || packDrag) return;
+  const source = event.target.closest(packDragControls);
+  if (!source || source.disabled) return;
+  packDrag = { source, run:state, pointerId:event.pointerId,
+    x:event.clientX, y:event.clientY, zone:null };
+  source.setPointerCapture(event.pointerId);
+});
+
+document.addEventListener('pointermove', event => {
+  const drag = packDrag;
+  if (!drag || drag.pointerId !== event.pointerId || state !== drag.run) return;
+  if (!drag.zone) {
+    // Vertical movement starts the gesture while horizontal swipes scroll the shelf.
+    const dy = Math.abs(event.clientY - drag.y);
+    if (dy < 9 || dy < Math.abs(event.clientX - drag.x)) return;
+    const zone = document.createElement('div');
+    zone.className = 'sell-drop-zone pack-drop-zone';
+    zone.textContent = drag.source.matches(packOpenControls) ? 'Ouvrir' : 'Choisir';
+    zone.setAttribute('aria-hidden', 'true');
+    document.body.append(zone);
+    drag.zone = zone;
+    drag.ghost = drag.source.cloneNode(true);
+    drag.ghost.classList.add('pack-drag-ghost');
+    drag.ghost.disabled = true;
+    drag.ghost.setAttribute('aria-hidden', 'true');
+    document.body.append(drag.ghost);
+  }
+  const { clientX:x, clientY:y } = event;
+  drag.ghost.style.left = x + 'px';
+  drag.ghost.style.top = y + 'px';
+  drag.zone.classList.toggle('is-over', dragOverSellZone(drag.zone, x, y));
+});
+
+function finishPackDrag(event) {
+  const drag = packDrag;
+  if (!drag || drag.pointerId !== event.pointerId) return;
+  packDrag = null;
+  const dropped = event.type === 'pointerup' && drag.zone && drag.run === state &&
+    drag.source.isConnected && dragOverSellZone(drag.zone, event.clientX, event.clientY);
+  drag.zone?.remove();
+  drag.ghost?.remove();
+  if (dropped) drag.source.click();
+}
+
+document.addEventListener('pointerup', finishPackDrag);
+document.addEventListener('pointercancel', finishPackDrag);
+document.addEventListener('lostpointercapture', finishPackDrag);
+
 game.addEventListener('click', event => {
   const target = event.target.closest('button');
   if (!target) return;
+  if (event.detail !== 0 && target.matches(packDragControls)) return;
   const { card, action } = target.dataset;
   if (action === 'play' || action === 'discard') {
     if (event.detail === 0) resolveHandAction(action, [...selected]);

@@ -1246,3 +1246,20 @@ body { background:radial-gradient(ellipse at 48% 24%,#655036 0%,#342c29 48%,#191
 .hand-selection-ghost > .card + .card {
   margin-inline-start: calc(-.7 * var(--ghost-width));
 }
+
+.shop button:is([data-pack], [data-joker-pack], [data-planet-pack], [data-astral-pack], [data-action="open-eclipse"]),
+button:is([data-joker-pack-choice], [data-planet-pack-choice], [data-astral-effect], [data-augure], [data-eclipse]) {
+  touch-action: pan-x;
+}
+
+.pack-drag-ghost {
+  position: fixed !important;
+  z-index: 221;
+  pointer-events: none;
+  max-width: 92px;
+  transform: translate(-50%, calc(-100% - 6px));
+}
+
+.pack-drop-zone {
+  pointer-events: none;
+}
