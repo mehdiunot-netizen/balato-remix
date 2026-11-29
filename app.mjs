@@ -460,12 +460,20 @@ function render(focus, scored = false) {
   }
 
   const pendingBonusCount = (state.casinoTags ?? []).length + (state.freeCasinoPacks ?? 0);
+  // Casino lane numbers (I, II, III) must not be mistaken for ante numbers.
+  // Presentation only: keep blind.name and all saved objectives unchanged.
+  const laneMatch = /^(Petite|Grosse) blinde ([1-3])$/.exec(blind?.name ?? '');
+  const blindTitle = laneMatch ? laneMatch[1] + ' blinde' : blind?.name ?? '';
+  const blindLane = laneMatch ? ['I', 'II', 'III'][Number(laneMatch[2])-1] : null;
   game.innerHTML = `
     <section class="blind" aria-labelledby="blind-name">
       <span class="eyebrow">${state.legacy ? 'Blinde ' + (state.round + 1) + ' / 6' : state.endless ? 'Infini · Mise ' + blind.ante : 'Mise ' + blind.ante + ' / 8' }</span>
-      <h2 id="blind-name" tabindex="-1">${state.phase === 'casino' ? 'Carte des 9 blindes' : blind.name}</h2>
+      <h2 id="blind-name" tabindex="-1">${state.phase === 'casino' ? 'Carte des 9 blindes' : blindTitle}${state.phase === 'play' && blindLane ? `<small class="blind-lane">Voie ${blindLane}</small>` : ''}</h2>
       ${state.phase === 'play' ? `<div class="bl-goal" aria-label="Objectif de la blinde">
-        <div class="bl-goal-medal">${blind.kind === 'Boss' ? 'BOSS' : blind.kind === 'Petite blinde' ? 'PETITE BLINDE' : 'GROSSE BLINDE'}</div>
+        <div class="bl-goal-medal" aria-label="${blind.kind === 'Boss' ? 'Boss' : blind.kind}">
+          ${blind.kind === 'Boss' ? '<span>BOSS</span>' :
+            blind.kind === 'Petite blinde' ? '<span>PETITE</span><span>BLINDE</span>' :
+            '<span>GROSSE</span><span>BLINDE</span>'}</div>
         <div class="bl-goal-text"><span>Faire un score d’au moins</span>
           <strong>✺ ${scoreFormat.format(blind.target)}</strong>
           <small>Récompense : 4 cr. + mains restantes</small></div>
