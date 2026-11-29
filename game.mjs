@@ -55,10 +55,18 @@ export const vouchers = [
 function hasEquippedJoker(state,key) {
   return (state.owned ?? []).some(id => jokers[id]?.key === key);
 }
+function jokerProgressKey(key) {
+  return ({
+    'green-joker':'green', 'ride-the-bus':'bus', 'square-joker':'square',
+    'spare-trousers':'trousers', 'red-card':'red',
+    'ice-cream':'icecream', 'flash-card':'flash'
+  })[key] ?? key;
+}
 function raiseJokerProgress(state,key,amount) {
   if (!hasEquippedJoker(state,key) || !amount) return state;
   const old=state.jokerProgress ?? {};
-  return { ...state, jokerProgress:{...old,[key]:Math.max(0,(old[key]??0)+amount)} };
+  const field=jokerProgressKey(key);
+  return { ...state, jokerProgress:{...old,[field]:Math.max(0,(old[field]??0)+amount)} };
 }
 function prepareJokerPlay(state,cards) {
   const name = evaluate(cards).name;
@@ -822,8 +830,9 @@ export function sellJoker(state, slot) {
   const progress = { ...(state.jokerProgress??{}) };
   if (hasEquippedJoker(state,'campfire') && joker.key !== 'campfire')
     progress.campfire=(progress.campfire??0)+1;
-  if (joker.key in progress && !state.owned.some((id,i)=>i!==slot && jokers[id]?.key===joker.key))
-    delete progress[joker.key];
+  const progressKey=jokerProgressKey(joker.key);
+  if (progressKey in progress && !state.owned.some((id,i)=>i!==slot && jokers[id]?.key===joker.key))
+    delete progress[progressKey];
   return { ...state, ...(state.eclipse ? { eclipse } : {}), credits: state.credits + value,
     owned: state.owned.filter((_, index) => index !== slot),
     jokerProgress:progress, negativeSlots: remap(state.negativeSlots),
