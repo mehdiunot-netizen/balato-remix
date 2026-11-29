@@ -703,17 +703,96 @@ const UNIQUE_SCENES = {
     "M6 51H36M4 9L8 5M34 5L38 9M11 25H31"
   ]
 };
+// Art direction: layered original pixel illustrations, with themed environments
+// rather than a single generic backdrop. All geometry stays at card resolution.
+const SCENE_FAMILIES = {
+  court: 'yorick canio triboulet baron mime chicot perkeo invisible-joker brainstorm half-joker blueprint mad jolly zany crazy droll balatro-joker scary-face smiley-face pareidolia photograph showman troubadour acrobat stuntman luchador burglar chaos faceless-joker abstract raised-fist merry-andy juggler drunkard swashbuckler sock-buskin hack hanging-chad',
+  jewel: 'greedy lusty wrathful gluttonous arrowhead onyx-agate rough-gem bloodstone golden-ticket golden-joker midas-mask steel-joker stone-joker bull bootstraps castle',
+  cosmic: 'astre orbe comete constellation supernova rocket satellite space-joker astronomer to-the-moon shoot-the-moon mystic-summit fortune-teller hologram cloud-9 ancient dusk',
+  maritime: 'legacy-1 legacy-2 legacy-3 legacy-4 legacy-5 legacy-7 legacy-8 legacy-9 legacy-10 legacy-11 legacy-12 legacy-13 banner splash walkie-talkie runner hit-the-road hiker ride-the-bus throwback shortcut erosion campfire',
+  workshop: 'stencil red-card flash-card card-sharp baseball-card drivers-license loyalty-card business-card trading-card four-fingers square-joker to-do-list reserved-parking delayed-gratification wee-joker green-joker blue-joker misprint even-steven odd-todd fibonacci scholar spare-trousers burnt-joker',
+  market: 'ramen popcorn ice-cream seltzer gros-michel cavendish'
+};
+const SCENE_LOOKUP = Object.fromEntries(Object.entries(SCENE_FAMILIES).flatMap(([family, keys])=>keys.split(' ').map(key=>[key,family])));
+function artMix(a,b,t) {
+  const x=parseInt(a.slice(1),16), y=parseInt(b.slice(1),16);
+  return '#'+[16,8,0].map(s=>Math.round(((x>>s)&255)*(1-t)+((y>>s)&255)*t).toString(16).padStart(2,'0')).join('');
+}
+function artHash(key) {
+  let h=2166136261;
+  for(const ch of key) h=Math.imul(h^ch.charCodeAt(0),16777619);
+  return h>>>0;
+}
+function illustratedBackdrop(key,p) {
+  const [base,mid,bright,accent,warm]=p;
+  const ink='#101829', shadow=artMix(base,ink,.55), half=artMix(base,mid,.55), pale=artMix(mid,bright,.3);
+  const family=SCENE_LOOKUP[key] || 'workshop', seed=artHash(key);
+  let out=rect(2,3,38,53,shadow);
+  // Broad tonal bands and a stepped vignette keep the subject legible at phone size.
+  for(let y=0;y<12;y++){
+    const strength=1-Math.abs(y-4)/12;
+    out+=rect(3,4+y*4,36,4,artMix(shadow,mid,strength*.6));
+  }
+  out+=rect(3,4,2,49,shadow)+rect(37,4,2,49,shadow);
+  if(family==='court'){
+    out+=path('M5 46V17L10 12H32L37 17V46H32V20L28 16H14L10 20V46Z',half,shadow,1);
+    out+=path('M5 5H14V8L11 12 8 17V43H5ZM37 5H28V8L31 12 34 17V43H37Z',mid,shadow,1);
+    out+=path('M6 6H12M30 6H36M8 19V40M34 19V40','none',pale,1);
+    out+=path('M4 45L10 42 16 45H26L32 42 38 45V55H4Z',base,ink,1);
+  }else if(family==='jewel'){
+    out+=path('M21 5L37 14V41L21 52 5 41V14Z',half,shadow,1);
+    out+=path('M21 8L33 16V39L21 48 9 39V16Z','none',pale,1);
+    out+=path('M5 19L12 14M30 14L37 19M5 38L13 43M29 43L37 38','none',accent,1);
+    out+=rect(6,46,30,7,shadow)+rect(8,47,26,2,mid)+rect(11,50,20,1,pale);
+  }else if(family==='cosmic'){
+    out+=circle(30,13,8,half,shadow,1)+path('M23 14L38 10M24 18L36 15','none',pale,1);
+    out+=path('M4 44L10 40 17 44 26 38 38 45V55H4Z',base,shadow,1);
+    for(let i=0;i<9;i++){const x=5+(seed>>>((i%4)*5)+i*11)%32;const y=7+(i*17+seed)%34;out+=rect(x,y,1,1,i%3===0?bright:pale);}
+    out+=path('M8 9V15M5 12H11M33 31V35M31 33H35','none',accent,1);
+  }else if(family==='maritime'){
+    out+=path('M4 24H38V44L30 47 22 44 13 48 4 45Z',half,shadow,1);
+    for(let i=0;i<5;i++)out+=path('M4 '+(28+i*4)+'L12 '+(26+i*4)+' 21 '+(29+i*4)+' 30 '+(26+i*4)+' 38 '+(28+i*4),'none',i%2?pale:mid,1);
+    out+=path('M4 17L11 13 17 15 23 11 31 15 38 12','none',pale,1);
+    out+=rect(5,49,32,4,base)+rect(5,49,32,1,pale);
+  }else if(family==='market'){
+    out+=rect(4,6,34,9,half,shadow);
+    for(let i=0;i<6;i++)out+=rect(5+i*5,7,3,7,i%2?mid:artMix(warm,base,.45));
+    out+=path('M4 18H38M4 42H38','none',pale,1);
+    out+=rect(4,45,34,9,shadow)+rect(5,46,32,2,mid);
+    for(let i=0;i<4;i++)out+=rect(8+i*8,50,1,3,pale);
+  }else{
+    out+=rect(5,7,32,38,half,shadow);
+    for(let x=7;x<37;x+=6)out+=rect(x,8,1,36,artMix(half,mid,.25));
+    for(let y=11;y<45;y+=6)out+=rect(6,y,30,1,artMix(half,mid,.25));
+    out+=path('M5 15V7H13M29 7H37V15M5 37V45H13M29 45H37V37','none',pale,1);
+    out+=rect(4,47,34,7,shadow)+rect(7,49,28,2,mid);
+  }
+  for(let i=0;i<16;i++){
+    const x=4+((seed+i*19)>>>0)%34, y=6+((seed>>>8)+i*13)%45;
+    if(x<10||x>31)out+=rect(x,y,1,1,i%4===0?accent:pale);
+  }
+  return out;
+}
 function uniqueScene(key, p) {
-  const layers = UNIQUE_SCENES[key];
-  if (!layers) return '';
-  const [base,mid,bright,accent,warm] = p;
-  const ink = '#101829';
-  const [silhouette,material,detail,glints] = layers;
-  const texture = Array.from({length:20}, (_, n) => rect(3+(n*7)%35,6+(n*11)%46,1,1,n%3===0?accent:mid)).join('');
-  return rect(2,3,38,53,base,mid)+path('M3 44L10 40 19 45 28 40 39 44V55H3Z',mid,ink,1)+texture+
-    '<g transform="translate(1 2)">'+path(silhouette,ink)+ '</g>' +
-    path(silhouette,warm,ink,1)+path(material,mid,ink,1)+path(detail,accent,ink,1)+path(glints,'none',bright,1)+
-    rect(4,5,3,1,bright)+rect(35,5,3,1,bright)+rect(4,52,3,1,accent)+rect(35,52,3,1,accent);
+  const layers=UNIQUE_SCENES[key];
+  if(!layers)return '';
+  const [base,mid,bright,accent,warm]=p;
+  const ink='#101829', [silhouette,material,detail,glints]=layers;
+  const shade=artMix(warm,ink,.58), gold=artMix(warm,bright,.38), materialLight=artMix(mid,accent,.35);
+  let out=illustratedBackdrop(key,p);
+  // Pixel shadows, rim light, intermediate material tone, engraved detail and specular highlights.
+  out+='<g transform="translate(2 2)">'+path(silhouette,ink)+'</g>';
+  out+=path(silhouette,warm,ink,2);
+  out+='<g opacity=".86" transform="translate(0 -0.4)">'+path(silhouette,'none',gold,0.7)+'</g>';
+  out+=path(material,materialLight,shade,1);
+  out+=path(material,'none',artMix(mid,bright,.55),0.55);
+  out+=path(detail,accent,shade,1);
+  out+=path(detail,'none',artMix(accent,bright,.55),0.55);
+  out+='<g transform="translate(0 1)" opacity=".65">'+path(glints,'none',ink,1.4)+'</g>';
+  out+=path(glints,'none',bright,0.9);
+  out+=rect(4,5,3,1,bright)+rect(4,6,1,2,accent)+rect(35,5,3,1,bright)+rect(37,6,1,2,accent);
+  out+=rect(4,52,3,1,accent)+rect(35,52,3,1,accent);
+  return out;
 }
 
 const KEY_MOTIFS = {
