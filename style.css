@@ -2830,48 +2830,19 @@ button.primary {
   user-select: none !important;
 }
 
-
-/* v55 — Shop price must remain fully visible beneath each Joker, even on
-   compact landscape iPhones. Allocate a dedicated non-shrinking price row.
-   Never let the card cover or push the price outside the scrolling shelf. */
-.shop-store .shop-card-shelf .shop-offers > li {
-  box-sizing: border-box;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) 24px;
-  justify-items: center;
-  align-items: center;
-  align-content: stretch;
-  row-gap: 2px;
-  padding: 2px 3px;
-  overflow: visible;
+/* v56 — Transparent area around Joker cards in the shop.
+   Keep the illustrated cards, readable price chips, touch targets and scrolling. */
+.shop-store .shop-card-shelf {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
+.shop-store .shop-card-shelf .shop-offers,
+.shop-store .shop-card-shelf .shop-offers > li,
 .shop-store .shop-card-shelf .shop-offers .joker-offer-preview {
-  box-sizing: border-box;
-  grid-row: 1;
-  align-self: stretch;
-  justify-self: stretch;
-  min-height: 0;
-  max-height: 100%;
-  height: 100%;
-  width: 100%;
-  overflow: hidden;
+  background: transparent !important;
+  box-shadow: none;
 }
-.shop-store .shop-card-shelf .shop-offers .joker-offer-preview .joker-made-card {
-  max-height: 100%;
-  max-width: 100%;
-}
-.shop-store .shop-card-shelf .shop-offers .shop-joker-price {
-  box-sizing: border-box;
-  grid-row: 2;
-  align-self: center;
-  justify-self: center;
-  position: relative;
-  z-index: 2;
-  display: block;
-  height: 22px;
-  min-height: 22px;
-  line-height: 16px;
-  margin: 0;
-  white-space: nowrap;
-  flex-shrink: 0;
+.shop-store .shop-card-shelf .shop-offers > li {
+  border: 0 !important;
 }
