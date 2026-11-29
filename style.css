@@ -2544,3 +2544,36 @@ button.primary {
 .shop .joker-pack-options .joker-offer-preview .joker-illustration {
   margin: auto;
 }
+
+/* v50: Balatro-inspired two-level shop counter (original Contre-Pli assets). */
+.shop-store { display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+.shop-store .shop-header {flex:0 0 auto; min-height:0; margin-bottom:3px; padding:0 3px;}
+.shop-store .shop-header .shop-swipe-hint {display:none;}
+.shop-store .shop-counter {display:grid; grid-template-columns:clamp(75px,13vw,112px) minmax(0,1fr); gap:5px; flex:1 1 auto; min-height:0; width:100%; border:2px solid #35494d; border-radius:9px; padding:5px; background:#172e37db;}
+.shop-store .shop-controls {display:flex; flex-direction:column; align-self:start; gap:5px; min-width:0;}
+.shop-store .shop-controls button {display:grid; place-items:center; flex:1 0 auto; width:100%; min-height:clamp(39px,10dvh,60px); margin:0; padding:4px; border-radius:6px; border:2px solid #15262a; color:#fff6e2; font-weight:800; font-size:clamp(.66rem,1.3vw,.9rem); line-height:1.05; text-align:center; box-shadow:inset 0 2px 0 #ffffff38,0 3px 0 #07191d;}
+.shop-store .shop-controls .shop-next {background:linear-gradient(#d85b50,#b33339);}
+.shop-store .shop-controls .shop-reroll {background:linear-gradient(#4db582,#287f67);}
+.shop-store .shop-controls button:disabled {opacity:.48;}
+.shop-store .shop-shelves {display:grid; grid-template-rows:minmax(0, 1fr) minmax(0, 1fr); gap:5px; min-height:0; min-width:0;}
+.shop-store .shop-card-shelf,.shop-store .shop-pack-bay {min-height:0; min-width:0; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x proximity; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; touch-action:pan-x; border-radius:6px; background:linear-gradient(180deg,#30474daa,#1d363da8);}
+.shop-store .shop-card-shelf {padding:2px 5px;}
+.shop-store .shop-card-shelf .shop-offers {display:flex; align-items:center; justify-content:flex-start; gap:7px; flex:0 0 auto; width:max-content; min-width:100%; max-height:none; height:100%; overflow:visible; padding:0; margin:0; list-style:none; touch-action:pan-x;}
+.shop-store .shop-card-shelf .shop-offers > li {position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; flex:0 0 clamp(66px,10vw,100px); width:clamp(66px,10vw,100px); min-width:0; min-height:0; height:100%; margin:0; padding:2px 3px; scroll-snap-align:start; background:transparent!important; border:none!important; box-shadow:none!important;}
+.shop-store .shop-card-shelf .joker-offer-preview {display:grid; place-items:center; flex:1 1 auto; min-height:0; width:100%; padding:0; margin:0; border:0; background:transparent; box-shadow:none;}
+.shop-store .shop-card-shelf .joker-offer-preview .joker-made-card {height:min(62px,15dvh); max-height:100%; max-width:100%; width:auto; aspect-ratio:2/3; flex:0 1 auto; box-shadow:1px 2px 0 #071a21;}
+.shop-store .shop-card-shelf .shop-offers button[data-buy] {display:block; width:auto; min-width:51px; min-height:20px; align-self:center; padding:1px 6px; margin:1px 0 0; border-radius:5px; color:#ffd57c; font-size:clamp(.64rem,1.3vw,.79rem); font-weight:800; border:1px solid #887342; background:#152832;}
+.shop-store .shop-lower-shelves {display:grid; grid-template-columns: minmax(61px, .8fr) minmax(0,2fr); gap:5px; min-height:0; min-width:0;}
+.shop-store .shop-voucher-bay {position:relative; display:grid; place-items:center; min-height:0; min-width:0; overflow:hidden; border:2px solid #526c71; border-radius:6px; background:#192c33; color:#d8d6bc;}
+.shop-store .shop-bay-label {position:absolute; top:3px; left:4px; font-size:clamp(.48rem,1vw,.68rem); font-weight:800; letter-spacing:.08em; opacity:.65;}
+.shop-store .shop-voucher-pending {display:grid; place-items:center; width:clamp(40px,7vw,72px); min-height:clamp(36px,10dvh,66px); padding:3px; border:2px solid #91847a; border-radius:5px; color:#e8d2ae; background:linear-gradient(140deg,#53556f,#344b60); text-align:center; font-size:clamp(.49rem,1vw,.68rem);}
+.shop-store .shop-pack-bay {padding:2px 4px;}
+.shop-store .shop-pack-bay .shop-pack-items {display:flex; align-items:center; flex-wrap:nowrap; gap:7px; width:max-content; min-width:100%; height:100%; margin:0;}
+.shop-store .shop-pack-bay .shop-pack-items button {position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; flex:0 0 clamp(66px,10vw,96px); width:clamp(66px,10vw,96px); height:calc(100% - 5px); min-height:0; padding:3px 4px; margin:0; border:2px solid #cfb883; border-radius:6px; color:#f6e9c6; background:repeating-linear-gradient(90deg,#ffffff16 0 2px,transparent 2px 7px),linear-gradient(140deg,#614b84,#2e6880); scroll-snap-align:start; line-height:1.05; box-shadow:inset 0 2px 0 #fff4c550,0 2px 0 #071c26;}
+.shop-store .shop-pack-bay .shop-pack-items button:nth-child(2n) {background:repeating-linear-gradient(90deg,#ffffff12 0 2px,transparent 2px 7px),linear-gradient(140deg,#8b5472,#4a467a);}
+.shop-store .shop-pack-bay .shop-pack-items button:disabled {opacity:.5;}
+.shop-store .shop-pack-bay .shop-cost {position:absolute; top:0; right:0; z-index:1; padding:1px 3px; background:#152c36; border-radius:0 3px 0 4px; font-weight:800; font-size:clamp(.52rem,.9vw,.72rem); color:#f7cf6f;}
+.shop-store .shop-pack-bay .shop-pack-label {width:100%; overflow-wrap:anywhere; margin-top:5px; font-size:clamp(.53rem,1.12vw,.76rem); font-weight:900; text-align:center;}
+.shop-store .shop-pack-bay .shop-pack-footer {position:absolute; bottom:2px; font-size:.48rem; letter-spacing:.1em; font-weight:900;}
+.shop-store .shop-pack-bay .shop-consumable-visual {display:grid; place-items:center; width:40%; max-height:70%; overflow:hidden;}
+.shop-store .shop-pack-bay .shop-consumable-visual svg {width:100%; max-height:100%; height:auto;}
