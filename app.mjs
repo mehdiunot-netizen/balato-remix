@@ -343,7 +343,7 @@ function render(focus, scored = false) {
         <header class="shop-header ${scored ? 'blind-cleared' : ''}">
           <div><h3 tabindex="-1">Boutique <small class="shop-swipe-hint">⇆ Glisser</small></h3><p>Blinde franchie · +${state.reward} crédits${state.goldReward ? ' (dont ' + state.goldReward + ' Ducat)' : ''}</p></div>
         </header>
-        <aside class="shop-inspect" aria-live="polite" hidden><strong></strong><small></small></aside>
+        <aside class="shop-inspect" role="tooltip" aria-live="polite" hidden><strong></strong><small></small></aside>
         <div class="shop-counter">
           <nav class="shop-controls" aria-label="Navigation boutique">
             <button class="shop-next" data-action="advance">Manche suivante</button>
@@ -532,9 +532,20 @@ function selectShopOffer(id) {
 function inspectShopOffer(id) {
   const joker = jokers[id];
   const panel = game.querySelector('.shop-inspect');
-  if (!joker || !panel) return;
+  const card = Array.from(game.querySelectorAll('.shop-offers [data-offer-info]'))
+    .find(button => Number(button.dataset.offerInfo) === id);
+  if (!joker || !panel || !card) return;
   panel.querySelector('strong').textContent = joker.name;
   panel.querySelector('small').textContent = joker.text;
+  const rect = card.getBoundingClientRect();
+  const center = rect.left + rect.width / 2;
+  const half = Math.min(108, (window.innerWidth - 24) / 2);
+  const x = Math.max(half + 8, Math.min(window.innerWidth - half - 8, center));
+  const below = rect.top < 85;
+  panel.style.left = x + 'px';
+  panel.style.top = (below ? rect.bottom + 8 : rect.top - 8) + 'px';
+  panel.style.setProperty('--shop-tip-arrow-shift', (center - x) + 'px');
+  panel.classList.toggle('shop-tip-below', below);
   panel.hidden = false;
 }
 
@@ -553,6 +564,7 @@ function cleanupOfferDrag(pointerId, x, y, cancelled = false) {
   if (!drag.touchId && drag.card.hasPointerCapture?.(pointerId)) {
     try { drag.card.releasePointerCapture(pointerId); } catch { /* capture already released */ }
   }
+  if (drag.holdTimer !== null && drag.holdTimer !== undefined) window.clearTimeout(drag.holdTimer);
   drag.card.classList.remove('shop-offer-drag-source');
   drag.ghost?.remove();
   zone?.classList.remove('is-drop-target');
@@ -582,7 +594,14 @@ function beginOfferDrag(card, pointerId, x, y, touchId = null) {
   if (!Number.isInteger(id) || !state.offers.includes(id)) return;
   selectShopOffer(id);
   game.querySelector('.shop-inspect')?.setAttribute('hidden', '');
-  offerDrag = { pointerId, x, y, id, card, touchId, started: false, ghost: null };
+  offerDrag = { pointerId, x, y, id, card, touchId, started: false, ghost: null,
+    ready: touchId === null, scrolling: false, shelf: card.closest('.shop-card-shelf'),
+    initialScrollLeft: card.closest('.shop-card-shelf')?.scrollLeft ?? 0, holdTimer: null };
+  if (touchId !== null) {
+    offerDrag.holdTimer = window.setTimeout(() => {
+      if (offerDrag?.pointerId === pointerId && !offerDrag.scrolling) offerDrag.ready = true;
+    }, 190);
+  }
   if (touchId === null) {
     try { card.setPointerCapture(pointerId); } catch { /* Capture unsupported. */ }
   }
@@ -590,7 +609,7 @@ function beginOfferDrag(card, pointerId, x, y, touchId = null) {
 
 function moveOfferDrag(pointerId, x, y) {
   const drag = offerDrag;
-  if (!drag || drag.pointerId !== pointerId) return;
+  if (!drag || drag.pointerId !== pointerId || !drag.ready || drag.scrolling) return;
   if (!drag.started && Math.hypot(x - drag.x, y - drag.y) > 8) {
     drag.started = true;
     const ghost = document.createElement('div');
@@ -618,25 +637,53 @@ document.addEventListener('pointermove', event => {
   if (event.cancelable && Math.hypot(event.clientX - offerDrag.x, event.clientY - offerDrag.y) > 8) event.preventDefault();
   moveOfferDrag(event.pointerId, event.clientX, event.clientY);
 }, { passive: false });
+// Suppress Safari's copy/select popup on long press; use touch events for a real card gesture.
+game.addEventListener('contextmenu', event => {
+  if (event.target.closest('.shop-offers .joker-offer-preview')) event.preventDefault();
+});
+game.addEventListener('dragstart', event => {
+  if (event.target.closest('.shop-offers .joker-offer-preview')) event.preventDefault();
+});
 game.addEventListener('touchstart', event => {
   if (event.touches.length !== 1) return;
   const card = event.target.closest('.shop-offers .joker-offer-preview');
   if (!card) return;
+  if (event.cancelable) event.preventDefault();
   const t = event.changedTouches[0];
   beginOfferDrag(card, 'touch:' + t.identifier, t.clientX, t.clientY, 'touch:' + t.identifier);
-}, { passive: true });
+}, { passive: false });
 document.addEventListener('touchmove', event => {
   if (!offerDrag?.touchId) return;
   const t = Array.from(event.changedTouches).find(t => 'touch:' + t.identifier === offerDrag.pointerId);
   if (!t) return;
   if (event.cancelable) event.preventDefault();
-  moveOfferDrag(offerDrag.pointerId, t.clientX, t.clientY);
+  const drag = offerDrag;
+  if (!drag.ready && !drag.started) {
+    const dx = t.clientX - drag.x, dy = t.clientY - drag.y;
+    if (Math.abs(dx) > 11 || Math.abs(dy) > 11) {
+      drag.scrolling = true;
+      if (drag.holdTimer !== null) window.clearTimeout(drag.holdTimer);
+    }
+    if (drag.scrolling && drag.shelf && Math.abs(dx) > Math.abs(dy)) {
+      drag.shelf.scrollLeft = drag.initialScrollLeft - dx;
+    }
+    return;
+  }
+  moveOfferDrag(drag.pointerId, t.clientX, t.clientY);
 }, { passive: false });
 document.addEventListener('touchend', event => {
   if (!offerDrag?.touchId) return;
   const t = Array.from(event.changedTouches).find(t => 'touch:' + t.identifier === offerDrag.pointerId);
   if (!t) return;
-  cleanupOfferDrag(offerDrag.pointerId, t.clientX, t.clientY);
+  const { pointerId, id, started, scrolling } = offerDrag;
+  cleanupOfferDrag(pointerId, t.clientX, t.clientY);
+  if (!started && !scrolling) {
+    selectShopOffer(id);
+    inspectShopOffer(id);
+    // Prevent a duplicate synthetic click opening other UI on iPhone.
+    suppressDragClick = true;
+    window.setTimeout(() => { suppressDragClick = false; }, 300);
+  }
 }, { passive: false });
 document.addEventListener('touchcancel', event => {
   if (!offerDrag?.touchId) return;
@@ -644,6 +691,10 @@ document.addEventListener('touchcancel', event => {
   if (!t) return;
   cleanupOfferDrag(offerDrag.pointerId, t.clientX, t.clientY, true);
 }, { passive: false });
+// The fixed tooltip must not stay behind if the shop shelf scrolls under it.
+game.addEventListener('scroll', event => {
+  if (event.target.closest?.('.shop-card-shelf')) game.querySelector('.shop-inspect')?.setAttribute('hidden', '');
+}, true);
 
 game.addEventListener('click', event => {
   if (!suppressDragClick) return;
