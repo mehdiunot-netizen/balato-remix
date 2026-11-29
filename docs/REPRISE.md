@@ -157,3 +157,6 @@ Le propriétaire a validé ces grandes orientations : **ne pas redemander une va
 
 ## 29 novembre 2026 — v85 : decks de départ
 - 15 decks sélectionnables, plus le classique conservé. Effets de main, défausse, économie, emplacements, paquet et seed, Plasma, Anaglyphe et bons initiaux. Pas de difficulté ajoutée. Anaglyphe double le premier des trois tags Remix ; Vert sépare le bonus de deck de la récompense directe plafonnée. Zodiaque augmente les offres de 5 à 6, uniquement avec Surstock. 7 Tarots et 4 Spectrales commencent à être utilisables ; leurs catalogues et les bons restent incomplets. 90 scénarios avec adaptateur JS, syntaxe UI vérifiée ; CI Node et iPhone à contrôler. Référence mécanique : https://balatrogame.fandom.com/wiki/Decks .
+
+## 29 novembre 2026 — v86 : boutique, retour au visuel validé
+- Cinq emplacements visibles, vides après achat ; sixième uniquement via Surstock et défilement. Deux rangées, Jokers en haut, bons et packs en bas ; fond transparent. Bons et consommables : illustration et prix, détails puis achat au toucher. Drag d'achat Joker conservé. Aucun changement du moteur, du casino ni du format de sauvegarde. 90 scénarios moteur avec adaptateur JS, syntaxe de l'interface contrôlée ; rendu sur iPhone non vérifié. Les difficultés sont à réintégrer sur demande (non implémentées par ce commit).

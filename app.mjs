@@ -1,4 +1,4 @@
-import { decks,deckRule,jokerSlotLimit,handSizeFor,planetPrice,vouchers,consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossDebuffsCard, advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=49';
+import { shopOfferLimit,decks,deckRule,jokerSlotLimit,handSizeFor,planetPrice,vouchers,consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossDebuffsCard, advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=49';
 import { jokerArtwork } from './joker-art.mjs?v=5';
 
 const game = document.querySelector('#game');
@@ -425,7 +425,8 @@ function render(focus, scored = false) {
           </nav>
           <div class="shop-shelves">
             <div class="shop-card-shelf" role="region" aria-label="Jokers à vendre, balayer horizontalement" tabindex="0">
-        <ul class="offers shop-offers">${state.offers.map(id => {
+        <ul class="offers shop-offers" style="--visible-offers:5">${Array.from({length:Math.max(shopOfferLimit(state),state.offers.length)},(_,slot)=>{const id=state.offers[slot];
+          if(id===undefined)return '<li class="shop-empty-offer" aria-label="Emplacement de Joker vide"><span aria-hidden="true">✦</span></li>';
           const joker = jokers[id];
           const full = state.character !== 'negatif' && jokerSlotsUsed(state) >= jokerSlotLimit(state);
           const unaffordable = state.credits < shopPrice(state, joker.price);
@@ -438,12 +439,9 @@ function render(focus, scored = false) {
             <div class="shop-lower-shelves">
               <div class="shop-voucher-bay" aria-label="Bons permanents à collectionner">
                 <span class="shop-bay-label">BON ${(state.vouchers ?? []).length}/${state.deckId?vouchers.length:4}</span>
-                ${voucher ? `<button class="shop-voucher-card" data-buy-voucher="${voucher.id}"
-                  ${state.credits < shopPrice(state, voucher.price) ? 'disabled' : ''}
+                ${voucher ? `<button class="shop-voucher-card" data-shop-detail="voucher:${voucher.id}"
                   aria-label="Acheter ${voucher.name} pour ${shopPrice(state, voucher.price)} crédits. ${voucher.text}">
                   <span class="shop-voucher-icon" aria-hidden="true">${voucher.mark}</span>
-                  <strong>${voucher.name}</strong>
-                  <small>${voucher.text}</small>
                   <span class="shop-voucher-cost">${shopPrice(state, voucher.price)} cr.</span>
                 </button>` : `<span class="shop-voucher-pending">${(state.vouchers ?? []).length >= (state.deckId?vouchers.length:4) ? 'Collection complète' : 'Bon acheté'}</span>`}
               </div>
@@ -479,17 +477,15 @@ function render(focus, scored = false) {
             aria-label="Ouvrir le pack des Éclipses pour ${shopPrice(state, ECLIPSE_PRICE)} crédits">
             <img class="shop-pack-image" src="./art/pack-eclipses.svg" alt="" draggable="false">
             <span class="shop-cost">${shopPrice(state, ECLIPSE_PRICE)} cr.</span></button>` : ''}
-          ${consumable ? `<button data-buy-consumable="${consumable.id}"
-            ${state.credits < shopPrice(state, consumable.price) || consumableSlotsUsed(state) >= capacity ? 'disabled' : ''}
-            aria-label="Acheter ${consumable.name} pour ${shopPrice(state, consumable.price)} crédits"><span class="shop-cost">${shopPrice(state, consumable.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(consumable.id)}</span><span class="shop-pack-footer">CONSOM.</span></button>` : ''}
-          ${planet ? `<button data-buy-consumable="${planet.id}" title="${planet.text}"
-            ${state.credits < planetPrice(state, planet.price) || consumableSlotsUsed(state) >= capacity ? 'disabled' : ''}
-            aria-label="Acheter ${planet.name} : ${planet.text}"><span class="shop-cost">${planetPrice(state, planet.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(planet.id)}</span><span class="shop-pack-footer">${planet.name}</span></button>` : ''}</div>
+          ${consumable ? `<button class="shop-single-card" data-shop-detail="consumable:${consumable.id}"
+            aria-label="Acheter ${consumable.name} pour ${shopPrice(state, consumable.price)} crédits"><span class="shop-cost">${consumable.category==='planet'?planetPrice(state,consumable.price):shopPrice(state,consumable.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(consumable.id)}</span></button>` : ''}
+          ${planet ? `<button class="shop-single-card" data-shop-detail="consumable:${planet.id}"
+            aria-label="Acheter ${planet.name} : ${planet.text}"><span class="shop-cost">${planetPrice(state, planet.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(planet.id)}</span></button>` : ''}</div>
               </div>
             </div>
           </div>
         </div>
-        ${jokerSlotsUsed(state) >= jokerSlotLimit(state) ? '<p>Vos emplacements Joker sont occupés.</p>' : ''}
+        ${jokerSlotsUsed(state) >= jokerSlotLimit(state) && state.character!=='negatif' ? '<span class="shop-inventory-full" role="status">Emplacements Joker occupés</span>' : ''}
       </section>`;
   } else {
     content = `
@@ -654,6 +650,33 @@ function selectShopOffer(id) {
     zone.querySelector('small').textContent = shopOfferCanBuy(id) ? 'Déposer ici' : 'Indisponible';
   }
 }
+const shopDetailDialog=document.querySelector('#shop-detail-dialog');
+let shopDetailChoice=null;
+function openShopDetail(key){
+  if(state?.phase!=='shop')return;
+  const [kind,id]=key.split(':');
+  const item=kind==='voucher'?voucherOffer(state):[consumableOffer(state),planetOffer(state)].find(x=>x?.id===id);
+  if(!item||item.id!==id)return;
+  const price=item.category==='planet'?planetPrice(state,item.price):shopPrice(state,item.price);
+  const affordable=state.credits>=price;
+  const space=kind==='voucher'||consumableSlotsUsed(state)<consumableSlotsFor(state);
+  shopDetailChoice={kind,id,run:state};
+  shopDetailDialog.querySelector('h2').textContent=item.name;
+  shopDetailDialog.querySelector('.shop-detail-art').innerHTML=kind==='voucher'?'<span class="shop-detail-mark">'+item.mark+'</span>':consumablePortrait(id);
+  shopDetailDialog.querySelector('.shop-detail-text').textContent=item.text;
+  const confirm=shopDetailDialog.querySelector('[data-confirm-shop-detail]');
+  confirm.disabled=!affordable||!space;
+  confirm.textContent=affordable?(space?'Acheter · '+price+' cr.':'Inventaire plein'):'Crédits insuffisants · '+price+' cr.';
+  shopDetailDialog.showModal();
+}
+shopDetailDialog.querySelector('[data-confirm-shop-detail]').addEventListener('click',()=>{
+  const choice=shopDetailChoice;
+  if(!choice||state!==choice.run||state.phase!=='shop'){shopDetailDialog.close();return;}
+  const next=choice.kind==='voucher'?buyVoucher(state,choice.id):buyConsumable(state,choice.id);
+  if(next===state)return;
+  state=next;shopDetailDialog.close();persist();render('h3[tabindex="-1"]');
+});
+shopDetailDialog.addEventListener('close',()=>{shopDetailChoice=null;});
 function inspectShopOffer(id) {
   const joker = jokers[id];
   const panel = game.querySelector('.shop-inspect');
@@ -1027,6 +1050,7 @@ game.addEventListener('click', event => {
   const target = event.target.closest('button');
   if (!target) return;
   const { card, action } = target.dataset;
+  if(target.dataset.shopDetail!==undefined){openShopDetail(target.dataset.shopDetail);return;}
   if (target.dataset.consumableSlot !== undefined) {
     const slot = Number(target.dataset.consumableSlot);
     const item = consumables.find(value => value.id === state.consumables?.[slot]);
