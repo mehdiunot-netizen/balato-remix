@@ -158,6 +158,202 @@ function suitStamp(suit, x, y) {
   return '<g transform="translate('+x+' '+y+') scale(.72)">'+path(SUIT_PATHS[suit],p[4],p[0],1)+'</g>';
 }
 
+// Individually drawn scenes, keyed by persistent catalogue key; presentation only.
+const UNIQUE_SCENES = {
+  "banner": [
+    "M8 8H12V52H8ZM12 10H36L31 20 36 30H12Z",
+    "M15 13H29L25 20 29 27H15ZM4 50H17V55H4Z",
+    "M19 16L23 20 19 24 15 20Z",
+    "M10 12V48M13 11H34"
+  ],
+  "mystic-summit": [
+    "M1 48L15 22 22 34 31 12 41 48Z",
+    "M24 26L31 12 37 29 32 25 29 29ZM7 37L15 22 21 34 15 31Z",
+    "M18 10L21 3 24 10 21 15Z",
+    "M3 51H39M26 38L32 29 37 40"
+  ],
+  "abstract": [
+    "M5 12H22V30H5ZM22 29H38V48H22ZM5 34L20 50H5Z",
+    "M16 5L36 12 30 29 12 22ZM5 34L20 34V50Z",
+    "M15 27L26 18 36 30 24 41Z",
+    "M8 15H18M25 43H35M17 28L24 22"
+  ],
+  "blue-joker": [
+    "M6 23L12 9 21 19 30 9 36 23V39L29 48H13L6 39Z",
+    "M10 25H18V31H10ZM24 25H32V31H24ZM13 38H29L25 44H17Z",
+    "M9 7H15V12H9ZM27 7H33V12H27Z",
+    "M10 34H14M28 34H32M17 40H25"
+  ],
+  "bull": [
+    "M6 9L14 17H28L36 9V22L30 29V43L21 51 12 43V29L6 22Z",
+    "M10 13L14 21 9 24 4 18 2 8ZM32 13L28 21 33 24 38 18 40 8ZM13 35H29V44H13Z",
+    "M14 26H18V30H14ZM24 26H28V30H24Z",
+    "M17 39H25M21 42V46"
+  ],
+  "bootstraps": [
+    "M8 9H25V34L35 39V50H5V43L8 34Z",
+    "M12 13H21V34L29 41H9ZM5 46H35V50H5Z",
+    "M11 17H22V20H11ZM11 24H22V27H11ZM11 31H22V34H11Z",
+    "M13 18L20 25 13 32M7 44H33"
+  ],
+  "stencil": [
+    "M4 8H38V49H4Z",
+    "M9 13H33V44H9Z",
+    "M21 16L26 23 34 24 28 31 30 39 21 35 12 39 14 31 8 24 16 23Z",
+    "M6 10H36V47H6ZM21 19V34"
+  ],
+  "swashbuckler": [
+    "M4 18L12 10H29L37 18 31 24H10ZM9 24H33V40L21 49 9 40Z",
+    "M13 25H30V32H13ZM25 32L31 37 28 44 21 42Z",
+    "M3 49L32 5 36 7 9 52ZM3 43L15 51 12 55Z",
+    "M14 35H18M25 35H28M18 43H24"
+  ],
+  "card-sharp": [
+    "M4 14H24V46H4ZM16 8H37V39H16Z",
+    "M19 12H34V35H19ZM7 20H13V35H7Z",
+    "M26 16L32 23 26 30 20 23Z",
+    "M5 50L37 5M31 5H37V11"
+  ],
+  "supernova": [
+    "M21 3L25 16 35 7 32 21 42 27 31 34 36 47 24 39 21 54 17 39 5 47 10 34 0 27 11 21 7 7 17 16Z",
+    "M21 13L26 22 32 27 26 33 21 42 16 33 10 27 16 22Z",
+    "M21 21L27 27 21 33 15 27Z",
+    "M21 6V12M4 27H10M32 27H38"
+  ],
+  "erosion": [
+    "M3 9H39V47H3Z",
+    "M3 9H39V17L32 19 25 16 15 22 3 18ZM3 32L11 28 18 37 27 31 39 35V47H3Z",
+    "M24 16L18 26 22 32 15 43 19 47 30 35 25 28 31 18Z",
+    "M6 13H19M5 40H11M30 41H36"
+  ],
+  "misprint": [
+    "M7 8H35V49H7Z",
+    "M10 12H32V45H10Z",
+    "M12 17H29V21H12ZM15 24H32V28H15ZM10 31H24V35H10ZM19 38H29V42H19Z",
+    "M5 10L37 46M7 46L35 10"
+  ],
+  "acrobat": [
+    "M16 8H26V18H16ZM19 18H24L29 32 39 24 41 28 30 39 22 29 11 44 5 40 17 26Z",
+    "M5 12H37V15H5ZM7 49H35V53H7Z",
+    "M3 11H8V16H3ZM34 11H39V16H34Z",
+    "M7 15V46M35 15V46M19 12H23"
+  ],
+  "baseball-card": [
+    "M5 7H37V50H5Z",
+    "M9 11H33V39H9ZM10 42H32V46H10Z",
+    "M11 33L25 14 30 17 17 36ZM25 30H32V37H25Z",
+    "M27 30L31 35M30 30L26 35M12 44H29"
+  ],
+  "steel-joker": [
+    "M6 13L15 7H27L36 13V41L27 49H15L6 41Z",
+    "M10 17H32V36L25 42H17L10 36Z",
+    "M12 20H18V26H12ZM24 20H30V26H24ZM15 34H27V38H15Z",
+    "M9 15L16 10M30 14L34 18M12 44H28"
+  ],
+  "stone-joker": [
+    "M3 22L10 9 29 7 39 21 34 45 23 51 7 45Z",
+    "M10 16L22 11 32 16 35 31 26 44 11 42 7 29Z",
+    "M12 22H17V27H12ZM25 22H30V27H25ZM16 34H26V38H16Z",
+    "M12 10L16 18 11 28M29 9L25 17 31 31M20 40L24 48"
+  ],
+  "drivers-license": [
+    "M3 12H39V44H3Z",
+    "M7 16H19V37H7ZM23 18H35V22H23ZM23 25H35V28H23ZM23 31H31V34H23Z",
+    "M10 20H16V26H10ZM8 30H18V35H8Z",
+    "M7 40H35M23 38H33"
+  ],
+  "fortune-teller": [
+    "M8 45H34L38 52H4ZM21 5L35 13 38 30 30 42H12L4 30 7 13Z",
+    "M21 10L31 16 33 29 26 37H16L9 29 11 16Z",
+    "M21 15L24 23 32 25 25 29 21 34 17 29 10 25 18 23Z",
+    "M12 16L16 13M26 34L30 30M10 48H32"
+  ],
+  "green-joker": [
+    "M5 16L15 8 21 14 27 8 37 16V39L21 50 5 39Z",
+    "M9 22H18V29H9ZM24 22H33V29H24ZM12 36H30L25 43H17Z",
+    "M17 4H25V11H17ZM4 13H9V18H4ZM33 13H38V18H33Z",
+    "M10 32H15M27 32H32M17 40H25"
+  ],
+  "ride-the-bus": [
+    "M3 13H39V42H3ZM6 42H14V49H6ZM28 42H36V49H28Z",
+    "M7 17H15V27H7ZM18 17H26V27H18ZM29 17H35V27H29ZM7 30H35V37H7Z",
+    "M5 34H9V39H5ZM33 34H37V39H33Z",
+    "M3 51H39M12 38H30"
+  ],
+  "square-joker": [
+    "M6 11H36V44H6Z",
+    "M10 15H32V40H10Z",
+    "M14 20H19V26H14ZM23 20H28V26H23ZM15 33H27V37H15Z",
+    "M3 8H39V47H3ZM10 49H32"
+  ],
+  "spare-trousers": [
+    "M8 9H34L37 50H24L21 29 18 50H5Z",
+    "M11 14H31L32 24H10ZM10 28H17L14 45H8ZM25 28H32L34 45H28Z",
+    "M18 12H24V18H18ZM11 20H15V24H11ZM27 20H31V24H27Z",
+    "M21 20V28M7 47H17M25 47H35"
+  ],
+  "runner": [
+    "M19 6H27V15H19ZM17 15H26L31 25 39 19 41 23 30 31 24 24 20 36 31 46 27 51 15 42 7 49 3 44 15 32Z",
+    "M3 17H13V20H3ZM2 26H10V29H2ZM3 35H10V38H3Z",
+    "M18 17H25L27 23H19Z",
+    "M4 53H37M21 9H25"
+  ],
+  "hologram": [
+    "M7 11H35V44H7ZM3 47H39V52H3Z",
+    "M12 16H30V38H12Z",
+    "M21 18L31 27 21 36 11 27Z",
+    "M8 14H34M8 20H34M8 26H34M8 32H34M8 38H34M8 44H34"
+  ],
+  "red-card": [
+    "M10 7H33V50H10Z",
+    "M13 10H30V47H13Z",
+    "M16 15H27V39H16Z",
+    "M4 11V45M37 11V45M16 43H27"
+  ],
+  "ramen": [
+    "M3 29H39L33 44 26 50H16L9 44Z",
+    "M5 32H37L31 43H11ZM8 24H34V29H8Z",
+    "M10 22L15 16 20 22 25 16 31 22 34 28H8Z",
+    "M11 8L35 30M17 7L39 26M15 35H27M13 40H29"
+  ],
+  "popcorn": [
+    "M8 23H34L30 51H12Z",
+    "M9 23H15L17 48H13ZM20 23H24V49H20ZM30 23H34L30 49H26Z",
+    "M5 18L9 11 15 14 19 7 26 12 31 8 37 15 35 23H7Z",
+    "M10 18H14M20 14H24M29 18H33M12 49H30"
+  ],
+  "ice-cream": [
+    "M9 23H33L21 53Z",
+    "M12 28H30L21 48Z",
+    "M8 17L12 10H17L21 5 26 10H31L35 17 32 25H10Z",
+    "M15 30L26 41M26 30L16 40M18 44L24 38"
+  ],
+  "loyalty-card": [
+    "M3 14H39V45H3Z",
+    "M7 18H35V41H7Z",
+    "M10 22H14V26H10ZM18 22H22V26H18ZM26 22H30V26H26ZM10 30H14V34H10ZM18 30H22V34H18ZM26 30H30V34H26Z",
+    "M8 38H34M31 30L34 33 38 27"
+  ],
+  "flash-card": [
+    "M8 8H34V49H8Z",
+    "M11 11H31V46H11Z",
+    "M24 14L13 30H21L17 43 30 24H23L28 14Z",
+    "M4 17H7M35 17H38M4 39H7M35 39H38"
+  ]
+};
+function uniqueScene(key, p) {
+  const layers = UNIQUE_SCENES[key];
+  if (!layers) return '';
+  const [base,mid,bright,accent,warm] = p;
+  const ink = '#101829';
+  const [silhouette,material,detail,glints] = layers;
+  const texture = Array.from({length:20}, (_, n) => rect(3+(n*7)%35,6+(n*11)%46,1,1,n%3===0?accent:mid)).join('');
+  return rect(2,3,38,53,base,mid)+path('M3 44L10 40 19 45 28 40 39 44V55H3Z',mid,ink,1)+texture+
+    '<g transform="translate(1 2)">'+path(silhouette,ink)+ '</g>' +
+    path(silhouette,warm,ink,1)+path(material,mid,ink,1)+path(detail,accent,ink,1)+path(glints,'none',bright,1)+
+    rect(4,5,3,1,bright)+rect(35,5,3,1,bright)+rect(4,52,3,1,accent)+rect(35,52,3,1,accent);
+}
+
 const KEY_MOTIFS = {
   adn:14,plan:15,astre:16,orbe:17,comete:18,
   baron:37,perkeo:36,canio:33,triboulet:34,yorick:32,
@@ -219,7 +415,7 @@ export function jokerArtwork(joker,id) {
     const y = 8 + ((id * 7 + n * 11) % 10);
     return rect(x,y,1+(n%2),1+(n%2),n%2 ? accent : bright);
   }).join('');
-  const artwork = horizon + tiled + starfield + scene(selected, mid, base, bright, warm) + medallion + sparks;
+  const artwork = horizon + tiled + starfield + (uniqueScene(joker.key, p) || scene(selected, mid, base, bright, warm)) + medallion + sparks;
   const card = '<svg class="joker-pixel-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 75" aria-hidden="true" focusable="false" shape-rendering="crispEdges">' +
     rect(0,0,50,75,'#101829') + rect(1,1,48,73,light) +
     rect(3,3,44,69,base) + rect(4,4,42,67,mid) + rect(5,5,40,65,base) +
