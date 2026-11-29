@@ -1,4 +1,4 @@
-import { bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossDebuffsCard, advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=47';
+import { consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossDebuffsCard, advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=48';
 import { jokerArtwork } from './joker-art.mjs?v=5';
 
 const game = document.querySelector('#game');
@@ -198,11 +198,11 @@ function render(focus, scored = false) {
   const inventory = state.consumables ?? [];
   const activeCharacter = characterFor(state);
   const capacity = consumableSlotsFor(state);
-  const consumableSlots = Array.from({ length: capacity }, (_, index) => {
+  const consumableSlots = Array.from({ length: Math.max(inventory.length,capacity+(state.negativeConsumableSlots??[]).length) }, (_, index) => {
     const item = consumables.find(value => value.id === inventory[index]);
     if (!item) return '<span class="consumable-empty" aria-label="Emplacement de consommable vide">+</span>';
     const allowed = ((item.id === 'bourse' || item.category === 'planet') && ['play','shop'].includes(state.phase)) || state.phase === 'play';
-    return `<button type="button" class="consumable-item consumable-card${allowed ? '' : ' consumable-card-inactive'}"
+    return `<button type="button" class="consumable-item consumable-card${allowed ? '' : ' consumable-card-inactive'}${state.negativeConsumableSlots?.includes(index)?' negative-joker':''}"
       data-consumable-slot="${index}" aria-haspopup="dialog"
       title="${item.name} · ${item.text}"
       aria-label="${item.name} : voir les détails ; glisser pour changer l’ordre">
@@ -547,7 +547,7 @@ function render(focus, scored = false) {
         ${pendingBonusCount ? `<div class="casino-tokens"><button type="button" class="casino-token-summary"
           data-action="bonus-detail" aria-label="Voir les ${pendingBonusCount} bonus différés et leur durée">
           ✦ Bonus en attente <strong>${pendingBonusCount}</strong></button></div>` : ''}</div>
-      <div class="consumables"><h3>Consommables <span>${inventory.length}/${capacity}</span></h3>
+      <div class="consumables"><h3>Consommables <span>${consumableSlotsUsed(state)}/${capacity}</span></h3>
         <div class="consumable-slots">${consumableSlots}</div></div>
     </section>`;
   fitJokerFan();

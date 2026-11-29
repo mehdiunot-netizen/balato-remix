@@ -68,6 +68,8 @@ export const playableBalatroKeys = new Set(['balatro-joker', 'jolly', 'zany', 'm
   'banner', 'mystic-summit', 'abstract', 'blue-joker', 'bull', 'bootstraps', 'stencil', 'swashbuckler', 'card-sharp', 'supernova', 'erosion', 'misprint', 'acrobat', 'baseball-card', 'steel-joker', 'stone-joker', 'drivers-license', 'loyalty-card', 'greedy', 'lusty', 'wrathful', 'gluttonous', 'even-steven', 'odd-todd', 'fibonacci', 'scholar', 'scary-face', 'smiley-face', 'walkie-talkie', 'arrowhead', 'onyx-agate', 'triboulet', 'photograph', 'baron', 'shoot-the-moon', 'raised-fist', 'hanging-chad', 'hack', 'sock-buskin', 'dusk', 'mime', 'blueprint', 'brainstorm',
   'fortune-teller', 'red-card', 'flash-card', 'rough-gem', 'splash']);
 for (const key of ['four-fingers','shortcut','golden-joker','cloud-9','faceless-joker','business-card','golden-ticket','stuntman','troubadour','constellation','pareidolia','bloodstone','chicot']) playableBalatroKeys.add(key);
+const v84Keys=new Set(["green-joker","ride-the-bus","square-joker","spare-trousers","runner","hologram","yorick","canio","drunkard","juggler","merry-andy","perkeo","ramen","popcorn","campfire","ice-cream","wee-joker","castle","hit-the-road","throwback","ancient","rocket","satellite","delayed-gratification","to-the-moon","to-do-list","reserved-parking","space-joker","burnt-joker","chaos","astronomer","burglar","luchador","trading-card","hiker","midas-mask","seltzer","gros-michel","cavendish","showman","invisible-joker"]);
+for(const key of v84Keys)playableBalatroKeys.add(key);
 const contrePliNames = {
   'balatro-joker': 'Le Saltimbanque',
   'jolly': 'Rire complice',
@@ -93,7 +95,7 @@ const contrePliNames = {
 const addBalatro = (key, name, price, text, props = {}, rarity = 'common') => {
   jokers.push({ key, originalName: name, name: contrePliNames[key] ?? name,
     mark: markFor(rarity, props.scoredBonus ? 'scored' : props.heldBonus ? 'held' : ''),
-    price, text, rarity, prototype: !playableBalatroKeys.has(key),
+    price, text, rarity, ...(rarity==='legendary'?{legendary:true}:{}), ...(v84Keys.has(key)?{v84:true}:{}), prototype: !playableBalatroKeys.has(key),
     bonus: neutralBonus, ...props });
 };
 const indep = (key, name, price, text, bonus, rarity = 'common') =>
@@ -277,3 +279,29 @@ addBalatro('golden-ticket','Billet doré',5,'Chaque carte Ducat marquante rappor
 addBalatro('stuntman','Cascadeur',7,'+250 jetons, mais deux cartes de moins en main.',{bonus:()=>[250,0,1],extraHandSize:-2},'rare');
 addBalatro('troubadour','Troubadour',6,'Deux cartes de plus en main et une main à jouer de moins.',{extraHandSize:2,extraPlays:-1},'uncommon');
 indep('constellation','Constellation',6,'Gagne ×0,1 au multiplicateur par carte Planète utilisée.',(_,c)=>[0,0,1+(c.progress?.constellation??0)*.1],'uncommon');
+
+indep('wee-joker','Petit bouffon',8,'+8 jetons permanents par 2 marquant.',(_,c)=>[c.progress?.['wee-joker']??0,0,1],'rare');
+indep('castle','Château',6,'+3 jetons permanents par carte défaussée de la couleur du tour.',(_,c)=>[c.progress?.castle??0,0,1],'uncommon');
+indep('hit-the-road','Sur la route',8,'×0,5 supplémentaire par Valet défaussé durant la blinde.',(_,c)=>[0,0,1+.5*(c.progress?.['hit-the-road']??0)],'rare');
+indep('throwback','Retour en arrière',6,'×0,25 supplémentaire par blinde passée.',(_,c)=>[0,0,1+.25*(c.skipped??0)],'uncommon');
+scored('ancient','Ancien',8,'×1,5 par carte marquante de la couleur du tour.',(card,c)=>[0,0,matchesSuit(card,c.ancientSuit)?1.5:1],'rare');
+addBalatro('rocket','Fusée',6,'Rapporte 1 crédit par victoire ; +2 après chaque boss.',{rocket:true},'uncommon');
+addBalatro('satellite','Satellite',6,'Rapporte 1 crédit par Planète différente utilisée.',{satellite:true},'uncommon');
+addBalatro('delayed-gratification','Patience',4,'Rapporte 2 crédits par défausse restante si aucune utilisée.',{noDiscardPayout:true});
+addBalatro('to-the-moon','Vers la Lune',5,'Double les intérêts de fin de blinde.',{interestBonus:true},'uncommon');
+addBalatro('to-do-list','Liste de tâches',4,'Rapporte 4 crédits si la combinaison demandée est jouée.',{todo:true});
+addBalatro('reserved-parking','Parking réservé',6,'Chaque figure gardée a une chance sur deux de rapporter 1 crédit.',{heldBonus:neutralBonus,heldCredit:(card,c)=>c.isFace&&c.coin?1:0});
+addBalatro('space-joker','Cosmonaute',5,'Une chance sur quatre de monter le niveau de la main jouée.',{space:true},'uncommon');
+addBalatro('burnt-joker','Joker brûlé',8,'Augmente le niveau de la première combinaison défaussée.',{burnt:true},'rare');
+addBalatro('chaos','Clown chaotique',4,'Première relance de boutique gratuite.',{freeReroll:true});
+addBalatro('astronomer','Astronome',8,'Les Planètes et leurs packs sont gratuits.',{freePlanets:true},'uncommon');
+addBalatro('burglar','Cambrioleur',6,'Au début de la blinde : +3 mains, aucune défausse.',{extraPlays:3,noDiscards:true},'uncommon');
+addBalatro('luchador','Lutteur',5,'Vends-le pendant un boss pour neutraliser sa contrainte.',{luchador:true},'uncommon');
+addBalatro('trading-card','Carte d’échange',6,'Première défausse : détruit la carte si elle est seule et rapporte 3 crédits.',{trading:true},'uncommon');
+addBalatro('hiker','Randonneur',5,'Les cartes marquantes gagnent définitivement +5 jetons.',{hiker:true},'uncommon');
+addBalatro('midas-mask','Masque de Midas',7,'Les figures marquantes deviennent des cartes Ducat.',{midas:true},'uncommon');
+addBalatro('seltzer','Eau gazeuse',6,'Répète les cartes marquantes pendant dix mains.',{scoredRetriggers:(_,c)=>(c.progress?.seltzer??0)<10?1:0},'uncommon');
+indep('gros-michel','Banane jaune',5,'+15 multiplicateur ; risque de disparition de 1 sur 6 après une victoire.',()=>[0,15,1]);
+indep('cavendish','Banane mûre',4,'×3 multiplicateur ; risque de disparition de 1 sur 1000 après une victoire.',()=>[0,0,3]);
+addBalatro('showman','Directeur de scène',5,'Autorise les doublons de jokers en boutique.',{showman:true},'uncommon');
+addBalatro('invisible-joker','Copieur invisible',8,'Après deux blindes gagnées, sa vente duplique un joker choisi par la seed.',{invisible:true},'rare');

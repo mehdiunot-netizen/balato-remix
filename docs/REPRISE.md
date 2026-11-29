@@ -151,3 +151,6 @@ Le propriétaire a validé ces grandes orientations : **ne pas redemander une va
 
 ## 29 novembre 2026 — v83 : 28 boss de référence dans le Casino
 - Sept derniers boss avec cartes cachées, mélange de jokers, neutralisation tournante et sélection forcée. Les cinq finisseurs deviennent les seules options aux mises multiples de 8 ; correction des propriétés héritées des trois anciens boss. 81 scénarios JS avec adaptateur d'assertions ; syntaxe app vérifiée, CI et iPhone à vérifier. Catalogue complet en nombre, pas encore une preuve de parité exhaustive (notamment effets passifs et copieurs sous neutralisation, cas limites, ergonomie tactile, objectifs Remix). Référence : https://teemo.dev/game-design/balatro/wiki/blinds/ .
+
+## 29 novembre 2026 — v84 : extension des Jokers
+- 25 nouvelles entrées et 16 effets antérieurs ouverts (dont Perkeo et copies négatives de consommables). Nouveaux tirages sur les parties à catalogue boss récent ; anciennes offres préservées dans le pool historique. 85 scénarios JS avec adaptateur d'assertions ; CI Node et iPhone à vérifier. Effets complexes et parité des retriggers restant à auditer. Aucune difficulté ajoutée.

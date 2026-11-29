@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossCatalogue, bossDebuffsCard, advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, blindPayout, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
+import { consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossCatalogue, bossDebuffsCard, advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, blindPayout, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
 
 const cards = (...ids) => ids.map(id => deck.find(c => c.id === id));
 
@@ -1368,4 +1368,32 @@ test('boss cœur écarlate : joker et édition neutralisés, alternance détermi
  assert.equal(bossDisabledJoker(next),1);
  assert.equal(bossHiddenJokers(bossRun('acorn',{owned:[0,1]})),true);
  assert.equal(bossDisabledJoker(reorderJoker(s,0,1)),1);
+});
+
+test('Perkeo et Blueprint copient des consommables négatifs sans occuper de place',()=>{
+ const id=k=>jokers.findIndex(j=>j.key===k);
+ let s={...startInCasino('PERKEO'),phase:'shop',round:0,owned:[id('blueprint'),id('perkeo')],consumables:['bourse','souffle']};
+ s=openCasino(s);assert.equal(s.consumables.length,4);assert.equal(consumableSlotsUsed(s),2);
+ s=reorderConsumable(s,3,0);assert.ok(s.negativeConsumableSlots.includes(0));
+ s=sellConsumable(s,0);assert.equal(consumableSlotsUsed(s),2);
+ assert.equal(restoreRun(JSON.parse(JSON.stringify(s))).negativeConsumableSlots.length,1);
+});
+test('petit bouffon, randonneur, astronome et retour en arrière',()=>{
+ const id=k=>jokers.findIndex(j=>j.key===k);
+ const hand=cards('♥2','♠2');
+ let s={...start('PLUS'),target:99999,hand,owned:[id('wee-joker'),id('hiker')]};
+ s=useCards(s,hand.map(c=>c.id),'play');
+ assert.equal(s.jokerProgress['wee-joker'],16);assert.equal(s.cardBonuses['♥2'],5);
+ const shop={...s,phase:'shop',credits:0,owned:[id('astronomer')]};
+ const p=planetOffer(shop);assert.equal(buyConsumable(shop,p.id).consumables[0],p.id);assert.equal(openPlanetPack(shop,offeredPlanetPack(shop)).credits,0);
+ assert.equal(evaluate(cards('♥2'),[id('throwback')],{jokerState:{skipped:4}}).mult,2);
+});
+test('brûlé et carte échange déclenchent une seule fois à la première défausse',()=>{
+ const id=k=>jokers.findIndex(j=>j.key===k);
+ const hand=cards('♥2','♠2');let s={...start('DISCARD'),owned:[id('burnt-joker'),id('trading-card')],hand};
+ let n=useCards(s,['♥2'],'discard');assert.equal(n.handLevels['Carte haute'],2);assert.ok(n.removed.includes('♥2'));assert.equal(n.credits,s.credits+3);
+});
+test('relance gratuite puis tarif normal',()=>{
+ const id=k=>jokers.findIndex(j=>j.key===k);
+ const shop={...start('SHOP'),phase:'shop',credits:0,owned:[id('chaos')]};assert.equal(rerollPrice(shop),0);assert.equal(rerollShop(shop).credits,0);assert.ok(rerollPrice(rerollShop(shop))>0);
 });

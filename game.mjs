@@ -1,4 +1,4 @@
-import { cardChips, jokers, matchesSuit } from './jokers.mjs?v=28';
+import { cardChips, jokers, matchesSuit } from './jokers.mjs?v=29';
 export { jokers };
 
 const suits = ['♠', '♥', '♣', '♦'];
@@ -106,8 +106,9 @@ function raiseJokerProgress(state,key,amount) {
   const field=jokerProgressKey(key);
   return { ...state, jokerProgress:{...old,[field]:Math.max(0,(old[field]??0)+amount)} };
 }
+function roundSuit(state,key){return suits[Math.floor(seededRandom(state.seed,key,state.round)()*4)];}
 function prepareJokerPlay(state,cards) {
-  const name = evaluate(cards).name;
+  const name = evaluate(cards,state.owned).name;
   let next=raiseJokerProgress(state,'green-joker',1);
   if (hasEquippedJoker(next,'ride-the-bus')) {
     const face=cards.some(c=>c.rank>=11&&c.rank<=13);
@@ -115,12 +116,13 @@ function prepareJokerPlay(state,cards) {
     next={...next,jokerProgress:{...old,bus:face?0:(old.bus??0)+1}};
   }
   if (cards.length===4) next=raiseJokerProgress(next,'square-joker',4);
-  if (name==='Double paire') next=raiseJokerProgress(next,'spare-trousers',2);
+  if (['Double paire','Full','Full couleur'].includes(name)) next=raiseJokerProgress(next,'spare-trousers',2);
   if (name==='Quinte' || name==='Quinte flush')
     next=raiseJokerProgress(next,'runner',15);
   return next;
 }
 
+function levelUp(state,name){return {...state,handLevels:{...(state.handLevels??{}),[name]:handLevelFor(state,name)+1}};}
 export const shopPrice = (state, price) => {
   const base = state?.character === 'marchand' ? Math.floor(price * 0.8) : price;
   return Math.max(1, base - Number((state?.vouchers ?? []).includes('remise')));
@@ -282,7 +284,7 @@ export function casinoOffers(state) {
 }
 export function openCasino(state) {
   if (state.phase !== 'shop' || !casinoAvailable(state)) return state;
-  return { ...state, phase: 'casino', casinoSkipSummary: [] };
+  return { ...copyShopConsumable(state), phase: 'casino', casinoSkipSummary: [] };
 }
 export function startInCasino(seed = createSeed(), character = 'classique') {
   const initial = start(seed, character);
@@ -427,12 +429,12 @@ export function offeredPlanetPack(state) {
 export function openPlanetPack(state, id) {
   const pack = planetPacks[id];
   if (!Number.isInteger(id) || !pack || offeredPlanetPack(state) !== id ||
-      state.credits < shopPrice(state, pack.price)) return state;
+      state.credits < (hasEquippedJoker(state,'astronomer')?0:shopPrice(state, pack.price))) return state;
   const eligible = planets.filter(p => !p.secret ||
     (state.handHistory ?? []).some(h => h.name === p.hand));
   const choices = shuffle(eligible, seededRandom(state.seed, 'planet-pack-content', state.round))
     .slice(0, pack.count).map(p=>p.id);
-  return { ...state, phase:'planet-pack', credits:state.credits-shopPrice(state,pack.price),
+  return { ...state, phase:'planet-pack', credits:state.credits-(hasEquippedJoker(state,'astronomer')?0:shopPrice(state,pack.price)),
     planetPackBoughtRound:state.round, planetPackChoices:choices, planetPackPicks:pack.picks,
     planetPackUsed:0 };
 }
@@ -447,7 +449,7 @@ export function choosePlanetPack(state, id) {
   const picks = state.planetPackPicks - 1;
   return raiseJokerProgress({ ...state, phase:picks ? 'planet-pack':'shop',
     planetPackChoices:picks ? state.planetPackChoices.filter(p=>p!==id):[],
-    planetPackPicks:picks, planetPackUsed:(state.planetPackUsed??0)+1,
+    planetPackPicks:picks, planetPackUsed:(state.planetPackUsed??0)+1,usedPlanets:[...new Set([...(state.usedPlanets??[]),id])],
     handLevels:{ ...(state.handLevels??{}), [planet.hand]:handLevelFor(state,planet.hand)+1 } },'constellation',1);
 }
 
@@ -458,6 +460,9 @@ export const consumables = [
   ...planets,
 ];
 export const CONSUMABLE_SLOTS = 2;
+export const consumableSlotsUsed=state=>(state.consumables??[]).length-(state.negativeConsumableSlots??[]).length;
+const removeConsumableSlot=(state,slot)=>({consumables:state.consumables.filter((_,i)=>i!==slot),...(state.negativeConsumableSlots?{negativeConsumableSlots:state.negativeConsumableSlots.filter(i=>i!==slot).map(i=>i>slot?i-1:i)}:{})});
+function copyShopConsumable(state){if(!state.consumables?.length)return state;const ids=state.owned??[];const resolves=(i,seen=new Set())=>{if(i<0||i>=ids.length||seen.has(i))return false;const j=jokers[ids[i]];seen=new Set([...seen,i]);return j?.copyNext?resolves(i+1,seen):j?.copyLeftmost?resolves(0,seen):j?.key==='perkeo';};let next=state;for(let i=0;i<ids.length;i++)if(resolves(i)){const r=seededRandom(state.seed,'perkeo',state.round*1000+i),index=Math.floor(r()*next.consumables.length);next={...next,negativeConsumableSlots:[...(next.negativeConsumableSlots??[]),next.consumables.length],consumables:[...next.consumables,next.consumables[index]]};}return next;}
 export const consumableSlotsFor = state => CONSUMABLE_SLOTS +
   (state?.character === 'magicien' ? 2 : 0) + Number((state?.vouchers ?? []).includes('poche'));
 
@@ -474,9 +479,9 @@ export function buyConsumable(state, id) {
   const planet = planets.some(p => p.id === id);
   const offer = planet ? planetOffer(state) : consumableOffer(state);
   if (!offer || id !== offer.id ||
-      (state.consumables ?? []).length >= consumableSlotsFor(state) ||
-      state.credits < shopPrice(state, offer.price)) return state;
-  return { ...state, credits: state.credits - shopPrice(state, offer.price),
+      consumableSlotsUsed(state) >= consumableSlotsFor(state) ||
+      state.credits < (planet&&hasEquippedJoker(state,'astronomer')?0:shopPrice(state, offer.price))) return state;
+  return { ...state, credits: state.credits - (planet&&hasEquippedJoker(state,'astronomer')?0:shopPrice(state, offer.price)),
     consumables: [...(state.consumables ?? []), id],
     ...(planet ? { planetBoughtRound: state.round } : { consumableBought: true }) };
 }
@@ -491,7 +496,8 @@ export function reorderConsumable(state, from, to) {
   const reordered = [...inventory];
   const [card] = reordered.splice(from, 1);
   reordered.splice(to, 0, card);
-  return { ...state, consumables: reordered };
+  const slots=inventory.map((_,i)=>i);const [moved]=slots.splice(from,1);slots.splice(to,0,moved);
+ return {...state,consumables:reordered,...(state.negativeConsumableSlots?{negativeConsumableSlots:state.negativeConsumableSlots.map(i=>slots.indexOf(i))}:{})};
 }
 
 
@@ -505,8 +511,7 @@ export function sellConsumable(state, slot) {
   const card = consumables.find(item => item.id === inventory[slot]);
   if (!card) return state;
   const value = Math.max(1, Math.floor(card.price / 2));
-  return { ...state, credits: state.credits + value,
-    consumables: inventory.filter((_, index) => index !== slot) };
+  return raiseJokerProgress({...state,credits:state.credits+value,...removeConsumableSlot(state,slot)},'campfire',1);
 }
 
 export function useConsumable(state, slot) {
@@ -516,8 +521,8 @@ export function useConsumable(state, slot) {
   const id = inventory[slot];
   const planet = planets.find(p => p.id === id);
   if (!planet && id !== 'bourse' && state.phase !== 'play') return state;
-  const next = { ...state, consumables: inventory.filter((_, i) => i !== slot) };
-  if (planet) return raiseJokerProgress({ ...next, handLevels: { ...(state.handLevels ?? {}),
+  const next = {...state,...removeConsumableSlot(state,slot)};
+  if (planet) return raiseJokerProgress({ ...next, usedPlanets:[...new Set([...(state.usedPlanets??[]),id])], handLevels: { ...(state.handLevels ?? {}),
     [planet.hand]: handLevelFor(state, planet.hand) + 1 } },'constellation',1);
   if (id === 'bourse') return { ...next, credits: state.credits + Math.min(50, state.credits) };
   if (id === 'relance') return { ...next, discards: state.discards + 1 };
@@ -608,16 +613,17 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
     tarotsUsed: jokerState.tarotsUsed ?? 0,
     lowestHeldId: null,
     allFaces:owned.some((id,slot)=>slot!==jokerState.disabledSlot&&jokers[id]?.allFaces),
-    misprintRoll: jokerState.misprintRoll ?? 0,
+    misprintRoll: jokerState.misprintRoll ?? 0,skipped:jokerState.skipped??0,ancientSuit:jokerState.ancientSuit??'♥',
   };
   if (context.held.length) context.lowestHeldId =
     [...context.held].sort((a,b) => a.rank - b.rank)[0].id;
   const disabled = new Set(jokerState.debuffedIds??[]);
-  let chips = base + scoring.reduce((sum, card) => sum + (disabled.has(card.id)?0:cardChips(card)), 0);
+  let chips = base + scoring.reduce((sum, card) => sum + (disabled.has(card.id)?0:cardChips(card)+(jokerState.cardBonuses?.[card.id]??0)), 0);
   let mult = multiplier;
   let factor = 1;
   const steps = trace ? [{ type: 'base', chips: base, mult: multiplier, cardChips: chips - base }] : null;
   const factors = [];
+  const scoredEvents=[];
   // Card and held-card factors resolve at their trigger, before Joker-wide bonuses.
   // Keep the established final-factor contract for existing global Jokers.
   let cardStage = true;
@@ -651,6 +657,7 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   };
   const resolved = owned.map((_, slot) => jokerAt(slot));
   const perCard = (card, index, repeat) => {
+    scoredEvents.push(card.id);
     const isFace = c => context.allFaces || (c.rank >= 11 && c.rank <= 13);
     const firstFace = scoring.findIndex(isFace);
     const cardContext = { ...context, firstScored:index===0,
@@ -658,7 +665,7 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
       isFace:isFace(card),
       coin:seededRandom(jokerState.seed??'','bloodstone:'+card.id,
         (jokerState.round??0)*100000+context.handsPlayed*10+repeat)()<.5 };
-    if (repeat) applied([cardChips(card),0,1], { name:'Carte répétée' });
+    if (repeat) applied([cardChips(card)+(jokerState.cardBonuses?.[card.id]??0),0,1], { name:'Carte répétée' });
     if (card.augure === 'prism')
       applied([0,10,1], { name:augures.prism.name });
     else if (card.augure === 'bonus')
@@ -687,8 +694,10 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
       n + (joker?.heldRetriggers ? Math.max(0,Math.min(10,joker.heldRetriggers(card,context)||0)) : 0),0);
     for(let repeat=0;repeat<=repeats;repeat++) {
       if (card.augure === 'steel') applied([0,0,1.5],{name:augures.steel.name});
-      for(const [slot,joker] of resolved.entries()) if(joker?.heldBonus)
-        applied(joker.heldBonus(card,{...context,currentSlot:slot}),{id:owned[slot],slot});
+      for(const [slot,joker] of resolved.entries()) if(joker?.heldBonus){
+        const heldContext={...context,currentSlot:slot,isFace:context.allFaces||card.rank>=11&&card.rank<=13,coin:seededRandom(jokerState.seed??'','held:'+card.id+':'+slot,(jokerState.round??0)*100000+context.handsPlayed*20+repeat)()<.5};
+        applied(joker.heldBonus(card,heldContext),{id:owned[slot],slot,credit:joker.heldCredit?.(card,heldContext)??0});
+      }
     }
   }
   cardStage = false;
@@ -701,7 +710,7 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   mult *= factor;
   const resultScore = { name, chips, mult, total: Math.floor(chips * mult) };
   if (creditsEarned) resultScore.creditsEarned = creditsEarned;
-  if (steps) resultScore.steps = steps.concat(factors);
+  if (steps) {resultScore.steps = steps.concat(factors);if(owned.some(id=>['hiker','midas-mask','wee-joker'].includes(jokers[id]?.key)))resultScore.scoredEvents=scoredEvents;}
   return resultScore;
 }
 
@@ -718,7 +727,7 @@ function shuffle(items, random) {
 // excluded from ordinary offers, but no historical 7-joker cap survives.
 function shopJokerPool(state) {
   return jokers.map((joker, id) => ({ joker, id }))
-    .filter(({ joker, id }) => !state.owned.includes(id) && !joker.legendary && !joker.prototype)
+    .filter(({ joker, id }) => (!state.owned.includes(id)||hasEquippedJoker(state,'showman')) && !joker.legendary && !joker.prototype && (!joker.v84||state.bossRulesVersion||joker.key==='ice-cream') && (joker.key!=='cavendish'||state.cavendishUnlocked))
     .map(({ id }) => id);
 }
 function drawShopJokers(state, purpose = 'shop', round = state.round) {
@@ -772,7 +781,7 @@ export function previewHand(state, cards, trace = false) {
       steelCount:Object.values(state.enhancements ?? {}).filter(x=>x==='steel').length,
       stoneCount:Object.values(state.enhancements ?? {}).filter(x=>x==='stone').length,
       progress:state.jokerProgress ?? {},
-      handLevels:levels,disabledSlot:bossDisabledJoker(state),halfBase:blind?.key==='flint',debuffedIds:state.hand.filter(c=>bossDebuffsCard(state,c)).map(c=>c.id),
+      handLevels:levels,cardBonuses:state.cardBonuses,skipped:(state.casinoPath??[]).filter(x=>x.lane===null).length,ancientSuit:roundSuit(state,'ancient'),disabledSlot:bossDisabledJoker(state),halfBase:blind?.key==='flint',debuffedIds:state.hand.filter(c=>bossDebuffsCard(state,c)).map(c=>c.id),
       tarotsUsed:state.tarotsUsed ?? 0, seed:state.seed,
       misprintRoll:Math.floor(seededRandom(state.seed,'joker-misprint',
         state.round*100000+(state.handHistory?.length??0))()*24),
@@ -839,7 +848,7 @@ function deal(carry) {
     voucherBoughtRound: _oldVoucherRound,
     nextAstralHands: pendingAstralHands = 0,
     nextAstralDiscards: pendingAstralDiscards = 0,
-    bossJokerSold:_sold,bossNeutralized:_neutral,bossHiddenIds:_hidden,bossForcedId:_forced,bossDisabledSlot:_disabled,bossActionCount:_actions,
+    bossJokerSold:_sold,bossNeutralized:_neutral,bossHiddenIds:_hidden,bossForcedId:_forced,bossDisabledSlot:_disabled,bossActionCount:_actions,discardUsed:_discardUsed,
     ...nextBlindCarry } = carry;
   carry = nextBlindCarry;
   let blind = blindFor(carry);
@@ -853,6 +862,7 @@ function deal(carry) {
     carry={...carry,owned:order.map(x=>x.id),negativeSlots:remap(carry.negativeSlots),polychromeSlots:remap(carry.polychromeSlots)};
   }
   if(blind.key==='heart')carry={...carry,bossDisabledSlot:disabledFor(carry)};
+  if(hasEquippedJoker(carry,'hit-the-road'))carry={...carry,jokerProgress:{...(carry.jokerProgress??{}),'hit-the-road':0}};
   const pile = shuffle(remainingDeck(carry), seededRandom(carry.seed, 'deck', carry.round)).map(card => {
     const augure = carry.enhancements?.[card.id];
     return augure ? { ...card, augure } : card;
@@ -868,7 +878,7 @@ function deal(carry) {
     target, phase: 'play', score: 0,
     plays: plays + (carry.casinoExtraHands ?? 0) + pendingAstralHands +
       Number((carry.vouchers ?? []).includes('main')),
-    discards: blind.key==='water'?0:(blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0) + pendingAstralDiscards
+    discards: blind.key==='water'||hasEquippedJoker(carry,'burglar')?0:(blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0) + pendingAstralDiscards
       + jokerRuleTotal(carry,'extraDiscards'),
     firstHandPlayed: false,
     consumableBought: false, hand, pile, offers: [], last: null, reward: 0,
@@ -942,6 +952,11 @@ export function useCards(state, ids, action) {
     next=raiseJokerProgress(next,'green-joker',-1);
     next=raiseJokerProgress(next,'ramen',cards.length);
     next=raiseJokerProgress(next,'yorick',cards.length);
+    next=raiseJokerProgress(next,'castle',3*cards.filter(c=>matchesSuit(c,roundSuit(state,'castle'))).length);
+    next=raiseJokerProgress(next,'hit-the-road',cards.filter(c=>c.rank===11).length);
+    if(!state.discardUsed&&hasEquippedJoker(state,'burnt-joker'))next=levelUp(next,evaluate(cards,state.owned).name);
+    if(!state.discardUsed&&cards.length===1&&hasEquippedJoker(state,'trading-card')){next.removed=[...(state.removed??[]),cards[0].id];next.credits+=3;if(cards[0].rank>=11&&cards[0].rank<=13)next=raiseJokerProgress(next,'canio',1);}
+    if(state.bossRulesVersion||hasEquippedJoker(state,'burnt-joker')||hasEquippedJoker(state,'trading-card')||hasEquippedJoker(state,'delayed-gratification'))next.discardUsed=true;
     if(cards.filter(c=>hasEquippedJoker(state,'pareidolia')||(c.rank>=11&&c.rank<=13)).length>=3) next.credits+=5*jokerRuleTotal(state,'discardFaces');
   }
   const dnaCopies = [];
@@ -960,11 +975,19 @@ export function useCards(state, ids, action) {
       if (dnaCopies.length) next.bonusCards = [...existing, ...dnaCopies];
     }
     if(allowed) next=prepareJokerPlay(next,cards);
+    if(allowed&&hasEquippedJoker(state,'space-joker')&&seededRandom(state.seed,'space',state.round*10000+(state.handHistory??[]).length)()<.25) next=levelUp(next,name);
     if (dnaCopies.length) next=raiseJokerProgress(next,'hologram',dnaCopies.length);
     next.firstHandPlayed = true;
     next.last = previewHand({ ...state, jokerProgress:next.jokerProgress,
-      bonusCards:next.bonusCards },cards,true);
-    if(allowed) next=raiseJokerProgress(next,'ice-cream',1);
+      bonusCards:next.bonusCards,handLevels:next.handLevels },cards,true);
+    if(allowed){
+ const events=next.last.scoredEvents??[];next=raiseJokerProgress(next,'ice-cream',1);next=raiseJokerProgress(next,'seltzer',1);
+ next=raiseJokerProgress(next,'wee-joker',8*events.filter(id=>cards.some(c=>c.id===id&&c.rank===2)).length);
+ if(hasEquippedJoker(state,'hiker')){const bonuses={...(state.cardBonuses??{})};for(const id of events)bonuses[id]=(bonuses[id]??0)+5;next.cardBonuses=bonuses;}
+ if(hasEquippedJoker(state,'midas-mask')){const e={...(state.enhancements??{})};for(const c of cards)if(events.includes(c.id)&&(hasEquippedJoker(state,'pareidolia')||c.rank>=11&&c.rank<=13))e[c.id]='gold';next.enhancements=e;}
+ if(hasEquippedJoker(state,'to-do-list')&&name===planets[Math.floor(seededRandom(state.seed,'todo',state.round)()*9)].hand)next.credits+=4;
+ if((next.jokerProgress?.seltzer??0)>=10&&hasEquippedJoker(next,'seltzer'))next=destroyJoker(next,next.owned.findIndex(id=>jokers[id]?.key==='seltzer'));
+ }
     if(allowed&&boss==='arm') next.handLevels={...(state.handLevels??{}),[name]:Math.max(1,handLevelFor(state,name)-1)};
     if(boss==='tooth') next.credits=Math.max(0,next.credits-cards.length);
     if(boss==='ox'){
@@ -990,11 +1013,14 @@ export function useCards(state, ids, action) {
         next.casinoTags = (state.casinoTags ?? []).filter(tag => tag.kind !== 'boss');
       }
       next.rewardBreakdown={...payout,gold:next.goldReward,bossBonus};
-      const extraJokerCredits=jokerRuleTotal(next,'roundCredits')+jokerRuleTotal(next,'ninePayout')*remainingDeck(next).filter(c=>c.rank===9).length;
+      const extraJokerCredits=jokerRuleTotal(next,'roundCredits')+jokerRuleTotal(next,'ninePayout')*remainingDeck(next).filter(c=>c.rank===9).length+(hasEquippedJoker(next,'rocket')?1+2*(next.jokerProgress?.rocket??0):0)+(hasEquippedJoker(next,'satellite')?(next.usedPlanets??[]).length:0)+(hasEquippedJoker(next,'delayed-gratification')&&!next.discardUsed?2*next.discards:0)+(hasEquippedJoker(next,'to-the-moon')?payout.interest:0);
       if(extraJokerCredits) next.rewardBreakdown.jokers=extraJokerCredits;
       next.reward=payout.direct+payout.interest+next.goldReward+bossBonus+extraJokerCredits;
       next.credits += next.reward;
-      next=raiseJokerProgress(next,'popcorn',1);
+      next=raiseJokerProgress(next,'popcorn',1);next=raiseJokerProgress(next,'invisible-joker',1);
+ if(blindFor(state).kind==='Boss')next=raiseJokerProgress(next,'rocket',1);
+ for(const [key,denom] of [['gros-michel',6],['cavendish',1000]])if(hasEquippedJoker(next,key)&&seededRandom(state.seed,key,state.round)()<1/denom){next=destroyJoker(next,next.owned.findIndex(id=>jokers[id]?.key===key));if(key==='gros-michel')next.cavendishUnlocked=true;}
+ for(const [key,expired] of [['ice-cream',(next.jokerProgress?.icecream??0)>=20],['popcorn',(next.jokerProgress?.popcorn??0)>=5],['ramen',(next.jokerProgress?.ramen??0)>=100]])if(expired&&state.bossRulesVersion&&hasEquippedJoker(next,key))next=destroyJoker(next,next.owned.findIndex(id=>jokers[id]?.key===key));
       if (blindFor(state).kind === 'Boss' && hasEquippedJoker(next,'campfire'))
         next.jokerProgress={...(next.jokerProgress??{}),campfire:0};
       const lastLegacyBlind = state.legacy && state.round === legacyBlinds.length - 1;
@@ -1064,15 +1090,19 @@ export function sellJoker(state, slot) {
   const progressKey=jokerProgressKey(joker.key);
   if (progressKey in progress && !state.owned.some((id,i)=>i!==slot && jokers[id]?.key===joker.key))
     delete progress[progressKey];
-  return { ...state, ...(state.eclipse ? { eclipse } : {}), credits: state.credits + value,
+  let next={ ...state, ...(state.eclipse ? { eclipse } : {}), credits: state.credits + value,
     ...(state.phase==='play'&&blindFor(state)?.key==='leaf'?{bossJokerSold:true}:{}),
     owned: state.owned.filter((_, index) => index !== slot),
     jokerProgress:progress, ...(state.bossDisabledSlot!=null?{bossDisabledSlot:follow(state.bossDisabledSlot)}:{}), negativeSlots: remap(state.negativeSlots),
     polychromeSlots: remap(state.polychromeSlots) };
+ if(joker.key==='luchador'&&state.phase==='play'&&blindFor(state)?.kind==='Boss')next.bossNeutralized=true;
+ if(joker.key==='invisible-joker'&&(state.jokerProgress?.['invisible-joker']??0)>=2&&next.owned.length&&jokerSlotsUsed(next)<JOKER_SLOT_LIMIT){const chosen=Math.floor(seededRandom(state.seed,'invisible-sale',state.round)()*next.owned.length);const slot=next.owned.length;next.owned=[...next.owned,next.owned[chosen]];if(next.polychromeSlots?.includes(chosen))next.polychromeSlots=[...next.polychromeSlots,slot];}
+ return next;
 }
+function destroyJoker(state,slot){if(slot<0)return state;const owned=state.owned.filter((_,i)=>i!==slot),remap=arr=>(arr??[]).filter(i=>i!==slot).map(i=>i>slot?i-1:i);const progress={...(state.jokerProgress??{})};const key=jokerProgressKey(jokers[state.owned[slot]]?.key);if(!owned.includes(state.owned[slot]))delete progress[key];return {...state,owned,jokerProgress:progress,negativeSlots:remap(state.negativeSlots),polychromeSlots:remap(state.polychromeSlots)};}
 
 export function buy(state, id) {
-  if (state.phase !== 'shop' || !state.offers.includes(id) || state.owned.includes(id) ||
+  if (state.phase !== 'shop' || !state.offers.includes(id) || (state.owned.includes(id)&&!hasEquippedJoker(state,'showman')) ||
       !jokers[id] || (state.character !== 'negatif' && jokerSlotsUsed(state) >= JOKER_SLOT_LIMIT) ||
       state.credits < shopPrice(state, jokers[id].price)) return state;
   return { ...state, credits: state.credits - shopPrice(state, jokers[id].price),
@@ -1086,6 +1116,7 @@ export function buy(state, id) {
 // Shop rerolls are buttons, not inventory consumables. Their cost increases
 // within a shop and resets after a blind; the seed reproduces every reroll.
 export function rerollPrice(state) {
+  if(hasEquippedJoker(state,'chaos')&&!(state.rerolls??0))return 0;
   return Math.max(1, 5 + (state.rerolls ?? 0) -
     ((state.vouchers ?? []).includes('relance') ? 2 : 0));
 }
@@ -1131,8 +1162,8 @@ export function offeredPack(state) {
 
 function jokerPackCandidates(state) {
   return jokers.map((joker, id) => ({ joker, id }))
-    .filter(({ joker, id }) => !state.owned.includes(id) &&
-      !joker.legendary && !joker.prototype)
+    .filter(({ joker, id }) => (!state.owned.includes(id)||hasEquippedJoker(state,'showman')) &&
+      !joker.legendary && !joker.prototype && (!joker.v84||state.bossRulesVersion||joker.key==='ice-cream') && (joker.key!=='cavendish'||state.cavendishUnlocked))
     .map(({ id }) => id);
 }
 
@@ -1257,7 +1288,7 @@ export function chooseJokerPack(state, id) {
   if (id === null) return raiseJokerProgress(
     { ...state, phase: 'shop', jokerPackChoices: [] },'red-card',3);
   if (!Number.isInteger(id) || !state.jokerPackChoices?.includes(id) ||
-      state.owned.includes(id) || !jokers[id] ||
+      (state.owned.includes(id)&&!hasEquippedJoker(state,'showman')) || !jokers[id] ||
       (state.character !== 'negatif' && jokerSlotsUsed(state) >= JOKER_SLOT_LIMIT)) return state;
   return { ...state, phase: 'shop', jokerPackChoices: [],
     owned: [...state.owned, id],
@@ -1366,6 +1397,7 @@ export function continueRun(state) {
 
 export function advance(state) {
   if (state.phase !== 'shop') return state;
+  state=copyShopConsumable(state);
   return deal({ seed: state.seed, ...(state.bossRulesVersion?{bossRulesVersion:state.bossRulesVersion}:{}), legacy: state.legacy ?? false, endless: state.endless ?? false, round: state.round + 1,
     credits: state.credits, owned: state.owned, catalogSize: jokers.length,
     shopSeen: state.shopSeen ?? [],
@@ -1375,7 +1407,7 @@ export function advance(state) {
     ...(state.nextAstralDiscards ? { nextAstralDiscards: state.nextAstralDiscards } : {}),
     consumables: state.consumables ?? [], character: state.character,
     handHistory: state.handHistory ?? [],
-    jokerProgress:state.jokerProgress, tarotsUsed:state.tarotsUsed,
+    jokerProgress:state.jokerProgress, tarotsUsed:state.tarotsUsed,cardBonuses:state.cardBonuses,usedPlanets:state.usedPlanets,cavendishUnlocked:state.cavendishUnlocked,negativeConsumableSlots:state.negativeConsumableSlots,
     ...(state.handLevels ? { handLevels: state.handLevels } : {}),
     bonusCards: state.bonusCards, polychromeSlots: state.polychromeSlots,
     enhancements: state.enhancements, removed: state.removed, negativeSlots: state.negativeSlots,
