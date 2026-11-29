@@ -815,3 +815,97 @@ body { background:radial-gradient(ellipse at 48% 24%,#655036 0%,#342c29 48%,#191
     font-size: clamp(.46rem, .95vw, .6rem);
   }
 }
+
+/* v67 — shop & dense landscape HUD: avoid the false impression of missing
+ * packs. All three boosters stay visible as cards; no changes to shop state. */
+@media (orientation: landscape) {
+  #game:has(> .shop-store) .shop-header {
+    align-items: center;
+    min-width: 0;
+  }
+  #game:has(> .shop-store) .shop-header > div {
+    min-width: 0;
+  }
+  #game:has(> .shop-store) .shop-pack-shortcut {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    min-height: clamp(28px, 6.5dvh, 39px);
+    padding: 3px clamp(7px,1.2vw,13px);
+    margin: 0;
+    border: 1px solid #d8b97a;
+    border-radius: 5px;
+    background: linear-gradient(#2a5161,#193845);
+    color: #ffebbc;
+    font: 800 clamp(.65rem,1.3vw,.82rem)/1.05 system-ui,sans-serif;
+    white-space: nowrap;
+    touch-action: manipulation;
+  }
+  #game:has(> .shop-store) .shop-shelves {
+    grid-template-rows: minmax(0,.91fr) minmax(0,1.09fr);
+  }
+  #game:has(> .shop-store) .shop-lower-shelves {
+    grid-template-columns: clamp(66px, 17%, 118px) minmax(0, 1fr);
+  }
+  #game:has(> .shop-store) .shop-pack-bay {
+    min-width: 0;
+    position: relative;
+    background: transparent !important;
+    outline-offset: -3px;
+  }
+  #game:has(> .shop-store) .shop-pack-bay .shop-pack-items {
+    min-width: 100%;
+    min-height: 0;
+    padding-right: 12px;
+  }
+  #game:has(> .shop-store) .shop-pack-bay .shop-booster-slot {
+    flex-basis: clamp(60px, 8.6vw, 94px);
+    width: clamp(60px, 8.6vw, 94px);
+    height: 100%;
+  }
+  #game:has(> .shop-store) .shop-pack-bay .shop-booster-slot:disabled {
+    opacity: .84;
+  }
+  #game:has(> .shop-store) .shop-pack-bay .shop-booster-slot:focus-visible {
+    outline: 2px solid #ffe4aa;
+    outline-offset: -2px;
+  }
+
+  /* The pending-bonus action needs its own vertical space; otherwise it
+     collides with the bottom edge of a seven-to-twelve-Joker fan. */
+  #game:has(> .play):has(.casino-token-summary) {
+    grid-template-rows: minmax(0,28dvh) minmax(0,1fr);
+  }
+  #game:has(> .play):has(.casino-token-summary) .joker-collection {
+    min-height: 0;
+  }
+  #game:has(> .play):has(.casino-token-summary) .joker-fan {
+    max-height: min(64px, calc(28dvh - 48px));
+  }
+  #game .loadout .joker-collection .joker-fan:has(> .joker-stack-card:nth-child(6)) {
+    scroll-padding-right: clamp(20px,4vw,44px);
+    padding-right: clamp(20px,4vw,44px);
+  }
+  #game .loadout .joker-collection .joker-fan > .joker-stack-card:last-child {
+    scroll-margin-right: 6px;
+  }
+  #game:has(> .play) .bl-goal-medal > span,
+  #game:has(> .play) .bl-metrics span,
+  #game:has(> .play) .bl-metrics strong {
+    overflow-wrap: normal;
+    word-break: keep-all;
+    hyphens: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 355px) {
+  #game:has(> .shop-store) .shop-controls button {
+    min-height: clamp(28px,8.5dvh,38px);
+  }
+  #game:has(> .shop-store) .shop-pack-shortcut {
+    min-height: 26px;
+    font-size: .65rem;
+  }
+  #game:has(> .play):has(.casino-token-summary) .joker-fan {
+    max-height: min(56px, calc(28dvh - 44px));
+  }
+}
