@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decks,deckRule,jokerSlotLimit,handSizeFor,shopOfferLimit,tarots,spectrals,consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossCatalogue, bossDebuffsCard, advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, blindPayout, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
+import { difficulties, difficultyFor, decks,deckRule,jokerSlotLimit,handSizeFor,shopOfferLimit,tarots,spectrals,consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossCatalogue, bossDebuffsCard, advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, blindPayout, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
 
 const cards = (...ids) => ids.map(id => deck.find(c => c.id === id));
 
@@ -1432,4 +1432,48 @@ test('Fou recopie une Planète ; Spectral Hex conserve seulement le Joker choisi
 test('Anaglyphe double le premier tag de la prochaine colonne, sans changer les trois chemins',()=>{
  const s={...startInCasino('DOUBLE','classique','anaglyph'),doubleTags:1};
  const next=skipCasinoRow(s);assert.equal(next.doubleTags,0);assert.equal(next.casinoPath.length,1);
+});
+
+test('les huit difficultés cumulatives préservent le mode classique et les sauvegardes', () => {
+  const seed = 'difficultes-remix';
+  assert.equal(difficulties.length, 8);
+  assert.equal(new Set(difficulties.map(level => level.id)).size, 8);
+  assert.deepEqual(start(seed, 'classique', undefined, 'classique'), start(seed));
+  assert.deepEqual(start(seed, 'classique', undefined, 'obsolete'), start(seed));
+  const expected = [
+    [8, 4, 3, 3, 5], [8, 4, 3, 0, 5], [8, 4, 3, 0, 5], [8, 4, 2, 0, 5],
+    [8, 4, 2, 0, 3], [8, 4, 2, 0, 3], [7, 4, 2, 0, 3], [7, 3, 2, 0, 3],
+  ];
+  for (const [index, level] of difficulties.entries()) {
+    const run = start(seed, 'classique', undefined, level.id);
+    const reward = blindPayout({ ...run, credits: 40 });
+    assert.deepEqual([run.hand.length, run.plays, run.discards, reward.base, reward.interest], expected[index]);
+    assert.ok(reward.direct <= 6);
+    const restored = restoreRun(JSON.parse(JSON.stringify(run)));
+    assert.equal(difficultyFor(restored).id, level.id);
+    const next = advance({ ...restored, phase: 'shop' });
+    assert.equal(difficultyFor(next).id, level.id);
+  }
+});
+
+test('les difficultés du casino conservent la carte, les tirages et les chemins', () => {
+  const seed = 'carte-difficulte';
+  const setup = level => ({
+    ...startInCasino(seed, 'stratege', 'painted', level),
+    round: 2, casinoPath: [{ round: 2, lane: 0 }],
+  });
+  const classic = setup('classique');
+  const large = setup('large');
+  const restored = restoreRun(JSON.parse(JSON.stringify(large)));
+  const baseBoard = casinoBoard(classic);
+  const hardBoard = casinoBoard(restored);
+  assert.equal(hardBoard.length, 9);
+  assert.deepEqual(hardBoard.map(({ lane, reachable, reward, blind }) => [lane, reachable, reward, blind.name]),
+    baseBoard.map(({ lane, reachable, reward, blind }) => [lane, reachable, reward, blind.name]));
+  assert.ok(hardBoard.every((room, i) => room.blind.target > baseBoard[i].blind.target));
+  const round = chooseCasinoRoom(restored, 0);
+  assert.deepEqual(chooseCasinoRoom(large, 0), round);
+  assert.equal(round.hand.length, 9);
+  assert.equal(round.plays, 3);
+  assert.equal(round.discards, 4);
 });

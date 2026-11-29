@@ -1,4 +1,4 @@
-import { shopOfferLimit,decks,deckRule,jokerSlotLimit,handSizeFor,planetPrice,vouchers,consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossDebuffsCard, advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=49';
+import { shopOfferLimit,difficulties,difficultyFor,decks,deckRule,jokerSlotLimit,handSizeFor,planetPrice,vouchers,consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossDebuffsCard, advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=50';
 import { jokerArtwork } from './joker-art.mjs?v=5';
 
 const game = document.querySelector('#game');
@@ -28,6 +28,15 @@ const deckDescription=document.querySelector('#deck-description');
 for(const deck of decks){const option=document.createElement('option');option.value=deck.id;option.textContent=deck.name;deckSelect.append(option);}
 function updateDeckPreview(){deckDescription.textContent=decks.find(d=>d.id===deckSelect.value)?.text??'Règles actuelles de Contre-Pli.';}
 deckSelect.addEventListener('change',updateDeckPreview);
+const difficultySelect = document.querySelector('#difficulty-select');
+const difficultyDescription = document.querySelector('#difficulty-description');
+for (const difficulty of difficulties) difficultySelect.add(new Option(difficulty.name, difficulty.id));
+function updateDifficultyPreview() {
+  const index = Math.max(0, difficultySelect.selectedIndex);
+  difficultyDescription.textContent = difficulties.slice(index ? 1 : 0, index + 1).map(level => level.rule).join(' ');
+}
+difficultySelect.addEventListener('change', updateDifficultyPreview);
+updateDifficultyPreview();
 const characterSelect = document.querySelector('#character-select');
 const characterName = document.querySelector('#character-name');
 const characterDescription = document.querySelector('#character-description');
@@ -48,6 +57,8 @@ characterSelect.addEventListener('change', updateCharacterPreview);
 function openCharacterPicker() {
   characterSelect.value = state?.character ?? 'classique';
   deckSelect.value=state?.deckId??'';updateDeckPreview();
+  difficultySelect.value = difficultyFor(state ?? {}).id;
+  updateDifficultyPreview();
   updateCharacterPreview();
   seedDialog.showModal();
 }
@@ -66,7 +77,7 @@ document.querySelector('#new-run').addEventListener('click', openCharacterPicker
 document.querySelector('#cancel-seed').addEventListener('click', () => seedDialog.close());
 document.querySelector('#seed-form').addEventListener('submit', event => {
   event.preventDefault();
-  state = startInCasino(seedInput.value.trim() || undefined, characterSelect.value,deckSelect.value||undefined);
+  state = startInCasino(seedInput.value.trim() || undefined, characterSelect.value, deckSelect.value || undefined, difficultySelect.value);
   saleNotice = null;
   seedDialog.close();
   showTable();

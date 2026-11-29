@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - codex/contre-pli-ios
+      - codex/remix-engine
   pull_request:
     branches:
       - main
+      - codex/contre-pli-ios
   workflow_dispatch:
 
 permissions:

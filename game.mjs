@@ -80,10 +80,35 @@ export const decks = [
  {id:'erratic',name:'Erratique',text:'52 cartes aux rangs et enseignes aléatoires, fixés par la seed.',variant:'erratic'}
 ];
 export const deckRule=state=>decks.find(d=>d.id===state?.deckId)??{};
+// The selected level fixes the rules for the entire run.
+export const difficulties = [
+  { id: 'classique', name: 'Classique', rule: 'Règles de base.' },
+  { id: 'maree', name: 'Marée basse', rule: 'Les petites blindes ne donnent plus de prime de base.', noSmallBase: true },
+  { id: 'houle', name: 'Houle', rule: 'Objectifs plus élevés à partir de la mise 2.', targetGrowth: 0.04 },
+  { id: 'rafale', name: 'Rafale', rule: 'Une défausse de moins par blinde.', discards: -1 },
+  { id: 'courant', name: 'Courant contraire', rule: 'Intérêts plafonnés à 3 crédits.', interestCap: 3 },
+  { id: 'tempete', name: 'Tempête', rule: 'Les objectifs progressent encore plus vite.', targetGrowth: 0.08 },
+  { id: 'nuit', name: 'Nuit noire', rule: 'Une carte de moins en main.', handSize: -1 },
+  { id: 'large', name: 'Grand large', rule: 'Une main jouable de moins par blinde.', plays: -1 },
+];
+
+const difficultyRules = difficulties.map((_, level) =>
+  Object.assign({}, ...difficulties.slice(0, level + 1)));
+export function difficultyFor(state) {
+  const level = difficulties.findIndex(({ id }) => id === state.difficultyId);
+  return difficultyRules[Math.max(0, level)];
+}
+
+function difficultyTarget(state, target, ante) {
+  const growth = difficultyFor(state).targetGrowth ?? 0;
+  if (!growth) return target;
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.round(target * (1 + growth * (ante - 1)) / 5) * 5);
+}
+
 const hasVoucher=(state,id)=>(state?.vouchers??[]).includes(id);
 export const jokerSlotLimit=state=>JOKER_SLOT_LIMIT+(deckRule(state).slots??0);
 export const shopOfferLimit=state=>SHOP_OFFER_LIMIT+Number(hasVoucher(state,'overstock'));
-export const handSizeFor=state=>Math.max(1,(blindFor(state)?.size??8)+(deckRule(state).size??0)+jokerRuleTotal(state,'extraHandSize'));
+export const handSizeFor=state=>Math.max(1,(blindFor(state)?.size??8)+(deckRule(state).size??0)+jokerRuleTotal(state,'extraHandSize')+(difficultyFor(state).handSize??0));
 function initialDeck(state){
  const variant=deckRule(state).variant;
  if(variant==='abandoned')return deck.filter(c=>c.rank<11||c.rank===14);
@@ -182,7 +207,9 @@ export function blindFor(state) {
     ? state.selectedBlind
     : state.round < CLASSIC_ROUNDS ? blinds[state.round] : state.endless ? blindAt(state.round) : undefined;
   if (!blind) return undefined;
-  const original = state.target !== undefined ? { ...blind, target: state.target } : blind;
+  const original = state.target !== undefined ? { ...blind, target: state.target }
+    : !state.selectedBlind && state.difficultyId ? { ...blind, target: difficultyTarget(state, blind.target, blind.ante) }
+    : blind;
   if(original.kind === 'Boss' && (hasEquippedJoker(state,'chicot')||state.bossNeutralized)){
     const {key,suit,scale,...neutral}=original;
     return {...neutral,plays:4,size:8,discards:3,rule:'Boss neutralisé'};
@@ -304,7 +331,7 @@ export function casinoBoard(state) {
       ...(state.bossRulesVersion&&boss?{ante:base.ante,kind:base.kind,target:base.target}:base), ...(boss ?? {}),
       name: column === 0 ? 'Petite blinde ' + (lane + 1) :
         column === 1 ? 'Grosse blinde ' + (lane + 1) : boss.name,
-      target: Math.round(base.target * (boss?.scale ?? 1) * (deckRule(state).plasma?2:1) * (1 + lane * .12) / 5) * 5,
+      target: Math.round(difficultyTarget(state, base.target, base.ante) * (boss?.scale ?? 1) * (deckRule(state).plasma?2:1) * (1 + lane * .12) / 5) * 5,
     };
     const visit = visits.find(entry => entry.round === anteIndex * 3 + column);
     return { column, lane, blind, reward: column === 2 ? null : rewardsByColumn[column][lane],
@@ -320,8 +347,8 @@ export function openCasino(state) {
   if (state.phase !== 'shop' || !casinoAvailable(state)) return state;
   return { ...copyShopConsumable(state), phase: 'casino', casinoSkipSummary: [] };
 }
-export function startInCasino(seed = createSeed(), character = 'classique',deckId) {
-  const initial = start(seed, character,deckId);
+export function startInCasino(seed = createSeed(), character = 'classique',deckId, difficultyId) {
+  const initial = start(seed, character, deckId, difficultyId);
   const { target, selectedBlind, ...withoutBlind } = initial;
   return { ...withoutBlind, bossRulesVersion:1, phase: 'casino', round: -1,
     casinoPath: [], casinoTags: [],
@@ -878,12 +905,13 @@ export function previewHand(state, cards, trace = false) {
   return bossHandAllowed(state,cards,result.name)?result:{name:result.name,chips:0,mult:0,total:0,bossRejected:true,...(trace?{steps:[]}: {})};
 }
 
-export function start(seed = createSeed(), character = 'classique',deckId) {
+export function start(seed = createSeed(), character = 'classique', deckId, difficultyId) {
   const chosen = characters.some(c => c.id === character) ? character : 'classique';
   const selectedDeck=decks.find(d=>d.id===deckId);
   const state = { seed, character: chosen, round: 0,...(selectedDeck?{deckId:selectedDeck.id}:{}),
     credits: (chosen === 'riche' ? 13 : 3)+(selectedDeck?.credits??0),
     owned: [], handHistory: [], consumables: [], catalogSize: jokers.length, shopSeen: [] };
+  if (difficulties.some(({ id }) => id === difficultyId && id !== 'classique')) state.difficultyId = difficultyId;
   if(selectedDeck?.inventory)state.consumables=[...selectedDeck.inventory];
   if(selectedDeck?.vouchers)state.vouchers=[...selectedDeck.vouchers];
   const random = seededRandom(seed, 'character-start', 0);
@@ -960,7 +988,8 @@ function deal(carry) {
   });
   const handSize = handSizeFor(carry);
   const hand = pile.splice(0, handSize);
-  const plays = Math.max(1,(blind.plays ?? 4)+jokerRuleTotal(carry,'extraPlays')+(deckRule(carry).plays??0));
+  const difficulty = difficultyFor(carry);
+  const plays = Math.max(1,(blind.plays ?? 4)+jokerRuleTotal(carry,'extraPlays')+(deckRule(carry).plays??0)+(difficulty.plays??0));
   const rawTarget=blind.target*(deckRule(carry).plasma&&!carry.selectedBlind?2:1);
   const target = carry.legacy || blind.key || deckRule(carry).plasma ? rawTarget : Math.min(
     rawTarget, reachableScore(hand, pile, plays, carry.owned, carry),
@@ -970,8 +999,8 @@ function deal(carry) {
     target, phase: 'play', score: 0,
     plays: plays + (carry.casinoExtraHands ?? 0) + pendingAstralHands +
       Number((carry.vouchers ?? []).includes('main')),
-    discards: blind.key==='water'||hasEquippedJoker(carry,'burglar')?0:(blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0) + pendingAstralDiscards
-      + jokerRuleTotal(carry,'extraDiscards')+(deckRule(carry).discards??0),
+    discards: blind.key==='water'||hasEquippedJoker(carry,'burglar')?0:Math.max(0, (blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0) + pendingAstralDiscards
+      + jokerRuleTotal(carry,'extraDiscards')+(deckRule(carry).discards??0)+(difficulty.discards??0)),
     firstHandPlayed: false,
     consumableBought: false, hand, pile, offers: [], last: null, reward: 0,
     ...(blind.key?{bossActionCount:0,bossHiddenIds:hiddenDraws(carry,blind.key,hand,null,true)}:{}),
@@ -1027,11 +1056,12 @@ function dnaActivations(state) {
 // Contre-Pli direct blind payout is capped; independent rewards stay separate.
 export function blindPayout(state, remainingHands=state.plays ?? 0) {
   const kind=blindFor(state)?.kind;
-  const base=state.legacy ? 4 : kind==='Boss' ? 5 : kind==='Grosse blinde' ? 4 : 3;
+  const difficulty = difficultyFor(state);
+  const base=state.legacy ? 4 : kind==='Boss' ? 5 : kind==='Grosse blinde' ? 4 : difficulty.noSmallBase ? 0 : 3;
   const hands=Math.max(0,remainingHands);
   const green=deckRule(state).green;
   const handBonus=green?0:state.legacy ? hands : Math.min(hands,6-base);
-  const interest=state.legacy||green ? 0 : Math.min(5,Math.floor(Math.max(0,state.credits)/5));
+  const interest=state.legacy||green ? 0 : Math.min(difficulty.interestCap ?? 5,Math.floor(Math.max(0,state.credits)/5));
   return { base, handBonus, direct:base+handBonus, interest,...(green?{deckBonus:2*hands+Math.max(0,state.discards??0)}:{}) };
 }
 export function useCards(state, ids, action) {
@@ -1492,7 +1522,7 @@ export function continueRun(state) {
 export function advance(state) {
   if (state.phase !== 'shop') return state;
   state=copyShopConsumable(state);
-  return deal({ seed: state.seed,...(state.deckId?{deckId:state.deckId}:{}),...(state.lastConsumable?{lastConsumable:state.lastConsumable}:{}),...(state.specialUsed?{specialUsed:state.specialUsed}:{}),...(state.doubleTags?{doubleTags:state.doubleTags}:{}),foilSlots:state.foilSlots,holoSlots:state.holoSlots, ...(state.bossRulesVersion?{bossRulesVersion:state.bossRulesVersion}:{}), legacy: state.legacy ?? false, endless: state.endless ?? false, round: state.round + 1,
+  return deal({ seed: state.seed, ...(state.difficultyId ? { difficultyId: state.difficultyId } : {}), ...(state.deckId?{deckId:state.deckId}:{}),...(state.lastConsumable?{lastConsumable:state.lastConsumable}:{}),...(state.specialUsed?{specialUsed:state.specialUsed}:{}),...(state.doubleTags?{doubleTags:state.doubleTags}:{}),foilSlots:state.foilSlots,holoSlots:state.holoSlots, ...(state.bossRulesVersion?{bossRulesVersion:state.bossRulesVersion}:{}), legacy: state.legacy ?? false, endless: state.endless ?? false, round: state.round + 1,
     credits: state.credits, owned: state.owned, catalogSize: jokers.length,
     shopSeen: state.shopSeen ?? [],
     previousShopOffers: state.offers?.length ? [...state.offers] : [...(state.previousShopOffers ?? [])],

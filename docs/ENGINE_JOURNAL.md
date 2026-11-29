@@ -1,0 +1,26 @@
+# Journal du moteur Contre-Pli
+
+## 29 novembre 2026 — Huit difficultés cumulatives
+
+Base GitHub `01a7a81`. Le moteur de départ passe 90 scénarios sous Node 24. Les huit difficultés étaient absentes. Le lot ajoute un choix à la création de partie, applique les règles à la distribution et au paiement, puis conserve le choix dans la sauvegarde existante.
+
+| Difficulté | Règle ajoutée |
+| --- | --- |
+| Classique | Barème existant |
+| Marée basse | Aucune prime de base pour une petite blinde. Le bonus de mains restantes et les autres gains suivent leurs règles habituelles. |
+| Houle | Croissance additionnelle de la cible de 4 % par mise au-delà de la première |
+| Rafale | Une défausse de moins par blinde |
+| Courant contraire | Intérêts plafonnés à 3 crédits |
+| Tempête | Croissance additionnelle portée à 8 % par mise au-delà de la première |
+| Nuit noire | Une carte de moins par main |
+| Grand large | Une main jouable de moins par blinde |
+
+Ces paramètres sont propres à Contre-Pli. Le modèle cumulatif, la prime réduite, la croissance de cible et la réduction des défausses s'inspirent des [enjeux de Balatro](https://teemo.dev/game-design/balatro/wiki/stakes/). Les huit niveaux sont sélectionnables pour tester l'équilibre. L'enjeu classique conserve les RNG, le barème et la forme de sauvegarde existants. Les niveaux supérieurs ne changent ni les neuf salles ni les chemins. Aucun passage à la difficulté suivante pendant la partie. Deux scénarios couvrent le zéro migration en classique, la persistance, le passage au Casino et la combinaison des effets de deck et de personnage. Suite Node 24 : 92 réussis, zéro échec. Contrôle sur iPhone physique à faire.
+
+### Pour le chantier visuel GPT
+
+Le sélecteur `#difficulty-select` et sa description `#difficulty-description` sont dans le dialogue de nouvelle partie. Ils réutilisent le conteneur `.character-picker`. Vérifier le défilement du dialogue en paysage avec les trois sélecteurs sur iPhone 11. Aucune image à générer pour ce lot. L'interface lit `difficulties`, `difficultyFor(state)` et transmet l'identifiant comme quatrième argument de `startInCasino`.
+
+### Suite du moteur
+
+Auditer les effets de boss et les économies de boutique contre le cahier des charges. Les huit niveaux sont jouables avec les modificateurs ci-dessus. Les éditions de difficulté propres au jeu de référence et l'équilibrage approfondi ne font pas partie de ce lot.

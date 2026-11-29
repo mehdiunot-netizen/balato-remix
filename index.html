@@ -63,6 +63,11 @@
         <select id="deck-select" name="deck"><option value="">Classique Contre-Pli</option></select>
         <p id="deck-description" aria-live="polite">Règles actuelles de Contre-Pli.</p>
       </div>
+      <div class="character-picker">
+        <label for="difficulty-select">Difficulté</label>
+        <select id="difficulty-select" name="difficulty" aria-describedby="difficulty-description"></select>
+        <p id="difficulty-description" aria-live="polite"></p>
+      </div>
       <label id="seed">Seed (facultative)
         <input type="text" maxlength="64" autocapitalize="off" autocomplete="off" spellcheck="false">
       </label>
@@ -126,6 +131,6 @@
       <form method="dialog"><button type="submit">Annuler</button></form>
     </div>
   </dialog>
-  <script type="module" src="./app.mjs?v=73"></script>
+  <script type="module" src="./app.mjs?v=74"></script>
 </body>
 </html>
