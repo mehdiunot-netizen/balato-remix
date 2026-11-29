@@ -1195,3 +1195,54 @@ body { background:radial-gradient(ellipse at 48% 24%,#655036 0%,#342c29 48%,#191
 .shop-detail-mark{font-size:2rem;color:#f5d89b;}
 .shop-detail-actions{display:flex;gap:8px;justify-content:center;align-items:center;}
 .shop-detail-actions form{margin:0;}
+
+.bl-calculation[data-score-stage] .bl-hand-name {
+  color: #ffe098;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bl-calculation[data-score-stage="total"] .bl-hand-name {
+  color: #b6ffd7;
+}
+
+.score-accelerate {
+  margin-block-start: .2rem;
+  min-height: 24px;
+  padding: .1rem .5rem;
+  border: 1px solid #c49e64;
+  border-radius: .35rem;
+  background: #30243a;
+  color: #fff1c9;
+  font-size: .72rem;
+}
+
+.hand-action.hand-drop-target {
+  outline: 2px solid #ffda8c;
+  outline-offset: 2px;
+  box-shadow: 0 0 12px #ffd88b87;
+}
+
+.hand-selection-ghost {
+  position: fixed;
+  z-index: 221;
+  display: flex;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 9px));
+}
+
+.hand-selection-ghost > .card {
+  position: relative;
+  flex: none;
+  width: var(--ghost-width);
+  height: var(--ghost-height);
+  margin: 0;
+  opacity: .94;
+  transform: none;
+  box-shadow: 0 5px 13px #0008;
+}
+
+.hand-selection-ghost > .card + .card {
+  margin-inline-start: calc(-.7 * var(--ghost-width));
+}

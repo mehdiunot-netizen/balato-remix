@@ -1062,13 +1062,21 @@ document.addEventListener('pointermove', event => {
   if (!drag.started && Math.hypot(x - drag.x, y - drag.y) > 8) {
     drag.started = true;
     const rect = drag.card.getBoundingClientRect();
-    const ghost = drag.card.cloneNode(true);
-    ghost.classList.add('hand-drag-ghost');
-    ghost.removeAttribute('data-card');
-    ghost.removeAttribute('aria-pressed');
-    ghost.style.width = rect.width + 'px';
-    ghost.style.height = rect.height + 'px';
-    ghost.disabled = true;
+    const sources = drag.selection.length
+      ? [...game.querySelectorAll('.cards [data-card]')].filter(card => drag.selection.includes(card.dataset.card))
+      : [drag.card];
+    const ghost = document.createElement('div');
+    ghost.className = 'hand-selection-ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.setProperty('--ghost-width', rect.width + 'px');
+    ghost.style.setProperty('--ghost-height', rect.height + 'px');
+    for (const source of sources) {
+      const copy = source.cloneNode(true);
+      copy.removeAttribute('data-card');
+      copy.removeAttribute('aria-pressed');
+      copy.disabled = true;
+      ghost.append(copy);
+    }
     document.body.append(ghost);
     drag.card.classList.add('hand-drag-source');
     drag.ghost = ghost;
