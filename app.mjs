@@ -1,4 +1,4 @@
-import { advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=45';
+import { bossDebuffsCard, advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=46';
 import { jokerArtwork } from './joker-art.mjs?v=5';
 
 const game = document.querySelector('#game');
@@ -219,6 +219,7 @@ function render(focus, scored = false) {
             aria-disabled="${selected.size === 5 && !selected.has(card.id)}">
             <span class="rank" aria-hidden="true">${rank}<small>${card.suit}</small></span>
             <span class="card-art" aria-hidden="true">${cardArt(card)}</span>
+            ${bossDebuffsCard(state,card)?'<span aria-label="Carte neutralisée" style="position:absolute;inset:20%;display:grid;place-items:center;color:#d42d36;font-size:2.1em;font-weight:900;text-shadow:0 1px #fff;pointer-events:none">×</span>':''}
             ${card.augure ? `<span class="augure-mark" aria-hidden="true">${augures[card.augure].mark}</span>` : ''}
             <span class="rank opposite" aria-hidden="true">${rank}<small>${card.suit}</small></span>
           </button>`;
@@ -400,7 +401,7 @@ function render(focus, scored = false) {
     content = `
       <section class="shop shop-store">
         <header class="shop-header ${scored ? 'blind-cleared' : ''}">
-          <div><h3 tabindex="-1">Boutique <small class="shop-swipe-hint">⇆ Glisser</small></h3><p>Blinde franchie · +${state.reward} crédits${state.rewardBreakdown ? ' · Blinde ' + state.rewardBreakdown.direct + ' · Intérêts ' + state.rewardBreakdown.interest + (state.rewardBreakdown.gold ? ' · Ducat ' + state.rewardBreakdown.gold : '') + (state.rewardBreakdown.bossBonus ? ' · Skip ' + state.rewardBreakdown.bossBonus : '') : state.goldReward ? ' (dont ' + state.goldReward + ' Ducat)' : ''}</p></div>
+          <div><h3 tabindex="-1">Boutique <small class="shop-swipe-hint">⇆ Glisser</small></h3><p>Blinde franchie · +${state.reward} crédits${state.rewardBreakdown ? ' · Blinde ' + state.rewardBreakdown.direct + ' · Intérêts ' + state.rewardBreakdown.interest + (state.rewardBreakdown.gold ? ' · Ducat ' + state.rewardBreakdown.gold : '') + (state.rewardBreakdown.bossBonus ? ' · Skip ' + state.rewardBreakdown.bossBonus : '') + (state.rewardBreakdown.jokers ? ' · Jokers ' + state.rewardBreakdown.jokers : '') : state.goldReward ? ' (dont ' + state.goldReward + ' Ducat)' : ''}</p></div>
           <button type="button" class="shop-pack-shortcut" data-action="shop-jump-packs" aria-label="Accéder aux packs Tarot, Joker et Astral">Packs ↓</button>
         </header>
         <aside class="shop-inspect" role="tooltip" aria-live="polite" hidden><strong></strong><small></small></aside>
@@ -514,7 +515,7 @@ function render(focus, scored = false) {
           <span>Score</span><strong>${scoreFormat.format(state.score)}</strong>
         </div>
         <div class="bl-calculation" aria-live="polite" aria-label="Calcul de la main">
-          <div class="bl-hand-name">${playPreview?.name ?? (state.phase === 'play' ? 'Choisis tes cartes' : (state.last?.name ?? 'Main'))}${playPreview ? ' · Niv. ' + handLevelFor(state,playPreview.name) : ''}</div>
+          <div class="bl-hand-name">${playPreview?.bossRejected?'Main refusée par le boss':playPreview?.name ?? (state.phase === 'play' ? 'Choisis tes cartes' : (state.last?.name ?? 'Main'))}${playPreview ? ' · Niv. ' + handLevelFor(state,playPreview.name) : ''}</div>
           <div class="bl-chip-mult">
             <span class="bl-chips" aria-label="${playPreview?.chips ?? 0} jetons">${scoreFormat.format(playPreview?.chips ?? 0)}</span>
             <span class="bl-times" aria-hidden="true">×</span>

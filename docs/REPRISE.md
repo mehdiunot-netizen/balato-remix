@@ -145,3 +145,6 @@ Le propriétaire a validé ces grandes orientations : **ne pas redemander une va
 
 ## 29 novembre 2026 — v81 : règles de mains et Jokers
 - Dix nouveaux Jokers ajoutés en fin de catalogue (aucun ID antérieur déplacé), trois effets existants ouverts : Quatre doigts, Raccourci, gains de fin de blinde et défausse, gains par carte, taille de main, Constellation, Paréidolie, Pierre de sang et Chicot. Barème initial et chemins Casino conservés. Tests exécutés via moteur JavaScript avec adaptateur d'assertions : 74 réussis ; CI Node et iPhone à vérifier. Les 150 effets et les 28 boss ne sont pas encore complets.
+
+## 29 novembre 2026 — v82 : boss à règles avancées
+- 21 variantes de boss implémentées pour les nouvelles parties Casino (tirages déterministes et seuils de mise). Les parties anciennes conservent leur catalogue précédent. Le moteur neutralise les cartes sans supprimer leur participation aux combinaisons ; restrictions de mains, crédits, défausses, niveaux, pioche et objectifs. Les contraintes de cartes cachées, les trois boss finaux restants et la parité complète avec Balatro restent à faire. Deux boss finaux disponibles, troisième voie provisoire normale. Le plafond de récompense Remix et les neuf salles sont conservés. 78 scénarios passés dans le moteur JS avec adaptateur d'assertions ; CI Node et iPhone restent à vérifier. v81 : CI GitHub réussie.

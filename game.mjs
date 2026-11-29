@@ -20,6 +20,38 @@ const bosses = [
   { name: 'Le Contrevent', rule: 'Deux défausses.', discards: 2 },
 ];
 
+// New runs opt in to this seeded boss catalogue; older saves retain their rules.
+export const bossCatalogue = [
+ {key:'club',name:'Le Trèfle noir',rule:'Les trèfles ne marquent pas.',suit:'♣',min:1},
+ {key:'goad',name:'La Pique',rule:'Les piques ne marquent pas.',suit:'♠',min:1},
+ {key:'window',name:'La Fenêtre',rule:'Les carreaux ne marquent pas.',suit:'♦',min:1},
+ {key:'head',name:'Le Cœur fermé',rule:'Les cœurs ne marquent pas.',suit:'♥',min:1},
+ {key:'psychic',name:'Le Devin',rule:'Jouer exactement cinq cartes.',min:1},
+ {key:'manacle',name:'Les Menottes',rule:'Une carte de moins en main.',size:7,min:1},
+ {key:'hook',name:'Le Crochet',rule:'Deux cartes gardées sont défaussées après chaque main.',min:1},
+ {key:'pillar',name:'Le Pilier',rule:'Les cartes déjà jouées durant cette mise sont neutralisées.',min:1},
+ {key:'wall',name:'La Muraille',rule:'Objectif doublé.',scale:2,min:2},
+ {key:'water',name:'Le Déluge',rule:'Aucune défausse au départ.',discards:0,min:2},
+ {key:'needle',name:'L’Aiguille',rule:'Une seule main ; objectif réduit de moitié.',plays:1,scale:.5,min:2},
+ {key:'flint',name:'Le Silex',rule:'Jetons et multiplicateur de base divisés par deux.',min:2},
+ {key:'arm',name:'Le Bras',rule:'La combinaison jouée perd un niveau, minimum 1.',min:2},
+ {key:'mouth',name:'La Bouche',rule:'Une seule combinaison autorisée pendant la blinde.',min:2},
+ {key:'eye',name:'L’Œil',rule:'Chaque combinaison ne peut marquer qu’une fois.',min:3},
+ {key:'tooth',name:'La Dent',rule:'Perds un crédit par carte jouée.',min:3},
+ {key:'plant',name:'La Ronce',rule:'Les figures ne marquent pas.',min:4},
+ {key:'serpent',name:'Le Serpent',rule:'Pioche exactement trois cartes après chaque action.',min:5},
+ {key:'ox',name:'Le Bœuf',rule:'Jouer ta combinaison la plus utilisée vide tes crédits.',min:6},
+ {key:'leaf',name:'La Feuille verte',rule:'Toutes les cartes sont neutralisées jusqu’à la vente d’un joker.',final:true},
+ {key:'vessel',name:'Le Vase violet',rule:'Objectif triplé.',scale:3,final:true},
+];
+function bossChoices(state,ante){
+ const eligible=bossCatalogue.filter(b=>ante%8===0?b.final:!b.final&&b.min<=ante);
+ const random=seededRandom(state.seed,'boss-catalogue-v82',ante);
+ const pool=shuffle(eligible,random);
+ // Two final bosses are currently implemented; the third route remains a regular boss.
+ if(pool.length<3) pool.push(...shuffle(bossCatalogue.filter(b=>!b.final&&b.min<=ante),random).slice(0,3-pool.length));
+ return pool.slice(0,3);
+}
 const CLASSIC_ROUNDS = 24;
 // Shop stock and equipped Joker capacity are distinct limits.
 export const SHOP_OFFER_LIMIT = 5;
@@ -109,8 +141,11 @@ export function blindFor(state) {
     : state.round < CLASSIC_ROUNDS ? blinds[state.round] : state.endless ? blindAt(state.round) : undefined;
   if (!blind) return undefined;
   const original = state.target !== undefined ? { ...blind, target: state.target } : blind;
-  return original.kind === 'Boss' && hasEquippedJoker(state,'chicot')
-    ? { ...original, plays:4, size:8, discards:3, rule:'Boss neutralisé' } : original;
+  if(original.kind === 'Boss' && (hasEquippedJoker(state,'chicot')||state.bossNeutralized)){
+    const {key,suit,scale,...neutral}=original;
+    return {...neutral,plays:4,size:8,discards:3,rule:'Boss neutralisé'};
+  }
+  return original;
 }
 
 // Each round and purpose has its own stream. Replays and previews never advance it.
@@ -222,12 +257,12 @@ export function casinoBoard(state) {
     casinoSkipRewards(state.seed, anteIndex, 1)];
   return [0,1,2].flatMap(column => [0,1,2].map(lane => {
     const base = blindAt(anteIndex * 3 + column);
-    const boss = column === 2 ? bosses[(anteIndex + lane) % bosses.length] : null;
+    const boss = column === 2 ? (state.bossRulesVersion ? bossChoices(state,anteIndex+1)[lane] : bosses[(anteIndex + lane) % bosses.length]) : null;
     const blind = {
       ...base, ...(boss ?? {}),
       name: column === 0 ? 'Petite blinde ' + (lane + 1) :
         column === 1 ? 'Grosse blinde ' + (lane + 1) : boss.name,
-      target: Math.round(base.target * (1 + lane * .12) / 5) * 5,
+      target: Math.round(base.target * (boss?.scale ?? 1) * (1 + lane * .12) / 5) * 5,
     };
     const visit = visits.find(entry => entry.round === anteIndex * 3 + column);
     return { column, lane, blind, reward: column === 2 ? null : rewardsByColumn[column][lane],
@@ -246,7 +281,7 @@ export function openCasino(state) {
 export function startInCasino(seed = createSeed(), character = 'classique') {
   const initial = start(seed, character);
   const { target, selectedBlind, ...withoutBlind } = initial;
-  return { ...withoutBlind, phase: 'casino', round: -1,
+  return { ...withoutBlind, bossRulesVersion:1, phase: 'casino', round: -1,
     casinoPath: [], casinoTags: [],
     casinoSkipSummary: [], freeCasinoPacks: 0 };
 }
@@ -534,8 +569,8 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   const [name, initialBase, initialMultiplier, normalScoring] = result;
   const planet = planets.find(p => p.hand === name);
   const upgrades = handLevelFor(jokerState, name) - 1;
-  const base = initialBase + upgrades * (planet?.chips ?? 0);
-  const multiplier = initialMultiplier + upgrades * (planet?.mult ?? 0);
+  const base = Math.ceil((initialBase + upgrades * (planet?.chips ?? 0))/(jokerState.halfBase?2:1));
+  const multiplier = Math.ceil((initialMultiplier + upgrades * (planet?.mult ?? 0))/(jokerState.halfBase?2:1));
   const scoring = owned.some(id=>jokers[id]?.allScoring) ? sorted : normalScoring;
   // Nested patterns are valid: full houses contain pairs and triples,
   // and straight flushes count as both a straight and a flush.
@@ -571,7 +606,8 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   };
   if (context.held.length) context.lowestHeldId =
     [...context.held].sort((a,b) => a.rank - b.rank)[0].id;
-  let chips = base + scoring.reduce((sum, card) => sum + cardChips(card), 0);
+  const disabled = new Set(jokerState.debuffedIds??[]);
+  let chips = base + scoring.reduce((sum, card) => sum + (disabled.has(card.id)?0:cardChips(card)), 0);
   let mult = multiplier;
   let factor = 1;
   const steps = trace ? [{ type: 'base', chips: base, mult: multiplier, cardChips: chips - base }] : null;
@@ -632,6 +668,7 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   };
   // Card triggers take place before independent Joker effects.
   for (const [index, card] of scoring.entries()) {
+    if(disabled.has(card.id)) continue;
     const cardContext = perCard(card,index,false);
     let repeats = 0;
     for (const joker of resolved) if (joker?.scoredRetriggers)
@@ -639,6 +676,7 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
     for (let repeat=1;repeat<=repeats;repeat++) perCard(card,index,repeat);
   }
   for (const card of context.held) {
+    if(disabled.has(card.id)) continue;
     const repeats = resolved.reduce((n,joker) =>
       n + (joker?.heldRetriggers ? Math.max(0,Math.min(10,joker.heldRetriggers(card,context)||0)) : 0),0);
     for(let repeat=0;repeat<=repeats;repeat++) {
@@ -694,9 +732,26 @@ function drawShopJokers(state, purpose = 'shop', round = state.round) {
   return { offers, shopSeen };
 }
 
+export function bossDebuffsCard(state,card){
+ const blind=blindFor(state);
+ if(!blind?.key) return false;
+ if(blind.suit) return matchesSuit(card,blind.suit);
+ if(blind.key==='plant') return hasEquippedJoker(state,'pareidolia')||(card.rank>=11&&card.rank<=13);
+ if(blind.key==='leaf') return !state.bossJokerSold;
+ if(blind.key==='pillar') return (state.handHistory??[]).some(h=>h.round<state.round&&Math.floor(h.round/3)===Math.floor(state.round/3)&&(h.cards??[]).some(c=>c.id===card.id));
+ return false;
+}
+function bossHandAllowed(state,cards,name){
+ const key=blindFor(state)?.key;
+ const history=(state.handHistory??[]).filter(h=>h.round===state.round&&h.accepted!==false);
+ return !(key==='psychic'&&cards.length!==5 || key==='eye'&&history.some(h=>h.name===name) || key==='mouth'&&history.length&&history[0].name!==name);
+}
 export function previewHand(state, cards, trace = false) {
   const opening = Math.max(1,(blindFor(state).plays ?? 4)+jokerRuleTotal(state,'extraPlays'));
-  return evaluate(cards, state.owned, {
+  const blind=blindFor(state);
+  const name=evaluate(cards,state.owned).name;
+  const levels=blind?.key==='arm'?{...(state.handLevels??{}),[name]:Math.max(1,handLevelFor(state,name)-1)}:state.handLevels;
+  const result=evaluate(cards, state.owned, {
     hand: state.hand,
     firstPlay: state.character === 'tricheur' ||
       (state.plays >= opening && !state.firstHandPlayed),
@@ -711,12 +766,13 @@ export function previewHand(state, cards, trace = false) {
       steelCount:Object.values(state.enhancements ?? {}).filter(x=>x==='steel').length,
       stoneCount:Object.values(state.enhancements ?? {}).filter(x=>x==='stone').length,
       progress:state.jokerProgress ?? {},
-      handLevels:state.handLevels,
+      handLevels:levels,halfBase:blind?.key==='flint',debuffedIds:state.hand.filter(c=>bossDebuffsCard(state,c)).map(c=>c.id),
       tarotsUsed:state.tarotsUsed ?? 0, seed:state.seed,
       misprintRoll:Math.floor(seededRandom(state.seed,'joker-misprint',
         state.round*100000+(state.handHistory?.length??0))()*24),
     },
   });
+  return bossHandAllowed(state,cards,result.name)?result:{name:result.name,chips:0,mult:0,total:0,bossRejected:true,...(trace?{steps:[]}: {})};
 }
 
 export function start(seed = createSeed(), character = 'classique') {
@@ -760,6 +816,7 @@ function deal(carry) {
     voucherBoughtRound: _oldVoucherRound,
     nextAstralHands: pendingAstralHands = 0,
     nextAstralDiscards: pendingAstralDiscards = 0,
+    bossJokerSold:_sold,bossNeutralized:_neutral,
     ...nextBlindCarry } = carry;
   carry = nextBlindCarry;
   const blind = blindFor(carry);
@@ -770,7 +827,7 @@ function deal(carry) {
   const handSize = Math.max(1,(blind.size ?? 8) + jokerRuleTotal(carry,'extraHandSize'));
   const hand = pile.splice(0, handSize);
   const plays = Math.max(1,(blind.plays ?? 4)+jokerRuleTotal(carry,'extraPlays'));
-  const target = carry.legacy ? blind.target : Math.min(
+  const target = carry.legacy || blind.key ? blind.target : Math.min(
     blind.target, reachableScore(hand, pile, plays, carry.owned, carry),
   );
   return { ...carry,
@@ -778,7 +835,7 @@ function deal(carry) {
     target, phase: 'play', score: 0,
     plays: plays + (carry.casinoExtraHands ?? 0) + pendingAstralHands +
       Number((carry.vouchers ?? []).includes('main')),
-    discards: (blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0) + pendingAstralDiscards
+    discards: blind.key==='water'?0:(blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0) + pendingAstralDiscards
       + jokerRuleTotal(carry,'extraDiscards'),
     firstHandPlayed: false,
     consumableBought: false, hand, pile, offers: [], last: null, reward: 0 };
@@ -856,7 +913,10 @@ export function useCards(state, ids, action) {
   if (action === 'play') {
     // Copies enter the hand immediately and become permanent deck cards.
     // Multiple triggering jokers can push the hand beyond its usual size.
-    if (!state.firstHandPlayed && cards.length === 1) {
+    const boss=blindFor(state)?.key;
+    const name=evaluate(cards,state.owned).name;
+    const allowed=bossHandAllowed(state,cards,name);
+    if (allowed && !state.firstHandPlayed && cards.length === 1) {
       const existing = state.bonusCards ?? [];
       const source = cards[0];
       for (let i = 0; i < dnaActivations(state); i++) {
@@ -864,22 +924,29 @@ export function useCards(state, ids, action) {
       }
       if (dnaCopies.length) next.bonusCards = [...existing, ...dnaCopies];
     }
-    next=prepareJokerPlay(next,cards);
+    if(allowed) next=prepareJokerPlay(next,cards);
     if (dnaCopies.length) next=raiseJokerProgress(next,'hologram',dnaCopies.length);
     next.firstHandPlayed = true;
     next.last = previewHand({ ...state, jokerProgress:next.jokerProgress,
       bonusCards:next.bonusCards },cards,true);
-    next=raiseJokerProgress(next,'ice-cream',1);
+    if(allowed) next=raiseJokerProgress(next,'ice-cream',1);
+    if(allowed&&boss==='arm') next.handLevels={...(state.handLevels??{}),[name]:Math.max(1,handLevelFor(state,name)-1)};
+    if(boss==='tooth') next.credits=Math.max(0,next.credits-cards.length);
+    if(boss==='ox'){
+      const counts=new Map(); for(const h of state.handHistory??[]) counts.set(h.name,(counts.get(h.name)??0)+1);
+      const most=[...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]; if(most===name) next.credits=0;
+    }
     next.credits += next.last.creditsEarned ?? 0;
     // Persist every played combination, not discards, across blinds and resumes.
     next.handHistory = [...(state.handHistory ?? []), {
       round: state.round, name: next.last.name,
-      cards: cards.map(card => ({ rank: card.rank, suit: card.suit })),
+      cards: cards.map(card => ({ rank: card.rank, suit: card.suit,...(state.bossRulesVersion?{id:card.id}:{}) })),
+      ...(next.last.bossRejected?{accepted:false}:{}),
       chips: next.last.chips, mult: next.last.mult, total: next.last.total,
     }];
     next.score += next.last.total;
     if (next.score >= blindFor(state).target) {
-      next.goldReward = state.hand.filter(card => card.augure === 'gold' && !ids.includes(card.id)).length * 3;
+      next.goldReward = state.hand.filter(card => card.augure === 'gold' && !ids.includes(card.id) && !bossDebuffsCard(state,card)).length * 3;
       const payout=blindPayout(next);
       let bossBonus=0;
       if (blindFor(state).kind === 'Boss') {
@@ -909,12 +976,17 @@ export function useCards(state, ids, action) {
     }
     if (!next.plays) return { ...next, phase: 'lose' };
   }
-  const remainingHand = state.hand.filter(c => !ids.includes(c.id));
+  let remainingHand = state.hand.filter(c => !ids.includes(c.id));
+  const bossKey=blindFor(state)?.key;
+  if(action==='play'&&bossKey==='hook'){
+    const removed=shuffle(remainingHand,seededRandom(state.seed,'boss-hook',state.round*100+(state.handHistory?.length??0))).slice(0,2);
+    remainingHand=remainingHand.filter(c=>!removed.includes(c));
+  }
   const handLimit = Math.max(1,(blindFor(state).size ?? 8) + jokerRuleTotal(state,'extraHandSize'));
   // Ordinary draws refill only to the hand limit; DNA copies are independent
   // and are never discarded or denied when the hand is already full.
   const drawCount = Math.min(state.pile.length,
-    Math.max(0, handLimit - remainingHand.length - dnaCopies.length));
+    bossKey==='serpent'?3:Math.max(0, handLimit - remainingHand.length - dnaCopies.length));
   next.pile = state.pile.slice(drawCount);
   next.hand = remainingHand.concat(dnaCopies, state.pile.slice(0, drawCount));
   return next.hand.length ? next : { ...next, phase: 'lose' };
@@ -952,6 +1024,7 @@ export function sellJoker(state, slot) {
   if (progressKey in progress && !state.owned.some((id,i)=>i!==slot && jokers[id]?.key===joker.key))
     delete progress[progressKey];
   return { ...state, ...(state.eclipse ? { eclipse } : {}), credits: state.credits + value,
+    ...(state.phase==='play'&&blindFor(state)?.key==='leaf'?{bossJokerSold:true}:{}),
     owned: state.owned.filter((_, index) => index !== slot),
     jokerProgress:progress, negativeSlots: remap(state.negativeSlots),
     polychromeSlots: remap(state.polychromeSlots) };
@@ -1252,7 +1325,7 @@ export function continueRun(state) {
 
 export function advance(state) {
   if (state.phase !== 'shop') return state;
-  return deal({ seed: state.seed, legacy: state.legacy ?? false, endless: state.endless ?? false, round: state.round + 1,
+  return deal({ seed: state.seed, ...(state.bossRulesVersion?{bossRulesVersion:state.bossRulesVersion}:{}), legacy: state.legacy ?? false, endless: state.endless ?? false, round: state.round + 1,
     credits: state.credits, owned: state.owned, catalogSize: jokers.length,
     shopSeen: state.shopSeen ?? [],
     previousShopOffers: state.offers?.length ? [...state.offers] : [...(state.previousShopOffers ?? [])],

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, blindPayout, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
+import { bossCatalogue, bossDebuffsCard, advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, blindPayout, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
 
 const cards = (...ids) => ids.map(id => deck.find(c => c.id === id));
 
@@ -1283,4 +1283,60 @@ test('Cascadeur et Troubadour modifient la prochaine distribution',()=>{
  assert.equal(next.hand.length,6);
  const other=advance({...base,phase:'shop',owned:[id('troubadour')]});
  assert.equal(other.hand.length,10); assert.equal(other.plays,3);
+});
+
+test('nouveau catalogue boss déterministe et compatible avec anciennes sauvegardes',()=>{
+ const run=startInCasino('BOSSES');
+ const choices=casinoBoard(run).filter(x=>x.column===2);
+ assert.equal(bossCatalogue.length,21);
+ assert.equal(new Set(choices.map(x=>x.blind.key)).size,3);
+ assert.deepEqual(choices,casinoBoard(restoreRun(JSON.parse(JSON.stringify(run)))).filter(x=>x.column===2));
+ const {bossRulesVersion,...old}=run;
+ assert.ok(casinoBoard(old).filter(x=>x.column===2).every(x=>!x.blind.key));
+});
+const bossRun=(key,extra={})=>{
+ const b=bossCatalogue.find(b=>b.key===key);
+ return {...start('boss-test'),bossRulesVersion:1,round:8,phase:'play',selectedBlind:{...b,kind:'Boss',target:999999},target:999999,plays:4,...extra};
+};
+test('boss enseignes, figures, Chicot et feuille verte',()=>{
+ const hand=cards('♥10','♠10');
+ const s=bossRun('head',{hand});
+ assert.equal(bossDebuffsCard(s,hand[0]),true);
+ assert.equal(previewHand(s,hand).chips,25);
+ const chicot=jokers.findIndex(j=>j.key==='chicot');
+ assert.equal(previewHand({...s,owned:[chicot]},hand).chips,35);
+ const leaf=bossRun('leaf',{hand,owned:[0]});
+ assert.ok(bossDebuffsCard(leaf,hand[0]));
+ assert.equal(bossDebuffsCard(sellJoker(leaf,0),hand[0]),false);
+ assert.ok(bossDebuffsCard(bossRun('plant'),cards('♥11')[0]));
+});
+test('boss restrictions de main, niveaux et score de base',()=>{
+ const hand=cards('♥10','♠10');
+ let s=bossRun('psychic',{hand});
+ assert.equal(previewHand(s,hand).total,0);
+ assert.equal(useCards(s,hand.map(c=>c.id),'play').plays,3);
+ s=bossRun('arm',{hand,handLevels:{Paire:3}});
+ assert.equal(useCards(s,hand.map(c=>c.id),'play').handLevels.Paire,2);
+ s=bossRun('flint',{hand});
+ assert.equal(previewHand(s,hand).chips,28);
+ assert.equal(previewHand(s,hand).mult,1);
+ for(const key of ['eye','mouth']){
+  s=bossRun(key,{hand,handHistory:[{round:8,name:key==='eye'?'Paire':'Carte haute'}]});
+  assert.equal(previewHand(s,hand).total,0);
+ }
+});
+test('boss crédits, cartes déjà jouées, crochet et serpent',()=>{
+ const hand=cards('♥10','♠10','♣2','♦3','♠4','♣5','♦6','♣7');
+ const chosen=hand.slice(0,2),ids=chosen.map(c=>c.id);
+ const tooth=bossRun('tooth',{hand,credits:8});
+ assert.equal(useCards(tooth,ids,'play').credits,6);
+ const ox=bossRun('ox',{hand,credits:8,handHistory:[{round:7,name:'Paire'}]});
+ assert.equal(useCards(ox,ids,'play').credits,0);
+ const pillar=bossRun('pillar',{hand,round:8,handHistory:[{round:7,cards:[{id:chosen[0].id}]}]});
+ assert.ok(bossDebuffsCard(pillar,chosen[0]));
+ const hook=bossRun('hook',{hand});
+ const next=useCards(hook,ids,'play');
+ assert.equal(next.hand.filter(c=>hand.slice(2).some(h=>h.id===c.id)).length,4);
+ const serpent=bossRun('serpent',{hand});
+ assert.equal(useCards(serpent,ids,'discard').pile.length,serpent.pile.length-3);
 });
