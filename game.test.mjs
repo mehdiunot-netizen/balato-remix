@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
+import { advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
 
 const cards = (...ids) => ids.map(id => deck.find(c => c.id === id));
 
@@ -1123,4 +1123,57 @@ test('cinq Jokers supplémentaires : effets de Tarot, pack passé, relance, cré
   assert.equal(win.credits,gemState.credits+win.reward+1);
   assert.equal(evaluate(cards('♥10','♦10','♠7'),[id('splash')]).chips,42);
   assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(rolled))).jokerProgress,rolled.jokerProgress);
+});
+
+// Planet upgrades are additive and persistent; old saves stay at level one.
+test('les douze Planètes ont des gains distincts et les anciennes mains restent inchangées', () => {
+  assert.equal(planets.length,12);
+  assert.equal(new Set(planets.map(p=>p.hand)).size,12);
+  const pair=cards('♥10','♦10');
+  const original=evaluate(pair);
+  assert.equal(handLevelFor({},'Paire'),1);
+  assert.deepEqual(evaluate(pair,[],{jokerState:{handLevels:{Paire:1}}}),original);
+  const boosted=evaluate(pair,[],{jokerState:{handLevels:{Paire:3}}});
+  assert.equal(boosted.chips,original.chips+30);
+  assert.equal(boosted.mult,original.mult+2);
+  assert.equal(boosted.total,boosted.chips*boosted.mult);
+  assert.deepEqual(evaluate(pair,[],{jokerState:{handLevels:{Carré:4}}}),original);
+});
+test('Planètes : offre stable, achat unique indépendant, utilisation et sauvegarde', () => {
+  const shop={...start('planetes-test'),phase:'shop',credits:100};
+  const offer=planetOffer(shop), oldOffer=consumableOffer(shop);
+  assert.equal(planetOffer(JSON.parse(JSON.stringify(shop))).id,offer.id);
+  assert.equal(offer.secret,false);
+  const bought=buyConsumable(shop,offer.id);
+  assert.equal(bought.credits,shop.credits-offer.price);
+  assert.deepEqual(bought.consumables,[offer.id]);
+  assert.equal(planetOffer(bought),undefined);
+  assert.equal(consumableOffer(bought).id,oldOffer.id);
+  assert.equal(buyConsumable(bought,offer.id),bought);
+  const used=useConsumable(bought,0);
+  assert.equal(handLevelFor(used,offer.hand),2);
+  assert.equal(used.consumables.length,0);
+  assert.equal(handLevelFor(restoreRun(JSON.parse(JSON.stringify(used))),offer.hand),2);
+  assert.equal(handLevelFor(advance(used),offer.hand),2);
+  const sold=sellConsumable(bought,0);
+  assert.equal(sold.credits,bought.credits+1);
+  assert.equal(handLevelFor(sold,offer.hand),1);
+  const full={...shop,consumables:['bourse','souffle']};
+  assert.equal(buyConsumable(full,offer.id),full);
+  const pair=cards('♥10','♦10');
+  const play={...start('planetes-play'),hand:pair,handLevels:{Paire:2}};
+  assert.equal(previewHand(play,pair).total,(15+20+15)*3);
+  const played=useCards({...play,target:1},pair.map(c=>c.id),'play');
+  assert.equal(played.last.total,previewHand(play,pair).total);
+});
+test('les trois Planètes secrètes sont débloquées uniquement par leur combinaison jouée', () => {
+  const base={phase:'shop',round:0,handHistory:[]};
+  const found=new Set();
+  for(let i=0;i<500;i++){
+    const state={...base,seed:'planete-secret-'+i};
+    assert.equal(planetOffer(state).secret,false);
+    const unlocked={...state,handHistory:planets.filter(p=>p.secret).map(p=>({name:p.hand}))};
+    found.add(planetOffer(unlocked).id);
+  }
+  for(const p of planets.filter(p=>p.secret)) assert.ok(found.has(p.id),p.id);
 });

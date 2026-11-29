@@ -1,4 +1,4 @@
-import { advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=41';
+import { advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=42';
 import { jokerArtwork } from './joker-art.mjs?v=5';
 
 const game = document.querySelector('#game');
@@ -110,7 +110,7 @@ const consumableArtwork = {
 };
 function consumablePortrait(id) {
   return '<span class="consumable-card-picture consumable-picture-' + id +
-    '" aria-hidden="true">' + (consumableArtwork[id] ?? '') + '</span>';
+    '" aria-hidden="true">' + (consumableArtwork[id] ?? (id.startsWith('planet-') ? '◉' : '')) + '</span>';
 }
 
 function restore() {
@@ -197,8 +197,7 @@ function render(focus, scored = false) {
   const consumableSlots = Array.from({ length: capacity }, (_, index) => {
     const item = consumables.find(value => value.id === inventory[index]);
     if (!item) return '<span class="consumable-empty" aria-label="Emplacement de consommable vide">+</span>';
-    const allowed = (item.id === 'bourse' && (state.phase === 'play' || state.phase === 'shop')) ||
-      (item.id !== 'bourse' && state.phase === 'play');
+    const allowed = ((item.id === 'bourse' || item.category === 'planet') && ['play','shop'].includes(state.phase)) || state.phase === 'play';
     return `<button type="button" class="consumable-item consumable-card${allowed ? '' : ' consumable-card-inactive'}"
       data-consumable-slot="${index}" aria-haspopup="dialog"
       title="${item.name} · ${item.text}"
@@ -381,6 +380,7 @@ function render(focus, scored = false) {
     const shownAstralId = astralPackId ?? offeredAstralPack({ ...state, astralPackBought: false }) ?? 0;
     const eclipse = eclipseOffer(state);
     const consumable = consumableOffer(state);
+    const planet = planetOffer(state);
     const voucher = voucherOffer(state);
     content = `
       <section class="shop shop-store">
@@ -447,7 +447,10 @@ function render(focus, scored = false) {
             <span class="shop-cost">${shopPrice(state, ECLIPSE_PRICE)} cr.</span></button>` : ''}
           ${consumable ? `<button data-buy-consumable="${consumable.id}"
             ${state.credits < shopPrice(state, consumable.price) || (state.consumables ?? []).length >= capacity ? 'disabled' : ''}
-            aria-label="Acheter ${consumable.name} pour ${shopPrice(state, consumable.price)} crédits"><span class="shop-cost">${shopPrice(state, consumable.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(consumable.id)}</span><span class="shop-pack-footer">CONSOM.</span></button>` : ''}</div>
+            aria-label="Acheter ${consumable.name} pour ${shopPrice(state, consumable.price)} crédits"><span class="shop-cost">${shopPrice(state, consumable.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(consumable.id)}</span><span class="shop-pack-footer">CONSOM.</span></button>` : ''}
+          ${planet ? `<button data-buy-consumable="${planet.id}" title="${planet.text}"
+            ${state.credits < shopPrice(state, planet.price) || (state.consumables ?? []).length >= capacity ? 'disabled' : ''}
+            aria-label="Acheter ${planet.name} : ${planet.text}"><span class="shop-cost">${shopPrice(state, planet.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(planet.id)}</span><span class="shop-pack-footer">${planet.name}</span></button>` : ''}</div>
               </div>
             </div>
           </div>
@@ -489,7 +492,7 @@ function render(focus, scored = false) {
           <span>Score</span><strong>${scoreFormat.format(state.score)}</strong>
         </div>
         <div class="bl-calculation" aria-live="polite" aria-label="Calcul de la main">
-          <div class="bl-hand-name">${playPreview?.name ?? (state.phase === 'play' ? 'Choisis tes cartes' : (state.last?.name ?? 'Main'))}</div>
+          <div class="bl-hand-name">${playPreview?.name ?? (state.phase === 'play' ? 'Choisis tes cartes' : (state.last?.name ?? 'Main'))}${playPreview ? ' · Niv. ' + handLevelFor(state,playPreview.name) : ''}</div>
           <div class="bl-chip-mult">
             <span class="bl-chips" aria-label="${playPreview?.chips ?? 0} jetons">${scoreFormat.format(playPreview?.chips ?? 0)}</span>
             <span class="bl-times" aria-hidden="true">×</span>
@@ -994,8 +997,7 @@ game.addEventListener('click', event => {
     const slot = Number(target.dataset.consumableSlot);
     const item = consumables.find(value => value.id === state.consumables?.[slot]);
     if (!item) return;
-    const allowed = (item.id === 'bourse' && ['play', 'shop'].includes(state.phase)) ||
-      (item.id !== 'bourse' && state.phase === 'play');
+    const allowed = ((item.id === 'bourse' || item.category === 'planet') && ['play','shop'].includes(state.phase)) || state.phase === 'play';
     consumableDialog.dataset.slot = String(slot);
     consumableDialog.dataset.consumableId = item.id;
     consumableDialog.querySelector('#consumable-dialog-title').textContent = item.name;

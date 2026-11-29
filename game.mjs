@@ -339,10 +339,44 @@ export const astralEffects = [
 ];
 
 // Two reusable inventory slots; purchase offers follow the same seed as the run.
+// Permanent hand levels. The existing level-one Contre-Pli scores remain
+// unchanged, so old saves keep their original score until a planet is used.
+export const planets = [
+  ['pluton','Pluton','Carte haute',10,1],
+  ['mercure','Mercure','Paire',15,1],
+  ['uranus','Uranus','Double paire',20,1],
+  ['venus','Vénus','Brelan',20,2],
+  ['saturne','Saturne','Quinte',30,3],
+  ['jupiter','Jupiter','Couleur',15,2],
+  ['terre','Terre','Full',25,2],
+  ['mars','Mars','Carré',30,3],
+  ['neptune','Neptune','Quinte flush',40,4],
+  ['planete-x','Planète X','Quintuplé',35,3,true],
+  ['ceres','Cérès','Full couleur',40,4,true],
+  ['eris','Éris','Quintuplé couleur',50,3,true],
+].map(([key,name,hand,chips,mult,secret=false]) => ({
+  id:'planet-'+key, name, hand, chips, mult, secret, category:'planet',
+  mark:'◉', price:3, text:`${hand} : +1 niveau permanent (+${chips} jetons, +${mult} multiplicateur).`
+}));
+
+export function handLevelFor(state, name) {
+  const value = state?.handLevels?.[name];
+  return Number.isSafeInteger(value) && value >= 1 ? value : 1;
+}
+
+export function planetOffer(state) {
+  if (state.phase !== 'shop' || state.planetBoughtRound === state.round) return undefined;
+  const eligible = planets.filter(p => !p.secret ||
+    (state.handHistory ?? []).some(h => h.name === p.hand));
+  const random = seededRandom(state.seed, 'planet-shop', state.round);
+  return eligible[Math.floor(random()*eligible.length)];
+}
+
 export const consumables = [
   { id: 'bourse', name: 'Bourse', mark: '¤', text: 'Double tes crédits (gain maximal : 50 crédits).', price: 4 },
   { id: 'relance', name: 'Défausse bonus', mark: '↺', text: '+1 défausse pour cette blinde (ancienne sauvegarde).', price: 4 },
   { id: 'souffle', name: 'Souffle', mark: '✷', text: '+1 main pour cette blinde.', price: 5 },
+  ...planets,
 ];
 export const CONSUMABLE_SLOTS = 2;
 export const consumableSlotsFor = state => CONSUMABLE_SLOTS +
@@ -350,7 +384,7 @@ export const consumableSlotsFor = state => CONSUMABLE_SLOTS +
 
 export function consumableOffer(state) {
   if (state.phase !== 'shop' || state.consumableBought) return undefined;
-  const available = consumables.filter(item => item.id !== 'relance');
+  const available = consumables.filter(item => item.id !== 'relance' && item.category !== 'planet');
   // Alternate the available items with a seed-defined starting point.
   // A given seed is still reproducible, but neighbouring shops differ.
   const random = seededRandom(state.seed, 'consumable-offer-cycle', 0);
@@ -358,12 +392,14 @@ export function consumableOffer(state) {
 }
 
 export function buyConsumable(state, id) {
-  const offer = consumableOffer(state);
+  const planet = planets.some(p => p.id === id);
+  const offer = planet ? planetOffer(state) : consumableOffer(state);
   if (!offer || id !== offer.id ||
       (state.consumables ?? []).length >= consumableSlotsFor(state) ||
       state.credits < shopPrice(state, offer.price)) return state;
   return { ...state, credits: state.credits - shopPrice(state, offer.price),
-    consumables: [...(state.consumables ?? []), id], consumableBought: true };
+    consumables: [...(state.consumables ?? []), id],
+    ...(planet ? { planetBoughtRound: state.round } : { consumableBought: true }) };
 }
 
 // Cards can be rearranged without using them, including identical copies.
@@ -399,8 +435,11 @@ export function useConsumable(state, slot) {
   const inventory = state.consumables ?? [];
   if (slot < 0 || slot >= inventory.length) return state;
   const id = inventory[slot];
-  if (id !== 'bourse' && state.phase !== 'play') return state;
+  const planet = planets.find(p => p.id === id);
+  if (!planet && id !== 'bourse' && state.phase !== 'play') return state;
   const next = { ...state, consumables: inventory.filter((_, i) => i !== slot) };
+  if (planet) return { ...next, handLevels: { ...(state.handLevels ?? {}),
+    [planet.hand]: handLevelFor(state, planet.hand) + 1 } };
   if (id === 'bourse') return { ...next, credits: state.credits + Math.min(50, state.credits) };
   if (id === 'relance') return { ...next, discards: state.discards + 1 };
   if (id === 'souffle') return { ...next, plays: state.plays + 1 };
@@ -439,7 +478,11 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   else if (first.length === 2) result = ['Paire', 15, 2, first];
   else result = ['Carte haute', 8, 1, first];
 
-  const [name, base, multiplier, normalScoring] = result;
+  const [name, initialBase, initialMultiplier, normalScoring] = result;
+  const planet = planets.find(p => p.hand === name);
+  const upgrades = handLevelFor(jokerState, name) - 1;
+  const base = initialBase + upgrades * (planet?.chips ?? 0);
+  const multiplier = initialMultiplier + upgrades * (planet?.mult ?? 0);
   const scoring = owned.some(id=>jokers[id]?.allScoring) ? sorted : normalScoring;
   // Nested patterns are valid: full houses contain pairs and triples,
   // and straight flushes count as both a straight and a flush.
@@ -615,6 +658,7 @@ export function previewHand(state, cards, trace = false) {
       steelCount:Object.values(state.enhancements ?? {}).filter(x=>x==='steel').length,
       stoneCount:Object.values(state.enhancements ?? {}).filter(x=>x==='stone').length,
       progress:state.jokerProgress ?? {},
+      handLevels:state.handLevels,
       tarotsUsed:state.tarotsUsed ?? 0, seed:state.seed,
       misprintRoll:Math.floor(seededRandom(state.seed,'joker-misprint',
         state.round*100000+(state.handHistory?.length??0))()*24),
@@ -704,6 +748,7 @@ function reachableScore(hand, pile, plays, owned, characterState = {}) {
         hand,
         firstPlay: turn === 0 || characterState.character === 'tricheur',
         polychromeSlots: characterState.polychromeSlots ?? [],
+        jokerState: { handLevels: characterState.handLevels },
       }).total;
       if (total > bestScore) {
         bestScore = total;
@@ -1153,6 +1198,7 @@ export function advance(state) {
     consumables: state.consumables ?? [], character: state.character,
     handHistory: state.handHistory ?? [],
     jokerProgress:state.jokerProgress, tarotsUsed:state.tarotsUsed,
+    ...(state.handLevels ? { handLevels: state.handLevels } : {}),
     bonusCards: state.bonusCards, polychromeSlots: state.polychromeSlots,
     enhancements: state.enhancements, removed: state.removed, negativeSlots: state.negativeSlots,
     casinoPath: state.casinoPath, casinoTags: state.casinoTags,
