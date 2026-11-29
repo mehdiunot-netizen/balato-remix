@@ -336,6 +336,10 @@ function render(focus, scored = false) {
     const pack = packs[packId];
     const jokerPackId = offeredJokerPack(state);
     const jokerPack = jokerPacks[jokerPackId];
+    // Keep the two booster places visible even when one cannot be bought.
+    // A missing offer remains disabled, preserving purchase limits.
+    const shownTarotId = packId ?? offeredPack({ ...state, packBought: false }) ?? 0;
+    const shownJokerId = jokerPackId ?? offeredJokerPack({ ...state, jokerPackBought: false }) ?? 0;
     const eclipse = eclipseOffer(state);
     const consumable = consumableOffer(state);
     content = `
@@ -369,23 +373,26 @@ function render(focus, scored = false) {
                 <span class="shop-voucher-pending">Bons à venir</span>
               </div>
               <div class="shop-pack-bay" role="region" aria-label="Packs et consommables, balayer horizontalement" tabindex="0">
-        ${pack || jokerPack || eclipse || consumable ? `<div class="pack-shelf shop-pack-items" aria-label="Pochettes et consommables">
-          ${pack ? `<button class="shop-foil-pack" data-pack="${packId}" ${state.credits < shopPrice(state, pack.price) ? 'disabled' : ''}
-            aria-label="Ouvrir ${pack.name} pour ${shopPrice(state, pack.price)} crédits">
-            <img class="shop-pack-image" src="./art/${tarotPackArtwork[packId]}" alt="" draggable="false">
-            <span class="shop-cost">${shopPrice(state, pack.price)} cr.</span></button>` : ''}
-          ${jokerPack ? `<button class="shop-foil-pack" data-joker-pack="${jokerPackId}"
-            ${state.credits < shopPrice(state, jokerPack.price) ? 'disabled' : ''}
-            aria-label="Ouvrir ${jokerPack.name}, choisir un joker sur ${jokerPack.count} pour ${shopPrice(state, jokerPack.price)} crédits">
-            <img class="shop-pack-image" src="./art/${jokerPackArtwork[jokerPackId]}" alt="" draggable="false">
-            <span class="shop-cost">${shopPrice(state, jokerPack.price)} cr.</span></button>` : ''}
+        <div class="pack-shelf shop-pack-items" aria-label="Packs Tarot et Joker, Éclipse et consommables">
+          <button type="button" class="shop-foil-pack shop-booster-slot" ${pack ? `data-pack="${packId}"` : 'disabled'}
+            ${pack && state.credits < shopPrice(state, pack.price) ? 'disabled' : ''}
+            aria-label="${pack ? 'Ouvrir ' + pack.name + ' pour ' + shopPrice(state, pack.price) + ' crédits' : 'Pack Tarot indisponible dans cette boutique'}">
+            <img class="shop-pack-image" src="./art/${tarotPackArtwork[shownTarotId]}" alt="" draggable="false">
+            <span class="shop-booster-name">Tarot</span>
+            <span class="shop-cost">${pack ? shopPrice(state, pack.price) + ' cr.' : 'Indispo.'}</span></button>
+          <button type="button" class="shop-foil-pack shop-booster-slot" ${jokerPack ? `data-joker-pack="${jokerPackId}"` : 'disabled'}
+            ${jokerPack && state.credits < shopPrice(state, jokerPack.price) ? 'disabled' : ''}
+            aria-label="${jokerPack ? 'Ouvrir ' + jokerPack.name + ' avec ' + jokerPack.count + ' choix pour ' + shopPrice(state, jokerPack.price) + ' crédits' : 'Pack Joker indisponible dans cette boutique'}">
+            <img class="shop-pack-image" src="./art/${jokerPackArtwork[shownJokerId]}" alt="" draggable="false">
+            <span class="shop-booster-name">Joker</span>
+            <span class="shop-cost">${jokerPack ? shopPrice(state, jokerPack.price) + ' cr.' : 'Indispo.'}</span></button>
           ${eclipse ? `<button class="shop-foil-pack" data-action="open-eclipse" ${state.credits < shopPrice(state, ECLIPSE_PRICE) ? 'disabled' : ''}
             aria-label="Ouvrir le pack des Éclipses pour ${shopPrice(state, ECLIPSE_PRICE)} crédits">
             <img class="shop-pack-image" src="./art/pack-eclipses.svg" alt="" draggable="false">
             <span class="shop-cost">${shopPrice(state, ECLIPSE_PRICE)} cr.</span></button>` : ''}
           ${consumable ? `<button data-buy-consumable="${consumable.id}"
             ${state.credits < shopPrice(state, consumable.price) || (state.consumables ?? []).length >= capacity ? 'disabled' : ''}
-            aria-label="Acheter ${consumable.name} pour ${shopPrice(state, consumable.price)} crédits"><span class="shop-cost">${shopPrice(state, consumable.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(consumable.id)}</span><span class="shop-pack-footer">CONSOM.</span></button>` : ''}</div>` : ''}
+            aria-label="Acheter ${consumable.name} pour ${shopPrice(state, consumable.price)} crédits"><span class="shop-cost">${shopPrice(state, consumable.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(consumable.id)}</span><span class="shop-pack-footer">CONSOM.</span></button>` : ''}</div>
               </div>
             </div>
           </div>
