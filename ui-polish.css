@@ -932,3 +932,77 @@ body { background:radial-gradient(ellipse at 48% 24%,#655036 0%,#342c29 48%,#191
 #game .loadout .joker-collection .joker-fan > .joker-stack-card:is(:hover, :focus-within, .joker-reorder-target) {
   z-index: 110;
 }
+
+/* v71 — Tous les Jokers composent un éventail de cartes, même les cinq premiers.
+   Chaque tranche reste accessible au toucher, sans changer l'ordre. */
+#game .loadout .joker-collection .joker-fan {
+  box-sizing: border-box;
+  align-items: flex-start;
+  padding: 5px 10px 8px 6px;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card {
+  height: calc(100% - 8px) !important;
+  transform-origin: center 88%;
+  transform: translateY(var(--fan-drop, 0px)) rotate(var(--fan-angle, 0deg)) !important;
+  transition: transform .12s ease-out;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card:is(:focus-within, :hover, .joker-reorder-target) {
+  transform: translateY(-5px) rotate(0deg) !important;
+  z-index: 110;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card.drag-source {
+  transform: translateY(var(--fan-drop, 0px)) rotate(var(--fan-angle, 0deg)) !important;
+}
+/* HUD : garder l'information, retirer les cadres et couleurs qui l'encombrent. */
+@media (orientation: landscape) {
+  #game:has(> .play) .bl-goal {
+    background: #13334388 !important;
+    border: 1px solid #7893a255 !important;
+    box-shadow: none !important;
+  }
+  #game:has(> .play) .bl-goal-medal {
+    border: 2px solid #789fb5 !important;
+    background: #23465e !important;
+    overflow-wrap: normal;
+    word-break: keep-all;
+  }
+  #game:has(> .play) .bl-goal-medal .blind-icon {
+    font: 900 clamp(1.2rem, 3.1vw, 2.1rem)/1 Georgia, serif;
+    color: #f4d795;
+    text-shadow: none;
+  }
+  #game:has(> .play) .bl-goal-text {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  #game:has(> .play) > .blind .score,
+  #game:has(> .play) .bl-calculation,
+  #game:has(> .play) .bl-metrics > div {
+    border: 1px solid #71878a50 !important;
+    background: #142b3488 !important;
+    box-shadow: none !important;
+  }
+  #game:has(> .play) .bl-metrics > div {
+    flex-direction: row;
+    justify-content: space-around;
+    gap: 3px;
+    padding: 2px 4px;
+  }
+  #game:has(> .play) .bl-metrics > div strong { flex-shrink: 0; }
+  #game:has(> .play) .side-controls .wallet {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  #game:has(> .play) .side-controls button[data-action="game-info"],
+  #game:has(> .play) .side-controls button[data-action="rules"],
+  #game:has(> .play) .side-controls button[data-action="score-detail"] {
+    background: #264953 !important;
+    border: 1px solid #80979570 !important;
+    color: #f4ead1;
+    box-shadow: none !important;
+  }
+}
