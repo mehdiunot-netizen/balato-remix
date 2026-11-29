@@ -10,6 +10,7 @@ const faces = { 11: 'V', 12: 'D', 13: 'R', 14: 'A' };
 let state = restore();
 const selected = new Set();
 let saleNotice = null;
+let selectedOfferId = null; // Shop selection is UI-only; never stored in a save.
 const table = document.querySelector('.table');
 const lobby = document.querySelector('.lobby');
 const enter = document.querySelector('#enter');
@@ -158,6 +159,7 @@ function moveHandCard(run, sourceId, targetId) {
 }
 
 function render(focus, scored = false) {
+  if (state.phase !== 'shop' || !state.offers?.includes(selectedOfferId)) selectedOfferId = null;
   const casinoChoices = state.phase === 'casino' ? casinoOffers(state) : [];
   const casinoTiles = state.phase === 'casino' ? casinoBoard(state) : [];
   const playCards = state.phase === 'play' ? displayedHand(state) : [];
@@ -345,15 +347,19 @@ function render(focus, scored = false) {
           <nav class="shop-controls" aria-label="Navigation boutique">
             <button class="shop-next" data-action="advance">Manche suivante</button>
             <button class="shop-reroll" data-action="reroll" ${state.credits < rerollPrice(state) ? 'disabled' : ''}>Relancer · ${rerollPrice(state)} cr.</button>
+            <button type="button" class="shop-buy-zone" data-action="buy-selected" ${selectedOfferId === null || state.credits < shopPrice(state, jokers[selectedOfferId].price) || (state.character !== 'negatif' && jokerSlotsUsed(state) >= JOKER_SLOT_LIMIT) ? 'disabled' : ''}
+              aria-label="Acheter le joker sélectionné ou déposer un joker ici"><strong>ACHETER</strong><small>Déposer ici</small></button>
           </nav>
           <div class="shop-shelves">
             <div class="shop-card-shelf" role="region" aria-label="Jokers à vendre, balayer horizontalement" tabindex="0">
         <ul class="offers shop-offers">${state.offers.map(id => {
           const joker = jokers[id];
           const full = state.character !== 'negatif' && jokerSlotsUsed(state) >= JOKER_SLOT_LIMIT;
-          return `<li><button type="button" class="joker-offer-preview" data-offer-info="${id}" aria-label="Voir ${joker.name} et son effet">${jokerPortrait(id, joker.mark)}</button>
-          <button data-buy="${id}" aria-label="Acheter ${joker.name} pour ${joker.price} crédits"
-          ${full || state.credits < shopPrice(state, joker.price) ? 'disabled' : ''}>${shopPrice(state, joker.price)} cr.</button></li>`;
+          const unaffordable = state.credits < shopPrice(state, joker.price);
+          return `<li class="${full || unaffordable ? 'shop-offer-locked' : ''}">
+            <button type="button" class="joker-offer-preview${selectedOfferId === id ? ' is-selected' : ''}" data-offer-info="${id}"
+              aria-label="Voir ${joker.name} et son effet ; faire glisser vers Acheter">${jokerPortrait(id, joker.mark)}</button>
+            <span class="shop-joker-price" aria-label="Prix : ${shopPrice(state, joker.price)} crédits">${shopPrice(state, joker.price)} cr.</span></li>`;
         }).join('')}</ul>
             </div>
             <div class="shop-lower-shelves">
@@ -449,6 +455,7 @@ function render(focus, scored = false) {
 
 
 /* The temporary zone only sells on release inside its bounds. */
+let offerDrag = null;
 let jokerDrag = null;
 let cardDrag = null;
 let consumableDrag = null;
@@ -502,6 +509,97 @@ function cleanupJokerDrag(pointerId, x, y, cancelled = false) {
     announcement.textContent = 'Ordre des jokers modifié.';
   }
 }
+
+// The shop sells on release inside the permanent ACHETER zone, never merely on drag start.
+function shopOfferCanBuy(id) {
+  return state?.phase === 'shop' && Number.isInteger(id) && state.offers.includes(id) &&
+    Boolean(jokers[id]) && state.credits >= shopPrice(state, jokers[id].price) &&
+    (state.character === 'negatif' || jokerSlotsUsed(state) < JOKER_SLOT_LIMIT);
+}
+
+function selectShopOffer(id) {
+  if (state?.phase !== 'shop' || !state.offers.includes(id)) return;
+  selectedOfferId = id;
+  game.querySelectorAll('.shop-offers .joker-offer-preview').forEach(button =>
+    button.classList.toggle('is-selected', Number(button.dataset.offerInfo) === id));
+  const zone = game.querySelector('.shop-buy-zone');
+  if (zone) {
+    zone.disabled = !shopOfferCanBuy(id);
+    zone.querySelector('small').textContent = shopOfferCanBuy(id) ? 'Déposer ici' : 'Indisponible';
+  }
+}
+
+function inBuyZone(zone, x, y) {
+  if (!zone) return false;
+  const r = zone.getBoundingClientRect();
+  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+
+function cleanupOfferDrag(pointerId, x, y, cancelled = false) {
+  if (!offerDrag || offerDrag.pointerId !== pointerId) return;
+  const drag = offerDrag;
+  offerDrag = null;
+  const zone = game.querySelector('.shop-buy-zone');
+  const dropped = !cancelled && drag.started && inBuyZone(zone, x, y);
+  if (drag.card.hasPointerCapture?.(pointerId)) {
+    try { drag.card.releasePointerCapture(pointerId); } catch { /* capture already released */ }
+  }
+  drag.card.classList.remove('shop-offer-drag-source');
+  drag.ghost?.remove();
+  zone?.classList.remove('is-drop-target');
+  if (!drag.started) return;
+  suppressDragClick = true;
+  window.setTimeout(() => { suppressDragClick = false; }, 250);
+  if (!dropped) return;
+  const next = buy(state, drag.id);
+  if (next === state) {
+    announcement.textContent = 'Achat impossible : crédits insuffisants ou emplacements occupés.';
+    return;
+  }
+  const name = jokers[drag.id].name;
+  state = next;
+  selectedOfferId = null;
+  selected.clear();
+  persist();
+  render('h3[tabindex="-1"]');
+  announcement.textContent = name + ' acheté et équipé.';
+}
+
+game.addEventListener('pointerdown', event => {
+  if (state?.phase !== 'shop' || offerDrag || jokerDrag || cardDrag || consumableDrag ||
+      (event.pointerType === 'mouse' && event.button !== 0)) return;
+  const card = event.target.closest('.shop-offers .joker-offer-preview');
+  if (!card) return;
+  const id = Number(card.dataset.offerInfo);
+  if (!state.offers.includes(id)) return;
+  selectShopOffer(id);
+  offerDrag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+    id, card, started: false, ghost: null };
+  try { card.setPointerCapture(event.pointerId); } catch { /* Pointer capture unsupported. */ }
+});
+
+document.addEventListener('pointermove', event => {
+  const drag = offerDrag;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  const { clientX: x, clientY: y } = event;
+  if (!drag.started && Math.hypot(x - drag.x, y - drag.y) > 9) {
+    drag.started = true;
+    const ghost = document.createElement('div');
+    ghost.className = 'shop-buy-ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    const art = drag.card.querySelector('.joker-made-card, .joker-illustration');
+    if (art) ghost.append(art.cloneNode(true));
+    document.body.append(ghost);
+    drag.ghost = ghost;
+    drag.card.classList.add('shop-offer-drag-source');
+  }
+  if (!drag.started) return;
+  if (event.cancelable) event.preventDefault();
+  drag.ghost.style.left = x + 'px';
+  drag.ghost.style.top = y + 'px';
+  const zone = game.querySelector('.shop-buy-zone');
+  zone?.classList.toggle('is-drop-target', inBuyZone(zone, x, y) && shopOfferCanBuy(drag.id));
+}, { passive: false });
 
 game.addEventListener('click', event => {
   if (!suppressDragClick) return;
@@ -599,8 +697,8 @@ game.addEventListener('pointerdown', event => {
 /* On iOS keep the viewport fixed; only panels with their own scrollbar pan. */
 document.addEventListener('touchmove', event => {
   if (!event.cancelable) return;
-  const scrollArea = event.target.closest?.('.shop .offers, .prune-cards, .loadout, .blind, .finish, dialog.rules');
-  if (jokerDrag || cardDrag || consumableDrag || !scrollArea) event.preventDefault();
+  const scrollArea = event.target.closest?.('.shop-card-shelf, .shop-pack-bay, .shop .offers, .prune-cards, .loadout, .blind, .finish, dialog.rules');
+  if (offerDrag || jokerDrag || cardDrag || consumableDrag || !scrollArea) event.preventDefault();
 }, { passive: false });
 
 document.addEventListener('pointermove', event => {
@@ -693,11 +791,13 @@ document.addEventListener('pointermove', event => {
 }, { passive: false });
 
 document.addEventListener('pointerup', event => {
+  cleanupOfferDrag(event.pointerId, event.clientX, event.clientY);
   cleanupJokerDrag(event.pointerId, event.clientX, event.clientY);
   cleanupCardDrag(event.pointerId, event.clientX, event.clientY);
   cleanupConsumableDrag(event.pointerId, event.clientX, event.clientY);
 });
 document.addEventListener('pointercancel', event => {
+  cleanupOfferDrag(event.pointerId, event.clientX, event.clientY, true);
   cleanupJokerDrag(event.pointerId, event.clientX, event.clientY, true);
   cleanupCardDrag(event.pointerId, event.clientX, event.clientY, true);
   cleanupConsumableDrag(event.pointerId, event.clientX, event.clientY, true);
@@ -727,6 +827,7 @@ game.addEventListener('click', event => {
     const id = Number(target.dataset.offerInfo);
     const joker = jokers[id];
     if (!joker || !['shop', 'joker-pack'].includes(state.phase)) return;
+    if (state.phase === 'shop') selectShopOffer(id);
     document.querySelector('#joker-dialog-art').innerHTML = jokerPortrait(id, joker.mark);
     document.querySelector('#joker-dialog-title').textContent = joker.name;
     document.querySelector('#joker-dialog-text').textContent = joker.text;
@@ -880,7 +981,7 @@ game.addEventListener('click', event => {
   else if (target.dataset.buyConsumable !== undefined) next = buyConsumable(state, target.dataset.buyConsumable);
   else if (target.dataset.augureTarget !== undefined) next = applyAugure(state, target.dataset.augureTarget);
   else if (action === 'back-augure-target') next = cancelAugureTarget(state);
-  else if (target.dataset.buy !== undefined) next = buy(state, Number(target.dataset.buy));
+  else if (action === 'buy-selected' && selectedOfferId !== null) next = buy(state, selectedOfferId);
   else if (target.dataset.pack !== undefined) next = openPack(state, Number(target.dataset.pack));
   else if (target.dataset.jokerPack !== undefined) next = openJokerPack(state, Number(target.dataset.jokerPack));
   else if (target.dataset.jokerPackChoice !== undefined) next = chooseJokerPack(state, Number(target.dataset.jokerPackChoice));
@@ -911,12 +1012,13 @@ game.addEventListener('click', event => {
   const earned = next.credits - state.credits;
   saleNotice = target.dataset.sell !== undefined ? '+' + earned + ' crédits' : null;
   state = next;
+  if (action === 'buy-selected') selectedOfferId = null;
   selected.clear();
   persist();
   render(state.phase === 'play' ? '#blind-name' : 'h3[tabindex="-1"]', action === 'play');
   if (action === 'play') announcement.textContent = state.last.name + ', +' + state.last.total + ' points.';
   else if (action === 'discard') announcement.textContent = 'Cartes remplacées.';
-  else if (target.dataset.buy !== undefined || target.dataset.jokerPackChoice !== undefined) announcement.textContent = 'Joker équipé.';
+  else if (action === 'buy-selected' || target.dataset.jokerPackChoice !== undefined) announcement.textContent = 'Joker équipé.';
   else if (target.dataset.sell !== undefined) announcement.textContent = 'Joker vendu : ' + saleNotice + '.';
   else if (target.dataset.buyConsumable !== undefined) announcement.textContent = 'Consommable rangé dans l’inventaire.';
   else if (target.dataset.augureTarget !== undefined) announcement.textContent = 'Carte améliorée.';
