@@ -89,6 +89,13 @@ export function restoreRun(state) {
   // itself, but make today's full tested shop pool available on continuation.
   const next = { ...state, seed: state.seed ?? createSeed(), legacy: state.legacy ?? !state.seed,
     catalogSize: jokers.length };
+  // Older Casino saves accidentally inherited "pack purchased" flags from
+  // previous rounds. Recover only unmarked flags in an active Casino shop;
+  // modern purchases carry their own round stamp and remain one per shop.
+  if (next.phase === 'shop' && Array.isArray(next.casinoPath) && next.casinoPath.length) {
+    if (next.packBought && !Number.isInteger(next.packBoughtRound)) next.packBought = false;
+    if (next.jokerPackBought && !Number.isInteger(next.jokerPackBoughtRound)) next.jokerPackBought = false;
+  }
   // Existing saved shops with three offers keep those same cards and receive
   // the two additional seeded offers when opened after this update.
   if (next.phase === 'shop' && Array.isArray(next.offers) &&
@@ -481,7 +488,8 @@ function deal(carry) {
   // Purchase markers from a finished shop must never follow the Casino route.
   // Drop the fields instead of adding new ones, preserving older save shapes.
   const { packBought: _oldTarotPurchase, jokerPackBought: _oldJokerPurchase,
-    eclipseBought: _oldEclipsePurchase, ...nextBlindCarry } = carry;
+    eclipseBought: _oldEclipsePurchase, packBoughtRound: _oldTarotRound,
+    jokerPackBoughtRound: _oldJokerRound, ...nextBlindCarry } = carry;
   carry = nextBlindCarry;
   const blind = blindFor(carry);
   const pile = shuffle(remainingDeck(carry), seededRandom(carry.seed, 'deck', carry.round)).map(card => {
@@ -721,6 +729,7 @@ export function openJokerPack(state, id) {
     seededRandom(state.seed, 'joker-pack-contents', state.round)).slice(0, pack.count);
   if (choices.length !== pack.count) return state;
   return { ...state, phase: 'joker-pack', jokerPackBought: true,
+    jokerPackBoughtRound: state.round,
     credits: state.credits - shopPrice(state, pack.price), jokerPackChoices: choices };
 }
 
@@ -748,7 +757,8 @@ export function openPack(state, id) {
     if (augure === 'prune') return [{ id: 'prune', augure }];
     return index < shuffledCards.length ? [{ ...shuffledCards[index++], augure }] : [];
   }).slice(0, pack.count);
-  return { ...state, phase: 'pack', packBought: true, credits: state.credits - shopPrice(state, pack.price), choices };
+  return { ...state, phase: 'pack', packBought: true, packBoughtRound: state.round,
+    credits: state.credits - shopPrice(state, pack.price), choices };
 }
 
 export function chooseAugure(state, id) {
