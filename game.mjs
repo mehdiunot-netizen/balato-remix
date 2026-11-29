@@ -1,4 +1,4 @@
-import { cardChips, jokers, matchesSuit } from './jokers.mjs?v=24';
+import { cardChips, jokers, matchesSuit } from './jokers.mjs?v=25';
 export { jokers };
 
 const suits = ['♠', '♥', '♣', '♦'];
@@ -336,7 +336,17 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   else result = ['Carte haute', 8, 1, first];
 
   const [name, base, multiplier, scoring] = result;
-  const context = { name, played: cards, held: hand.filter(card => !cards.some(c => c.id === card.id)), firstPlay };
+  // Nested patterns are valid: full houses contain pairs and triples,
+  // and straight flushes count as both a straight and a flush.
+  const contains = {
+    pair: sets.some(group => group.length >= 2),
+    three: sets.some(group => group.length >= 3),
+    twoPair: sets.filter(group => group.length >= 2).length >= 2,
+    four: sets.some(group => group.length >= 4),
+    straight, flush,
+  };
+  const context = { name, contains, played: cards,
+    held: hand.filter(card => !cards.some(c => c.id === card.id)), firstPlay };
   let chips = base + scoring.reduce((sum, card) => sum + cardChips(card), 0);
   let mult = multiplier;
   let factor = 1;
@@ -442,7 +452,8 @@ export function start(seed = createSeed(), character = 'classique') {
   if (chosen === 'copieur-supreme') state.owned = [jokers.findIndex(j => j.key === 'plan')];
   if (chosen === 'multiplieur') {
     const ordinary = jokers.map((j, i) => ({ j, i }))
-      .filter(({ j }) => !j.legendary && !j.copyNext && j.key !== 'adn' && !j.prototype);
+      .filter(({ j }) => !j.legendary && !j.copyNext && j.key !== 'adn' &&
+        !j.prototype && !j.originalName); // preserve legacy seed-based starter selection
     state.owned = [ordinary[Math.floor(random() * ordinary.length)].i];
     state.polychromeSlots = [0];
   }
