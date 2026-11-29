@@ -70,3 +70,18 @@ The original raster sheets remain in the repository for backwards reference; the
 - **Vérifié :** intégrité de l'image encodée (CRC32 **3370559233**, égal au fichier généré), compatibilité syntaxique et exécution d'un rendu d'un Joker iconique et d'un Joker normal avec retour SVG.
 - **Non vérifié :** résultat sur Safari iPhone physique, ressenti visuel de l'utilisateur, suite `node --test game.test.mjs`, déploiement de la branche sur GitHub Pages.
 - **Suite :** comparer l'apparence réelle aux deux captures de référence et attendre validation du style avant de remplacer les illustrations du reste du catalogue. La qualité doit primer sur la quantité.
+
+## 29 novembre 2026 — vingt portraits originaux pour les nouveaux jokers jouables
+Une planche originale de 20 scènes en pixel art a été préparée (4 colonnes × 5 lignes, cellules 64 × 96 pixels). Elle est embarquée une seule fois dans `art/joker-passive-20.css` sous forme WebP optimisée (55 540 octets avant encodage base64), et utilisée depuis `joker-art.mjs` par **clé de joker**. Les visuels des 4 jokers emblématiques (Boussole, Orbite π, ADN et Plan) sont préservés. Aucun sprite de Balatro n'est copié.
+
+| Rangée | Colonne 1 | Colonne 2 | Colonne 3 | Colonne 4 |
+|---|---|---|---|---|
+| 1 | Le Saltimbanque (`balatro-joker`) | Rire complice (`jolly`) | Trois éclats (`zany`) | Double parade (`mad`) |
+| 2 | Marche folle (`crazy`) | La Mascarade (`droll`) | La Petite Ruse (`sly`) | Le Triplé (`wily`) |
+| 3 | L’Entente (`clever`) | Ligne droite (`devious`) | La Teinte (`crafty`) | Le Demi-masque (`half-joker`) |
+| 4 | Tableau d’ombre (`blackboard`) | Bouquet des quatre (`flower-pot`) | Reflet vert (`seeing-double`) | Les Inséparables (`duo`) |
+| 5 | Le Trident (`trio`) | La Dynastie (`family`) | La File (`order`) | Le Clan (`tribe`) |
+
+La planche se réutilise pour toutes les éditions (normale, négative, polychrome) sans toucher au gameplay ni au format de sauvegarde `contre-pli-v1`. Le cache hors ligne est incrémenté à `contre-pli-48` et le module `joker-art.mjs?v=5` est chargé dans `app.mjs?v=43`.
+
+**Contrôles à faire sur appareil réel :** lisibilité des portraits à la taille des cartes, état visuel des éditions négatives/polychromes, mise en cache du nouveau CSS sur Safari iPhone. Aucun test physique n'a été réalisé dans cette session.
