@@ -536,13 +536,15 @@ export function consumableOffer(state) {
 
 export function buyConsumable(state, id) {
   const planet = planets.some(p => p.id === id);
-  const offer = planet ? (planetOffer(state)?.id===id?planetOffer(state):consumableOffer(state)) : consumableOffer(state);
+  const dedicated = planetOffer(state);
+  const fromPlanetSlot = dedicated?.id === id;
+  const offer = fromPlanetSlot ? dedicated : consumableOffer(state);
   if (!offer || id !== offer.id ||
       consumableSlotsUsed(state) >= consumableSlotsFor(state) ||
       state.credits < (planet&&hasEquippedJoker(state,'astronomer')?0:shopPrice(state, offer.price))) return state;
   return { ...state, credits: state.credits - (planet&&hasEquippedJoker(state,'astronomer')?0:shopPrice(state, offer.price)),
     consumables: [...(state.consumables ?? []), id],
-    ...(planet ? { planetBoughtRound: state.round } : { consumableBought: true }) };
+    ...(fromPlanetSlot ? { planetBoughtRound: state.round } : { consumableBought: true }) };
 }
 
 // Cards can be rearranged without using them, including identical copies.
