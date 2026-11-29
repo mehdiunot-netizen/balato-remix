@@ -133,3 +133,7 @@ Le propriétaire a validé ces grandes orientations : **ne pas redemander une va
 - Fichiers : game.mjs, app.mjs, game.test.mjs, index.html, sw.js. Aucun changement de la grille du casino, des ID Joker, du style CSS ni de la clé de sauvegarde. Les illustrations Planète restent provisoires.
 - Trois tests de régression ajoutés. GitHub Actions sur le commit `c5e6bdbe1cf16a24d7425f23ff1f0e4fcea33fdb` : syntaxe validée et **67 tests réussis, 0 échec, 0 ignoré** ([résultat](https://github.com/mehdiunot-netizen/balato-remix/actions/runs/46286836306)). Pas d'exécution locale (accès réseau du conteneur indisponible). Test iPhone non effectué. Pas de fusion ni de déploiement demandé.
 - Reste : packs Planète et gamme complète de consommables, édition/scoring, économie, decks, enjeux, boss, catalogue Joker complet et effets par instance, progression et tests de non-régression.
+
+## 29 novembre 2026 — lot suivant : boosters Planète
+- Trois tailles (3/5/5 cartes, 1/1/2 choix, prix 4/6/8). Choix appliqués directement au niveau de main, même avec inventaire plein. Flux RNG distinct, cartes secrètes conditionnées à la main jouée, achat unique par boutique, reprise du pack et des choix partiels après sauvegarde. Passage sans choix déclenche Carte rouge. Aucun changement des anciens tirages, IDs Joker, casino ou clé de sauvegarde.
+- Interface et illustration SVG originale provisoire, cache 79 ; deux tests ajoutés. CI à vérifier après commit ; test iPhone physique et déploiement non vérifiés. Ne pas fusionner main.

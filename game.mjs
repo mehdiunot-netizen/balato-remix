@@ -372,6 +372,44 @@ export function planetOffer(state) {
   return eligible[Math.floor(random()*eligible.length)];
 }
 
+// Celestial boosters use their own RNG stream; existing shop draws are unchanged.
+export const planetPacks = [
+  { name:'Pack Planète', price:4, count:3, picks:1 },
+  { name:'Grand pack Planète', price:6, count:5, picks:1 },
+  { name:'Pack Planète géant', price:8, count:5, picks:2 },
+];
+export function offeredPlanetPack(state) {
+  if (state.phase !== 'shop' || state.planetPackBoughtRound === state.round) return undefined;
+  const random = seededRandom(state.seed, 'planet-pack-offer', state.round);
+  return Math.floor(random() * planetPacks.length);
+}
+export function openPlanetPack(state, id) {
+  const pack = planetPacks[id];
+  if (!Number.isInteger(id) || !pack || offeredPlanetPack(state) !== id ||
+      state.credits < shopPrice(state, pack.price)) return state;
+  const eligible = planets.filter(p => !p.secret ||
+    (state.handHistory ?? []).some(h => h.name === p.hand));
+  const choices = shuffle(eligible, seededRandom(state.seed, 'planet-pack-content', state.round))
+    .slice(0, pack.count).map(p=>p.id);
+  return { ...state, phase:'planet-pack', credits:state.credits-shopPrice(state,pack.price),
+    planetPackBoughtRound:state.round, planetPackChoices:choices, planetPackPicks:pack.picks,
+    planetPackUsed:0 };
+}
+export function choosePlanetPack(state, id) {
+  if (state.phase !== 'planet-pack') return state;
+  if (id === null) {
+    const next = { ...state, phase:'shop', planetPackChoices:[], planetPackPicks:0 };
+    return state.planetPackUsed ? next : raiseJokerProgress(next,'red-card',3);
+  }
+  const planet = planets.find(p=>p.id===id);
+  if (!planet || !state.planetPackChoices?.includes(id) || !(state.planetPackPicks>0)) return state;
+  const picks = state.planetPackPicks - 1;
+  return { ...state, phase:picks ? 'planet-pack':'shop',
+    planetPackChoices:picks ? state.planetPackChoices.filter(p=>p!==id):[],
+    planetPackPicks:picks, planetPackUsed:(state.planetPackUsed??0)+1,
+    handLevels:{ ...(state.handLevels??{}), [planet.hand]:handLevelFor(state,planet.hand)+1 } };
+}
+
 export const consumables = [
   { id: 'bourse', name: 'Bourse', mark: '¤', text: 'Double tes crédits (gain maximal : 50 crédits).', price: 4 },
   { id: 'relance', name: 'Défausse bonus', mark: '↺', text: '+1 défausse pour cette blinde (ancienne sauvegarde).', price: 4 },

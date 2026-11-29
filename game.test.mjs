@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
+import { advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
 
 const cards = (...ids) => ids.map(id => deck.find(c => c.id === id));
 
@@ -1176,4 +1176,59 @@ test('les trois Planètes secrètes sont débloquées uniquement par leur combin
     found.add(planetOffer(unlocked).id);
   }
   for(const p of planets.filter(p=>p.secret)) assert.ok(found.has(p.id),p.id);
+});
+
+test('packs Planète : trois tailles, seed, achat, choix et sauvegarde',()=>{
+  const base={...start('PACK-PLANETE'),phase:'shop',credits:100,consumables:['bourse','souffle']};
+  assert.deepEqual(planetPacks.map(p=>[p.price,p.count,p.picks]),[[4,3,1],[6,5,1],[8,5,2]]);
+  const seen=new Set();
+  for(let i=0;i<80;i++){
+    const shop={...base,seed:'planet-pack-'+i};
+    const id=offeredPlanetPack(shop); seen.add(id);
+    const pack=planetPacks[id], opened=openPlanetPack(shop,id);
+    assert.equal(opened.credits,100-pack.price);
+    assert.deepEqual(opened,openPlanetPack(shop,id));
+    assert.equal(openPlanetPack({...shop,credits:0},id).credits,0);
+    assert.equal(opened.planetPackChoices.length,pack.count);
+    assert.equal(new Set(opened.planetPackChoices).size,pack.count);
+    assert.ok(opened.planetPackChoices.every(id=>!planets.find(p=>p.id===id).secret));
+    assert.equal(choosePlanetPack(opened,'fake'),opened);
+    const restored=restoreRun(JSON.parse(JSON.stringify(opened)));
+    assert.deepEqual(restored,opened);
+    let next=restored;
+    for(let pick=0;pick<pack.picks;pick++){
+      const chosen=next.planetPackChoices[0], p=planets.find(p=>p.id===chosen);
+      const after=choosePlanetPack(next,chosen);
+      assert.equal(handLevelFor(after,p.hand),handLevelFor(next,p.hand)+1);
+      assert.deepEqual(after.consumables,base.consumables);
+      assert.equal(after.credits,opened.credits);
+      assert.equal(choosePlanetPack(after,chosen),after);
+      next=after;
+    }
+    assert.equal(next.phase,'shop');
+    assert.equal(offeredPlanetPack(next),undefined);
+    assert.equal(choosePlanetPack(opened,null).phase,'shop');
+    assert.ok(Number.isInteger(offeredPlanetPack({...next,round:next.round+1})));
+  }
+  assert.equal(seen.size,3);
+});
+test('pack Planète géant : les choix secrets et partiels persistent',()=>{
+  const base={...start('PLANETE-GEANT'),phase:'shop',credits:100,
+    handHistory:planets.filter(p=>p.secret).map(p=>({name:p.hand}))};
+  const found=new Set();
+  for(let i=0;i<150;i++){
+    const shop={...base,seed:'secret-pack-'+i};
+    const id=offeredPlanetPack(shop);
+    const opened=openPlanetPack(shop,id);
+    opened.planetPackChoices.forEach(id=>found.add(id));
+    if(id!==2)continue;
+    const first=opened.planetPackChoices[0], p=planets.find(p=>p.id===first);
+    const partial=choosePlanetPack(opened,first);
+    assert.equal(partial.phase,'planet-pack');
+    assert.equal(partial.planetPackPicks,1);
+    const saved=restoreRun(JSON.parse(JSON.stringify(partial)));
+    assert.deepEqual(saved,partial);
+    assert.equal(handLevelFor(choosePlanetPack(saved,null),p.hand),2);
+  }
+  assert.ok(planets.filter(p=>p.secret).every(p=>found.has(p.id)));
 });
