@@ -2911,3 +2911,27 @@ button.primary {
 .shop-store .shop-card-shelf {
   background: transparent !important;
 }
+
+
+/* v58 — The equipped Joker row must be a transparent display surface.
+   No orange/gray panels behind owned cards; preserve visible card frames. */
+#game > .loadout,
+#game .loadout .joker-collection,
+#game .loadout .joker-collection .joker-fan {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card > .joker-card-face.illustrated-joker {
+  border-style: solid !important;
+  border-width: 2px !important;
+  box-shadow: 1px 2px 4px #030e19b8 !important;
+}
+.shop-store .shop-counter {
+  border-color: transparent;
+}
