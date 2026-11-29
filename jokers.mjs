@@ -67,6 +67,7 @@ const markFor = (rarity, kind) => kind === 'scored' ? '✦' : kind === 'held' ? 
 export const playableBalatroKeys = new Set(['balatro-joker', 'jolly', 'zany', 'mad', 'crazy', 'droll', 'sly', 'wily', 'clever', 'devious', 'crafty', 'half-joker', 'blackboard', 'flower-pot', 'seeing-double', 'duo', 'trio', 'family', 'order', 'tribe',
   'banner', 'mystic-summit', 'abstract', 'blue-joker', 'bull', 'bootstraps', 'stencil', 'swashbuckler', 'card-sharp', 'supernova', 'erosion', 'misprint', 'acrobat', 'baseball-card', 'steel-joker', 'stone-joker', 'drivers-license', 'loyalty-card', 'greedy', 'lusty', 'wrathful', 'gluttonous', 'even-steven', 'odd-todd', 'fibonacci', 'scholar', 'scary-face', 'smiley-face', 'walkie-talkie', 'arrowhead', 'onyx-agate', 'triboulet', 'photograph', 'baron', 'shoot-the-moon', 'raised-fist', 'hanging-chad', 'hack', 'sock-buskin', 'dusk', 'mime', 'blueprint', 'brainstorm',
   'fortune-teller', 'red-card', 'flash-card', 'rough-gem', 'splash']);
+for (const key of ['four-fingers','shortcut','golden-joker','cloud-9','faceless-joker','business-card','golden-ticket','stuntman','troubadour','constellation','pareidolia','bloodstone','chicot']) playableBalatroKeys.add(key);
 const contrePliNames = {
   'balatro-joker': 'Le Saltimbanque',
   'jolly': 'Rire complice',
@@ -207,9 +208,9 @@ scored('fibonacci', 'Fibonacci', 8, '+8 au multiplicateur par As, 2, 3, 5 ou 8 m
 scored('scholar', 'Érudit', 4, 'Chaque As marquant donne +20 jetons et +4 au multiplicateur.',
   card => card.rank===14 ? [20,4,1] : [0,0,1]);
 scored('scary-face', 'Visage effrayant', 4, 'Chaque figure marquante rapporte +30 jetons.',
-  card => card.rank >= 11 && card.rank <= 13 ? [30,0,1] : [0,0,1]);
+  (card,c) => c.isFace ? [30,0,1] : [0,0,1]);
 scored('smiley-face', 'Visage souriant', 4, '+5 au multiplicateur par figure marquante.',
-  card => [0, card.rank>=11 && card.rank<=13 ? 5 : 0, 1]);
+  (card,c) => [0, c.isFace ? 5 : 0, 1]);
 scored('walkie-talkie', 'Talkie-walkie', 4, 'Chaque 10 et 4 marquant apporte +10 jetons et +4 au multiplicateur.',
   card => card.rank === 10 || card.rank === 4 ? [10,4,1] : [0,0,1]);
 scored('arrowhead', 'Pointe de flèche', 7, '+50 jetons par pique marquant.',
@@ -221,7 +222,7 @@ scored('rough-gem', 'Gemme brute', 7, 'Gagne 1 crédit par carreau marquant.',
 scored('triboulet', 'Triboulet', 20, 'Chaque Roi ou Dame marquant donne ×2 au multiplicateur.',
   card => [0,0,(card.rank===12||card.rank===13)?2:1], 'legendary');
 scored('photograph', 'Photographie', 5, '×2 au multiplicateur pour la première figure qui marque.',
-  (card,c) => [0,0,card.rank>=11&&card.rank<=13&&c.firstScoredFace ? 2 : 1]);
+  (card,c) => [0,0,c.firstScoredFace ? 2 : 1]);
 scored('bloodstone', 'Pierre de sang', 7, 'Une chance sur deux de ×1,5 par cœur marquant.',
   (card,c) => [0,0,matchesSuit(card,'♥') && c.coin ? 1.5 : 1], 'uncommon');
 
@@ -239,7 +240,7 @@ addBalatro('hanging-chad','Tchad suspendu',4,'La première carte marquante est a
 addBalatro('hack','Pirate',6,'Chaque 2, 3, 4 ou 5 marquant est activé une seconde fois.',
   { scoredRetriggers:card=>card.rank>=2&&card.rank<=5?1:0 },'uncommon');
 addBalatro('sock-buskin','Tragédie et Comédie',6,'Chaque figure marquante est activée une seconde fois.',
-  { scoredRetriggers:card=>card.rank>=11&&card.rank<=13?1:0 },'uncommon');
+  { scoredRetriggers:(card,c)=>c.isFace?1:0 },'uncommon');
 addBalatro('dusk','Crépuscule',5,'Sur la dernière main, toutes les cartes marquantes sont activées une deuxième fois.',
   { scoredRetriggers:(_,c)=>c.plays===1?1:0 },'uncommon');
 addBalatro('mime','Mime',5,'Répète une fois les effets de chaque carte gardée en main.',
@@ -264,3 +265,15 @@ addBalatro('splash','Plouf',3,'Toutes les cartes jouées participent au score.',
   { allScoring:true });
 addBalatro('pareidolia','Paréidolie',5,'Toutes les cartes sont considérées comme des figures.',
   { allFaces:true },'uncommon');
+
+ // New mechanical entries, appended to preserve every existing ID.
+addBalatro('four-fingers','Quatre doigts',7,'Les suites et couleurs peuvent être formées de quatre cartes.',{fourFingers:true},'uncommon');
+addBalatro('shortcut','Raccourci',7,'Une suite peut sauter un rang entre deux cartes.',{shortcut:true},'uncommon');
+addBalatro('golden-joker','Masque doré',6,'Gagne 4 crédits à chaque blinde remportée.',{roundCredits:4});
+addBalatro('cloud-9','Neuvième ciel',7,'Gagne 1 crédit par 9 dans le paquet à chaque victoire.',{ninePayout:true},'uncommon');
+addBalatro('faceless-joker','Sans visage',4,'Gagne 5 crédits en défaussant au moins trois figures ensemble.',{discardFaces:true});
+addBalatro('business-card','Carte de visite',4,'Chaque figure marquante a une chance sur deux de rapporter 2 crédits.',{scoredBonus:neutralBonus,scoredCredit:(_,c)=>c.isFace&&c.coin?2:0});
+addBalatro('golden-ticket','Billet doré',5,'Chaque carte Ducat marquante rapporte 4 crédits.',{scoredBonus:neutralBonus,scoredCredit:c=>c.augure==='gold'?4:0});
+addBalatro('stuntman','Cascadeur',7,'+250 jetons, mais deux cartes de moins en main.',{bonus:()=>[250,0,1],extraHandSize:-2},'rare');
+addBalatro('troubadour','Troubadour',6,'Deux cartes de plus en main et une main à jouer de moins.',{extraHandSize:2,extraPlays:-1},'uncommon');
+indep('constellation','Constellation',6,'Gagne ×0,1 au multiplicateur par carte Planète utilisée.',(_,c)=>[0,0,1+(c.progress?.constellation??0)*.1],'uncommon');

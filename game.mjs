@@ -1,4 +1,4 @@
-import { cardChips, jokers, matchesSuit } from './jokers.mjs?v=27';
+import { cardChips, jokers, matchesSuit } from './jokers.mjs?v=28';
 export { jokers };
 
 const suits = ['♠', '♥', '♣', '♦'];
@@ -404,10 +404,10 @@ export function choosePlanetPack(state, id) {
   const planet = planets.find(p=>p.id===id);
   if (!planet || !state.planetPackChoices?.includes(id) || !(state.planetPackPicks>0)) return state;
   const picks = state.planetPackPicks - 1;
-  return { ...state, phase:picks ? 'planet-pack':'shop',
+  return raiseJokerProgress({ ...state, phase:picks ? 'planet-pack':'shop',
     planetPackChoices:picks ? state.planetPackChoices.filter(p=>p!==id):[],
     planetPackPicks:picks, planetPackUsed:(state.planetPackUsed??0)+1,
-    handLevels:{ ...(state.handLevels??{}), [planet.hand]:handLevelFor(state,planet.hand)+1 } };
+    handLevels:{ ...(state.handLevels??{}), [planet.hand]:handLevelFor(state,planet.hand)+1 } },'constellation',1);
 }
 
 export const consumables = [
@@ -476,8 +476,8 @@ export function useConsumable(state, slot) {
   const planet = planets.find(p => p.id === id);
   if (!planet && id !== 'bourse' && state.phase !== 'play') return state;
   const next = { ...state, consumables: inventory.filter((_, i) => i !== slot) };
-  if (planet) return { ...next, handLevels: { ...(state.handLevels ?? {}),
-    [planet.hand]: handLevelFor(state, planet.hand) + 1 } };
+  if (planet) return raiseJokerProgress({ ...next, handLevels: { ...(state.handLevels ?? {}),
+    [planet.hand]: handLevelFor(state, planet.hand) + 1 } },'constellation',1);
   if (id === 'bourse') return { ...next, credits: state.credits + Math.min(50, state.credits) };
   if (id === 'relance') return { ...next, discards: state.discards + 1 };
   if (id === 'souffle') return { ...next, plays: state.plays + 1 };
@@ -497,20 +497,35 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   const [first, second = []] = sets;
   const ranks = [...groups.keys()];
   const five = sorted.length === 5;
-  const flush = five && suits.some(suit => sorted.every(card => matchesSuit(card, suit)));
-  const straight = five && ranks.length === 5 &&
-    (ranks[0] - ranks[4] === 4 || ranks.join() === '14,5,4,3,2');
+  const need = owned.some(id=>jokers[id]?.fourFingers) ? 4 : 5;
+  const gap = owned.some(id=>jokers[id]?.shortcut) ? 2 : 1;
+  const flushCards = suits.map(suit=>sorted.filter(card=>matchesSuit(card,suit))).find(group=>group.length>=need) ?? [];
+  const flush = flushCards.length>=need;
+  const sequence = (values) => {
+    const ordered = [...new Set(values)].sort((a,b)=>b-a);
+    const candidates = [ordered,ordered.includes(14)?ordered.filter(r=>r!==14).concat(1):ordered];
+    for (const candidate of candidates) for(let i=0;i+need<=candidate.length;i++){
+      const run=candidate.slice(i,i+need);
+      if(run.slice(1).every((rank,k)=>run[k]-rank>=1&&run[k]-rank<=gap))
+        return run.map(r=>r===1?14:r);
+    }
+    return [];
+  };
+  const straightRanks=sequence(ranks);
+  const straight=straightRanks.length>=need;
+  const straightCards=sorted.filter((card,index)=>straightRanks.includes(card.rank)&&sorted.findIndex(c=>c.rank===card.rank)===index);
+  const straightFlushCards=sorted.filter(card=>flushCards.includes(card)||straightCards.includes(card));
 
   let result;
   // Duplicates from ADN can unlock combinations impossible in a normal 52-card deck.
   if (flush && first.length === 5) result = ['Quintuplé couleur', 160, 16, sorted];
   else if (flush && first.length === 3 && second.length === 2) result = ['Full couleur', 140, 14, sorted];
   else if (first.length === 5) result = ['Quintuplé', 120, 12, sorted];
-  else if (straight && flush) result = ['Quinte flush', 90, 8, sorted];
+  else if (straight && flush) result = ['Quinte flush', 90, 8, straightFlushCards];
   else if (first.length === 4) result = ['Carré', 65, 7, first];
   else if (first.length === 3 && second.length === 2) result = ['Full', 50, 6, sorted];
-  else if (flush) result = ['Couleur', 40, 5, sorted];
-  else if (straight) result = ['Quinte', 35, 5, sorted];
+  else if (flush) result = ['Couleur', 40, 5, flushCards];
+  else if (straight) result = ['Quinte', 35, 5, straightCards];
   else if (first.length === 3) result = ['Brelan', 30, 4, first];
   else if (first.length === 2 && second.length === 2) result = ['Double paire', 25, 3, [...first, ...second]];
   else if (first.length === 2) result = ['Paire', 15, 2, first];
@@ -608,7 +623,7 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
       applied([30,0,1], { name:augures.bonus.name });
     for (const [slot, joker] of resolved.entries()) {
       if (joker?.scoredBonus) {
-        const credit = joker.key === 'rough-gem' && matchesSuit(card,'♦') ? 1 : 0;
+        const credit = joker.scoredCredit?.(card,cardContext) ?? (joker.key === 'rough-gem' && matchesSuit(card,'♦') ? 1 : 0);
         applied(joker.scoredBonus(card,{...cardContext,currentSlot:slot}),
           {id:owned[slot],slot,credit,name:joker.name});
       }
@@ -680,7 +695,7 @@ function drawShopJokers(state, purpose = 'shop', round = state.round) {
 }
 
 export function previewHand(state, cards, trace = false) {
-  const opening = blindFor(state).plays ?? 4;
+  const opening = Math.max(1,(blindFor(state).plays ?? 4)+jokerRuleTotal(state,'extraPlays'));
   return evaluate(cards, state.owned, {
     hand: state.hand,
     firstPlay: state.character === 'tricheur' ||
@@ -731,6 +746,7 @@ export function start(seed = createSeed(), character = 'classique') {
   return deal(state);
 }
 
+const jokerRuleTotal=(state,prop)=>(state.owned??[]).reduce((total,id)=>total+(jokers[id]?.[prop]??0),0);
 function deal(carry) {
   carry = resolveCasinoTagsOnDeal(carry);
   // Purchase markers from a finished shop must never follow the Casino route.
@@ -751,11 +767,9 @@ function deal(carry) {
     const augure = carry.enhancements?.[card.id];
     return augure ? { ...card, augure } : card;
   });
-  const handSize = Math.max(1,(blind.size ?? 8)
-    + (hasEquippedJoker(carry,'juggler')?1:0)
-    - (hasEquippedJoker(carry,'merry-andy')?1:0));
+  const handSize = Math.max(1,(blind.size ?? 8) + jokerRuleTotal(carry,'extraHandSize'));
   const hand = pile.splice(0, handSize);
-  const plays = blind.plays ?? 4;
+  const plays = Math.max(1,(blind.plays ?? 4)+jokerRuleTotal(carry,'extraPlays'));
   const target = carry.legacy ? blind.target : Math.min(
     blind.target, reachableScore(hand, pile, plays, carry.owned, carry),
   );
@@ -765,8 +779,7 @@ function deal(carry) {
     plays: plays + (carry.casinoExtraHands ?? 0) + pendingAstralHands +
       Number((carry.vouchers ?? []).includes('main')),
     discards: (blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0) + pendingAstralDiscards
-      + (hasEquippedJoker(carry,'drunkard')?1:0)
-      + (hasEquippedJoker(carry,'merry-andy')?3:0),
+      + jokerRuleTotal(carry,'extraDiscards'),
     firstHandPlayed: false,
     consumableBought: false, hand, pile, offers: [], last: null, reward: 0 };
 }
@@ -837,6 +850,7 @@ export function useCards(state, ids, action) {
     next=raiseJokerProgress(next,'green-joker',-1);
     next=raiseJokerProgress(next,'ramen',cards.length);
     next=raiseJokerProgress(next,'yorick',cards.length);
+    if(cards.filter(c=>hasEquippedJoker(state,'pareidolia')||(c.rank>=11&&c.rank<=13)).length>=3) next.credits+=5*jokerRuleTotal(state,'discardFaces');
   }
   const dnaCopies = [];
   if (action === 'play') {
@@ -874,7 +888,9 @@ export function useCards(state, ids, action) {
         next.casinoTags = (state.casinoTags ?? []).filter(tag => tag.kind !== 'boss');
       }
       next.rewardBreakdown={...payout,gold:next.goldReward,bossBonus};
-      next.reward=payout.direct+payout.interest+next.goldReward+bossBonus;
+      const extraJokerCredits=jokerRuleTotal(next,'roundCredits')+jokerRuleTotal(next,'ninePayout')*remainingDeck(next).filter(c=>c.rank===9).length;
+      if(extraJokerCredits) next.rewardBreakdown.jokers=extraJokerCredits;
+      next.reward=payout.direct+payout.interest+next.goldReward+bossBonus+extraJokerCredits;
       next.credits += next.reward;
       next=raiseJokerProgress(next,'popcorn',1);
       if (blindFor(state).kind === 'Boss' && hasEquippedJoker(next,'campfire'))
@@ -894,9 +910,7 @@ export function useCards(state, ids, action) {
     if (!next.plays) return { ...next, phase: 'lose' };
   }
   const remainingHand = state.hand.filter(c => !ids.includes(c.id));
-  const handLimit = Math.max(1,(blindFor(state).size ?? 8)
-    + (hasEquippedJoker(state,'juggler')?1:0)
-    - (hasEquippedJoker(state,'merry-andy')?1:0));
+  const handLimit = Math.max(1,(blindFor(state).size ?? 8) + jokerRuleTotal(state,'extraHandSize'));
   // Ordinary draws refill only to the hand limit; DNA copies are independent
   // and are never discarded or denied when the hand is already full.
   const drawCount = Math.min(state.pile.length,

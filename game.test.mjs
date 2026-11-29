@@ -1076,7 +1076,7 @@ test('socle Joker : contextes persistants, score et prévisualisation détermini
   assert.deepEqual(room.owned,[id('banner'),id('bull'),id('misprint')]);
   const restored = restoreRun(JSON.parse(JSON.stringify(room)));
   assert.deepEqual(previewHand(restored,played),a);
-  assert.equal(jokers.length,106,'identifiants numériques inchangés');
+  assert.ok(jokers.length>=106,'les 106 identifiants antérieurs sont conservés');
 });
 
 
@@ -1251,4 +1251,36 @@ test('économie : récompense directe plafonnée à 6, intérêts et bonus sépa
   assert.equal(won.credits,46);
   assert.equal(won.casinoTags.length,1);
   assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(won))).rewardBreakdown,won.rewardBreakdown);
+});
+
+test('règles avancées : quatre doigts, raccourci et cartes non marquantes',()=>{
+ const id=k=>jokers.findIndex(j=>j.key===k);
+ assert.equal(evaluate(cards('♥2','♥3','♥4','♥5'),[id('four-fingers')]).name,'Quinte flush');
+ assert.equal(evaluate(cards('♠2','♦4','♣6','♥8','♠10'),[id('shortcut')]).name,'Quinte');
+ assert.equal(evaluate(cards('♥2','♥4','♥6','♥8','♠14'),[id('four-fingers')]).chips,60);
+});
+test('Paréidolie et Billet doré déclenchent réellement les effets par carte',()=>{
+ const id=k=>jokers.findIndex(j=>j.key===k);
+ assert.equal(evaluate(cards('♥2'),[id('pareidolia'),id('scary-face')]).chips,40);
+ assert.equal(evaluate([{...cards('♥2')[0],augure:'gold'}],[id('golden-ticket')]).creditsEarned,4);
+});
+test('gains de jokers à la victoire, à la défausse et progression Planète',()=>{
+ const id=k=>jokers.findIndex(j=>j.key===k);
+ const base=start('v81');
+ let run={...base,owned:[id('golden-joker'),id('cloud-9')],hand:cards('♥14'),score:base.target-1};
+ run=useCards(run,['♥14'],'play');
+ assert.equal(run.rewardBreakdown.jokers,8);
+ run={...base,owned:[id('faceless-joker')],hand:cards('♠11','♥12','♦13')};
+ assert.equal(useCards(run,run.hand.map(c=>c.id),'discard').credits,base.credits+5);
+ const p=planets[0];
+ run=useConsumable({...base,owned:[id('constellation')],consumables:[p.id]},0);
+ assert.equal(run.jokerProgress.constellation,1);
+});
+test('Cascadeur et Troubadour modifient la prochaine distribution',()=>{
+ const id=k=>jokers.findIndex(j=>j.key===k);
+ const base=start('v81-size');
+ const next=advance({...base,phase:'shop',owned:[id('stuntman')]});
+ assert.equal(next.hand.length,6);
+ const other=advance({...base,phase:'shop',owned:[id('troubadour')]});
+ assert.equal(other.hand.length,10); assert.equal(other.plays,3);
 });
