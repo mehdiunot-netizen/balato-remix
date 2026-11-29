@@ -87,3 +87,6 @@ Validation : 100 tests moteur, syntaxe et diff. Chromium tactile en 896 × 414 :
 
 ## Correctif public — reprise au toucher
 Le filtre des commandes par glisser-déposer bloquait aussi le toucher du bouton Reprendre. La reprise est une action de navigation qui retrouve son activation directe au toucher et au clavier. Le jeu conserve ses gestes de dépôt. App v84, cache 97. Les 100 tests moteur et le parcours de reprise tactile en ligne puis hors ligne en émulation paysage passent.
+
+## Correctif public — gestes de boutique et navigation
+Un déplacement immédiat de Joker n'attend plus 190 ms. Le défilement horizontal commence seulement dans le rayon et s'il peut défiler dans le sens demandé. Les cibles Acheter et inventaire Joker acceptent le dépôt et s'illuminent avec une offre valide. Relancer, Manche suivante, choix de salle et départ de partie sont au toucher. App v85, cache 98. Les 100 tests moteur passent. Parcours tactile Chromium : achats Joker rapides vers les deux cibles, annulation sans achat, contrôle du pack Joker, relance, progression et choix de salle.

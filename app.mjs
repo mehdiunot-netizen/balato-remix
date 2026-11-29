@@ -441,7 +441,7 @@ function render(focus, scored = false) {
     content = `
       <section class="casino-board" aria-label="Carte des neuf blindes">
         <header class="casino-heading"><h3 tabindex="-1">Parcours des blindes</h3>
-          <p>Glisse le jeton sur une case éclairée · ${columns[col]}</p></header>
+          <p>Touche une case éclairée ou dépose le jeton · ${columns[col]}</p></header>
         <div class="casino-map" role="group" aria-label="Trois petites, trois moyennes et trois boss">
           <svg class="casino-path-links" viewBox="0 0 900 300" preserveAspectRatio="none" aria-hidden="true">${links}</svg>
           ${casinoTiles.map(({ column,lane,blind:choice,reward,active,reachable,visited,skipped:wasSkipped }) => {
@@ -896,10 +896,10 @@ function cleanupOfferDrag(pointerId, x, y, cancelled = false) {
   if (!drag.touchId && drag.card.hasPointerCapture?.(pointerId)) {
     try { drag.card.releasePointerCapture(pointerId); } catch { /* capture already released */ }
   }
-  if (drag.holdTimer !== null && drag.holdTimer !== undefined) window.clearTimeout(drag.holdTimer);
   drag.card.classList.remove('shop-offer-drag-source');
   drag.ghost?.remove();
   zone?.classList.remove('is-drop-target');
+  game.querySelector('.joker-collection')?.classList.remove('is-shop-drop-target');
   if (!drag.started) return;
   suppressDragClick = true;
   window.setTimeout(() => { suppressDragClick = false; }, 250);
@@ -927,13 +927,8 @@ function beginOfferDrag(card, pointerId, x, y, touchId = null) {
   selectShopOffer(id);
   game.querySelector('.shop-inspect')?.setAttribute('hidden', '');
   offerDrag = { pointerId, x, y, id, card, touchId, started: false, ghost: null,
-    ready: touchId === null, scrolling: false, shelf: card.closest('.shop-card-shelf'),
-    initialScrollLeft: card.closest('.shop-card-shelf')?.scrollLeft ?? 0, holdTimer: null };
-  if (touchId !== null) {
-    offerDrag.holdTimer = window.setTimeout(() => {
-      if (offerDrag?.pointerId === pointerId && !offerDrag.scrolling) offerDrag.ready = true;
-    }, 190);
-  }
+    scrolling: false, shelf: card.closest('.shop-card-shelf'),
+    initialScrollLeft: card.closest('.shop-card-shelf')?.scrollLeft ?? 0 };
   if (touchId === null) {
     try { card.setPointerCapture(pointerId); } catch { /* Capture unsupported. */ }
   }
@@ -941,7 +936,7 @@ function beginOfferDrag(card, pointerId, x, y, touchId = null) {
 
 function moveOfferDrag(pointerId, x, y) {
   const drag = offerDrag;
-  if (!drag || drag.pointerId !== pointerId || !drag.ready || drag.scrolling) return;
+  if (!drag || drag.pointerId !== pointerId || drag.scrolling) return;
   if (!drag.started && Math.hypot(x - drag.x, y - drag.y) > 8) {
     drag.started = true;
     const ghost = document.createElement('div');
@@ -957,7 +952,10 @@ function moveOfferDrag(pointerId, x, y) {
   drag.ghost.style.left = x + 'px';
   drag.ghost.style.top = y + 'px';
   const zone = game.querySelector('.shop-buy-zone');
-  zone?.classList.toggle('is-drop-target', inBuyZone(zone, x, y) && shopOfferCanBuy(drag.id));
+  const allowed = shopOfferCanBuy(drag.id);
+  const inventory = game.querySelector('.joker-collection');
+  zone?.classList.toggle('is-drop-target', inBuyZone(zone, x, y) && allowed);
+  inventory?.classList.toggle('is-shop-drop-target', inBuyZone(inventory,x,y) && allowed);
 }
 game.addEventListener('pointerdown', event => {
   if (event.pointerType === 'touch' || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -990,15 +988,15 @@ document.addEventListener('touchmove', event => {
   if (!t) return;
   if (event.cancelable) event.preventDefault();
   const drag = offerDrag;
-  if (!drag.ready && !drag.started) {
-    const dx = t.clientX - drag.x, dy = t.clientY - drag.y;
-    if (Math.abs(dx) > 11 || Math.abs(dy) > 11) {
-      drag.scrolling = true;
-      if (drag.holdTimer !== null) window.clearTimeout(drag.holdTimer);
-    }
-    if (drag.scrolling && drag.shelf && Math.abs(dx) > Math.abs(dy)) {
-      drag.shelf.scrollLeft = drag.initialScrollLeft - dx;
-    }
+  const dx = t.clientX - drag.x;
+  const dy = t.clientY - drag.y;
+  if (!drag.started && !drag.scrolling && Math.hypot(dx,dy) > 8 &&
+      Math.abs(dx) > Math.abs(dy) && inBuyZone(drag.shelf,t.clientX,t.clientY)) {
+    const available = drag.shelf.scrollWidth - drag.shelf.clientWidth;
+    drag.scrolling = dx > 0 ? drag.initialScrollLeft > 0 : drag.initialScrollLeft < available - 1;
+  }
+  if (drag.scrolling) {
+    drag.shelf.scrollLeft = drag.initialScrollLeft - dx;
     return;
   }
   moveOfferDrag(drag.pointerId, t.clientX, t.clientY);
@@ -1335,21 +1333,20 @@ const packOpenControls = '.shop button:is([data-pack], [data-joker-pack], [data-
 const packChoiceControls = 'button:is([data-joker-pack-choice], [data-planet-pack-choice], [data-astral-effect], [data-augure], [data-eclipse])';
 const casinoTargets = 'button:is([data-casino-lane], [data-action="casino-skip"], [data-action="casino-bonus-pack"]):enabled';
 const commandLabels = {
-  reroll:'Relancer', advance:'Continuer', endless:'Continuer', restart:'Rejouer',
   'skip-planet-pack':'Passer', 'skip-joker-pack':'Passer', 'skip-astral-pack':'Passer',
   'skip-pack':'Passer', 'skip-eclipse':'Passer', 'confirm-prune':'Retirer',
   'back-prune':'Retour', 'back-augure-target':'Retour', 'back-astral-target':'Retour',
   'sort-value':'Trier', 'sort-suit':'Trier',
 };
 const commandSelector = Object.keys(commandLabels).map(action => 'button[data-action="' + action + '"]').join(',');
-const dialogCommands = '[data-confirm-shop-detail], #joker-dialog-sell, #consumable-dialog-sell, #consumable-dialog-use, #seed-form button[type="submit"]';
+const dialogCommands = '[data-confirm-shop-detail], #joker-dialog-sell, #consumable-dialog-sell, #consumable-dialog-use';
 const additionalDragControls = commandSelector + ', ' + dialogCommands +
   ', button:is([data-augure-target], [data-astral-target], [data-prune])';
 const shopPurchaseSources = '.shop [data-shop-detail]';
 const packDragControls = [packOpenControls, packChoiceControls, additionalDragControls, '.casino-choice-token'].join(', ');
 const dragSources = packDragControls + ', ' + shopPurchaseSources;
 document.addEventListener('click', event => {
-  if (event.detail === 0 || !event.target.closest(packDragControls + ', ' + casinoTargets + ', [data-action="buy-selected"]')) return;
+  if (event.detail === 0 || !event.target.closest(packDragControls + ', [data-action="buy-selected"]')) return;
   event.preventDefault();
   event.stopImmediatePropagation();
 }, true);

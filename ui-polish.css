@@ -1304,3 +1304,8 @@ button:is([data-action="reroll"], [data-action="advance"], [data-action="endless
   pointer-events: none !important;
   margin: 0 !important;
 }
+
+.joker-collection.is-shop-drop-target {
+  outline: 2px solid #ffda8c;
+  outline-offset: -2px;
+}
