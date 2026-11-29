@@ -149,7 +149,7 @@ test('les nouveaux jokers utilisent les cartes gardées et le numéro de main da
     { type: 'add', id: owned[1], slot: 1, chips: 35, mult: 0 },
     { type: 'factor', id: owned[2], slot: 2, factor: 1.75 },
   ]);
-  assert.equal(previewHand({ ...state, plays: 3 }, played).mult, 6);
+  assert.equal(previewHand({ ...state, plays: 3, firstHandPlayed: true }, played).mult, 6);
   assert.equal(restoreRun({ ...state, catalogSize: undefined }).catalogSize, jokers.length);
 });
 
@@ -540,8 +540,8 @@ test('ADN respecte la taille de main et se cumule avec les jokers copieurs', () 
 test('Le Tricheur garde tous les bonus de première main et les sauvegardes existantes', () => {
   const first = jokers.findIndex(j => j.name === 'Feu de départ');
   const a = deck[0];
-  const tricheur = { ...start('TRICHE', 'tricheur'), owned: [first], plays: 2 };
-  const normal = { ...start('NORMAL'), owned: [first], plays: 2 };
+  const tricheur = { ...start('TRICHE', 'tricheur'), owned: [first], plays: 2, firstHandPlayed: true };
+  const normal = { ...start('NORMAL'), owned: [first], plays: 2, firstHandPlayed: true };
   assert.equal(previewHand(tricheur, [a]).total, Math.floor(previewHand(normal, [a]).total * 1.75));
   const legacy = restoreRun({ ...start('old'), character: undefined });
   assert.equal(characterFor(legacy).id, 'classique');
@@ -1575,4 +1575,34 @@ test('ADN après une défausse conserve l’amélioration dans la main et après
   const next = advance({ ...restored, phase: 'shop' });
   const redealt = [...next.hand, ...next.pile].find(card => card.id === copy.id);
   assert.equal(redealt?.augure, 'prism');
+});
+
+test('l’aperçu inclut les bonus de progression copiés et les répétitions sans modifier la partie', () => {
+  const id = key => jokers.findIndex(joker => joker.key === key);
+  const hand = cards('♥2', '♣3', '♦4', '♠5', '♥6');
+  const run = { ...start('PREVIEW-COPIES'), hand, target: 100000,
+    owned: [id('plan'), id('runner'), id('hack'), id('wee-joker')] };
+  const selected = hand.map(card => card.id);
+  const before = JSON.stringify(run);
+  const preview = previewHand(run, hand, true);
+  assert.equal(JSON.stringify(run), before);
+  assert.ok(preview.scoredEvents.length > hand.length);
+  const played = useCards(run, selected, 'play');
+  assert.deepEqual(played.last, preview);
+  assert.equal(played.score, preview.total);
+  assert.equal(played.jokerProgress.runner, 15);
+  const restored = restoreRun(JSON.parse(JSON.stringify(played)));
+  assert.deepEqual(restored.jokerProgress, played.jokerProgress);
+});
+
+test('Feu de départ fonctionne sur la première main même avec Grand large', () => {
+  const run = start('FEU-GRAND-LARGE', 'classique', undefined, 'large');
+  const fire = jokers.findIndex(joker => joker.name === 'Feu de départ');
+  const state = { ...run, owned: [fire], target: 100000 };
+  const hand = state.hand.slice(0, 1);
+  const prediction = previewHand(state, hand);
+  assert.equal(prediction.mult, 1.75);
+  const played = useCards(state, [hand[0].id], 'play');
+  assert.equal(played.last.total, prediction.total);
+  assert.equal(previewHand(played, played.hand.slice(0, 1)).mult, 1);
 });

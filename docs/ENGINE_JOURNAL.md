@@ -47,3 +47,11 @@ Validation : 96 tests Node réussis, syntaxe des modules vérifiée. Chromium ta
 Le premier jeu d'une seule carte, y compris après une défausse, conserve désormais l'amélioration sur la copie immédiate et dans le registre permanent du paquet. Une modification du registre par Masque de Midas pendant la même main conserve l'entrée d'ADN. Les IDs des Jokers, la seed et la clé de sauvegarde restent compatibles.
 
 Validation locale : 97 tests Node réussis, dont copie après une défausse, sérialisation et distribution à la blinde suivante. Syntaxe JS vérifiée. Safari sur iPhone physique reste à vérifier.
+
+## Aperçu du score, première main et cache des Jokers
+
+- L'aperçu et le jeu utilisent la même préparation des effets avant score. L'aperçu calcule les bonus déclenchés par la main, dont les progressions utilisées par les copieurs, sans modifier l'état ni consommer la seed. Le jeu continue d'écrire les progressions après validation.
+- Feu de départ suit le marqueur de première main jouée, même quand la difficulté retire une main. Les fixtures de milieu de blinde précisent désormais qu'une main a déjà été jouée.
+- Import graphique v7, cache 91 : le dernier lot de scènes Joker peut être chargé sur une installation existante. Les dessins sont ceux du lot GPT.
+
+Validation : 99 tests Node réussis. Couverture ajoutée pour Plan, Coureur et les répétitions de Pirate, avec reprise de la progression, ainsi que Feu de départ en Grand large. Syntaxe et références des modules vérifiées. Le rendu sur iPhone physique reste à valider.

@@ -166,8 +166,7 @@ function raiseJokerProgress(state,key,amount) {
   return { ...state, jokerProgress:{...old,[field]:Math.max(0,(old[field]??0)+amount)} };
 }
 function roundSuit(state,key){return suits[Math.floor(seededRandom(state.seed,key,state.round)()*4)];}
-function prepareJokerPlay(state,cards) {
-  const name = evaluate(cards,state.owned).name;
+function prepareJokerPlay(state,cards,name) {
   let next=raiseJokerProgress(state,'green-joker',1);
   if (hasEquippedJoker(next,'ride-the-bus')) {
     const face=cards.some(c=>c.rank>=11&&c.rank<=13);
@@ -879,15 +878,54 @@ function bossHandAllowed(state,cards,name){
  const history=(state.handHistory??[]).filter(h=>h.round===state.round&&h.accepted!==false);
  return !(key==='psychic'&&cards.length!==5 || key==='eye'&&history.some(h=>h.name===name) || key==='mouth'&&history.length&&history[0].name!==name);
 }
+function prepareScoredHand(state, cards, next) {
+  const dnaCopies = [];
+  // Copies enter the hand immediately and become permanent deck cards.
+  // Multiple triggering jokers can push the hand beyond its usual size.
+  const boss=blindFor(state)?.key;
+  const name=evaluate(cards,state.owned,{jokerState:{disabledSlot:bossDisabledJoker(state)}}).name;
+  const allowed=bossHandAllowed(state,cards,name);
+  if (allowed && !state.firstHandPlayed && cards.length === 1) {
+    const existing = state.bonusCards ?? [];
+    const source = cards[0];
+    for (let i = 0; i < dnaActivations(state); i++) {
+      dnaCopies.push({ ...source, id: 'adn-' + state.round + '-' + (existing.length + i) });
+    }
+    if (dnaCopies.length) {
+      next.bonusCards = [...existing, ...dnaCopies];
+      const improvement = state.enhancements?.[source.id] ?? source.augure;
+      if (improvement) {
+        next.enhancements = { ...state.enhancements };
+        for (const copy of dnaCopies) {
+          copy.augure = improvement;
+          next.enhancements[copy.id] = improvement;
+        }
+      }
+    }
+  }
+  if (allowed) next = prepareJokerPlay(next, cards, name);
+  if(allowed&&hasEquippedJoker(state,'space-joker')&&seededRandom(state.seed,'space',state.round*10000+(state.handHistory??[]).length)()<.25) next=levelUp(next,name);
+  if (dnaCopies.length) next=raiseJokerProgress(next,'hologram',dnaCopies.length);
+  return { next, dnaCopies, boss, name, allowed };
+}
+
 export function previewHand(state, cards, trace = false) {
-  const opening = Math.max(1,(blindFor(state).plays ?? 4)+jokerRuleTotal(state,'extraPlays')+(deckRule(state).plays??0));
+  const { next } = prepareScoredHand(state, cards, { ...state, plays: state.plays - 1 });
+  return scorePreparedHand(state, next, cards, trace);
+}
+
+function scorePreparedHand(state, prepared, cards, trace) {
+  return scoreHand({ ...state, jokerProgress: prepared.jokerProgress,
+    bonusCards: prepared.bonusCards, handLevels: prepared.handLevels }, cards, trace);
+}
+
+function scoreHand(state, cards, trace) {
   const blind=blindFor(state);
   const name=evaluate(cards,state.owned,{jokerState:{disabledSlot:bossDisabledJoker(state)}}).name;
   const levels=blind?.key==='arm'?{...(state.handLevels??{}),[name]:Math.max(1,handLevelFor(state,name)-1)}:state.handLevels;
   const result=evaluate(cards, state.owned, {
     hand: state.hand,
-    firstPlay: state.character === 'tricheur' ||
-      (state.plays >= opening && !state.firstHandPlayed),
+    firstPlay: state.character === 'tricheur' || !state.firstHandPlayed,
     trace,
     polychromeSlots: state.polychromeSlots ?? [],
     jokerState: {
@@ -1085,37 +1123,13 @@ export function useCards(state, ids, action) {
     if(state.bossRulesVersion||hasEquippedJoker(state,'burnt-joker')||hasEquippedJoker(state,'trading-card')||hasEquippedJoker(state,'delayed-gratification'))next.discardUsed=true;
     if(cards.filter(c=>hasEquippedJoker(state,'pareidolia')||(c.rank>=11&&c.rank<=13)).length>=3) next.credits+=5*jokerRuleTotal(state,'discardFaces');
   }
-  const dnaCopies = [];
+  let dnaCopies = [];
   if (action === 'play') {
-    // Copies enter the hand immediately and become permanent deck cards.
-    // Multiple triggering jokers can push the hand beyond its usual size.
-    const boss=blindFor(state)?.key;
-    const name=evaluate(cards,state.owned,{jokerState:{disabledSlot:bossDisabledJoker(state)}}).name;
-    const allowed=bossHandAllowed(state,cards,name);
-    if (allowed && !state.firstHandPlayed && cards.length === 1) {
-      const existing = state.bonusCards ?? [];
-      const source = cards[0];
-      for (let i = 0; i < dnaActivations(state); i++) {
-        dnaCopies.push({ ...source, id: 'adn-' + state.round + '-' + (existing.length + i) });
-      }
-      if (dnaCopies.length) {
-        next.bonusCards = [...existing, ...dnaCopies];
-        const improvement = state.enhancements?.[source.id] ?? source.augure;
-        if (improvement) {
-          next.enhancements = { ...state.enhancements };
-          for (const copy of dnaCopies) {
-            copy.augure = improvement;
-            next.enhancements[copy.id] = improvement;
-          }
-        }
-      }
-    }
-    if(allowed) next=prepareJokerPlay(next,cards);
-    if(allowed&&hasEquippedJoker(state,'space-joker')&&seededRandom(state.seed,'space',state.round*10000+(state.handHistory??[]).length)()<.25) next=levelUp(next,name);
-    if (dnaCopies.length) next=raiseJokerProgress(next,'hologram',dnaCopies.length);
+    const prepared = prepareScoredHand(state, cards, next);
+    ({ next, dnaCopies } = prepared);
+    const { boss, name, allowed } = prepared;
     next.firstHandPlayed = true;
-    next.last = previewHand({ ...state, jokerProgress:next.jokerProgress,
-      bonusCards:next.bonusCards,handLevels:next.handLevels },cards,true);
+    next.last = scorePreparedHand(state, next, cards, true);
     if(allowed){
  const events=next.last.scoredEvents??[];next=raiseJokerProgress(next,'ice-cream',1);next=raiseJokerProgress(next,'seltzer',1);
  next=raiseJokerProgress(next,'wee-joker',8*events.filter(id=>cards.some(c=>c.id===id&&c.rank===2)).length);
