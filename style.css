@@ -2719,3 +2719,44 @@ button.primary {
   aspect-ratio: 2 / 3;
   margin: 0;
 }
+
+/* v53: iOS native touch drag and nonblocking selected-joker details. */
+.shop-store { position: relative; }
+.shop-store .shop-inspect[hidden] { display:none!important; }
+.shop-store .shop-inspect {
+  position: absolute;
+  z-index: 12;
+  top: 2px;
+  right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: min(52%, 260px);
+  max-height: clamp(33px, 15dvh, 79px);
+  overflow: hidden;
+  padding: 4px 7px;
+  border: 1px solid #d7be80;
+  border-radius: 6px;
+  background: #142a36f5;
+  color: #f6e5b9;
+  box-shadow: 0 2px 7px #091a29cc;
+  pointer-events: none;
+}
+.shop-store .shop-inspect strong {
+  font: 900 clamp(.64rem, 1.4vw, .88rem)/1.12 sans-serif;
+}
+.shop-store .shop-inspect small {
+  font: 600 clamp(.56rem, 1.1vw, .72rem)/1.2 sans-serif;
+  color: #f0f0e5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.shop-store .shop-card-shelf .joker-offer-preview,
+.shop-store .shop-card-shelf .joker-offer-preview *,
+.shop-store .shop-card-shelf .joker-offer-preview .joker-made-card {
+  touch-action: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
