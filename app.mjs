@@ -173,7 +173,6 @@ function render(focus, scored = false) {
         aria-label="${name}${negative ? ', négatif' : ''}${polychrome ? ', polychrome' : ''} : voir les détails ou faire glisser pour vendre">
         <span class="joker-card-top" aria-hidden="true">✦ <span>${index + 1}</span></span>
         ${jokerPortrait(id, mark)}
-        <span class="joker-card-name">${name}</span>
         ${negative ? '<span class="joker-card-edition" aria-hidden="true">NÉG.</span>' : ''}
         ${polychrome ? '<span class="joker-card-edition rainbow" aria-hidden="true">POLY.</span>' : ''}
       </button>
@@ -193,7 +192,7 @@ function render(focus, scored = false) {
       title="${item.name} · ${item.text}"
       aria-label="${item.name} : voir les détails ; glisser pour changer l’ordre">
       ${consumablePortrait(item.id)}
-      <strong class="consumable-card-name">${item.name}</strong></button>`;
+      </button>`;
   }).join('');
 
   let content;
@@ -323,8 +322,7 @@ function render(focus, scored = false) {
           <button data-action="skip-joker-pack">Passer</button></header>
         <ul class="offers joker-pack-options">${(state.jokerPackChoices ?? []).map(id => {
           const joker = jokers[id];
-          return `<li>${jokerPortrait(id, joker.mark)}
-            <strong>${joker.name}</strong><small>${joker.text}</small>
+          return `<li><button type="button" class="joker-offer-preview" data-offer-info="${id}" aria-label="Voir ${joker.name} et son effet">${jokerPortrait(id, joker.mark)}</button>
             <button class="primary" data-joker-pack-choice="${id}">Choisir</button></li>`;
         }).join('')}</ul>
       </section>`;
@@ -336,11 +334,12 @@ function render(focus, scored = false) {
     const eclipse = eclipseOffer(state);
     const consumable = consumableOffer(state);
     content = `
-      <section class="shop">
+      <section class="shop shop-store">
         <header class="shop-header ${scored ? 'blind-cleared' : ''}">
-          <div><h3 tabindex="-1">Boutique</h3><p>Blinde franchie · +${state.reward} crédits${state.goldReward ? ' (dont ' + state.goldReward + ' Ducat)' : ''}</p></div>
+          <div><h3 tabindex="-1">Boutique <small class="shop-swipe-hint">⇆ Glisser</small></h3><p>Blinde franchie · +${state.reward} crédits${state.goldReward ? ' (dont ' + state.goldReward + ' Ducat)' : ''}</p></div>
           <button class="primary" data-action="advance">Blinde suivante</button>
         </header>
+        <div class="shop-carousel" role="region" aria-label="Offres de la boutique : balayer horizontalement" tabindex="0">
         ${pack || jokerPack || eclipse || consumable ? `<div class="pack-shelf" aria-label="Pochettes et consommables">
           ${pack ? `<button data-pack="${packId}" ${state.credits < shopPrice(state, pack.price) ? 'disabled' : ''}>
             ${pack.name} · ${shopPrice(state, pack.price)} cr.</button>` : ''}
@@ -353,14 +352,14 @@ function render(focus, scored = false) {
           ${consumable ? `<button data-buy-consumable="${consumable.id}"
             ${state.credits < shopPrice(state, consumable.price) || (state.consumables ?? []).length >= capacity ? 'disabled' : ''}
             aria-label="Acheter ${consumable.name} pour ${shopPrice(state, consumable.price)} crédits">${consumable.mark} ${consumable.name} · ${shopPrice(state, consumable.price)} cr.</button>` : ''}</div>` : ''}
-        <ul class="offers">${state.offers.map(id => {
+        <ul class="offers shop-offers">${state.offers.map(id => {
           const joker = jokers[id];
           const full = state.character !== 'negatif' && jokerSlotsUsed(state) >= JOKER_SLOT_LIMIT;
-          return `<li>${jokerPortrait(id, joker.mark)}
-          <div><strong>${joker.name}</strong><small>${joker.text}</small></div>
+          return `<li><button type="button" class="joker-offer-preview" data-offer-info="${id}" aria-label="Voir ${joker.name} et son effet">${jokerPortrait(id, joker.mark)}</button>
           <button data-buy="${id}" aria-label="Acheter ${joker.name} pour ${joker.price} crédits"
           ${full || state.credits < shopPrice(state, joker.price) ? 'disabled' : ''}>${shopPrice(state, joker.price)} cr.</button></li>`;
         }).join('')}</ul>
+        </div>
         ${jokerSlotsUsed(state) >= JOKER_SLOT_LIMIT ? '<p>Vos cinq emplacements sont occupés.</p>' : ''}
       </section>`;
   } else {
@@ -699,6 +698,19 @@ game.addEventListener('click', event => {
     consumableDialogUse.disabled = !allowed;
     consumableDialogUse.textContent = allowed ? 'Utiliser cette carte' : 'Disponible pendant une blinde';
     consumableDialog.showModal();
+    return;
+  }
+  if (target.dataset.offerInfo !== undefined) {
+    const id = Number(target.dataset.offerInfo);
+    const joker = jokers[id];
+    if (!joker || !['shop', 'joker-pack'].includes(state.phase)) return;
+    document.querySelector('#joker-dialog-art').innerHTML = jokerPortrait(id, joker.mark);
+    document.querySelector('#joker-dialog-title').textContent = joker.name;
+    document.querySelector('#joker-dialog-text').textContent = joker.text;
+    document.querySelector('#joker-dialog-editions').textContent = '';
+    jokerDialogSell.hidden = true;
+    jokerDialogSell.removeAttribute('data-sell-slot');
+    jokerDialog.showModal();
     return;
   }
   if (target.dataset.jokerInfo !== undefined) {
