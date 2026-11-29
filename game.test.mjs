@@ -824,3 +824,28 @@ test('un nouveau magasin Casino repropose Tarot et Joker après des achats dans 
   assert.equal(offeredPack(restored), offeredPack(secondShop));
   assert.equal(offeredJokerPack(restored), offeredJokerPack(secondShop));
 });
+
+
+test('une vieille boutique Casino récupère ses packs sans rouvrir ceux achetés après correction', () => {
+  const initial = startInCasino('PACKS-ANCIENNE-SAUVEGARDE', 'negatif');
+  const round = chooseCasinoRoom(initial, 0);
+  const shop = { ...round, phase: 'shop', credits: 100, packBought: true,
+    jokerPackBought: true, casinoPath: [{ round: 0, lane: 0 }] };
+  const migrated = restoreRun(JSON.parse(JSON.stringify(shop)));
+  assert.equal(migrated.packBought, false);
+  assert.equal(migrated.jokerPackBought, false);
+  const tarotId = offeredPack(migrated);
+  const jokerId = offeredJokerPack(migrated);
+  assert.ok(Number.isInteger(tarotId));
+  assert.ok(Number.isInteger(jokerId));
+  const openedTarot = openPack(migrated, tarotId);
+  assert.equal(openedTarot.packBoughtRound, migrated.round);
+  const reloadedTarotShop = restoreRun({ ...openedTarot, phase: 'shop', choices: [] });
+  assert.equal(offeredPack(reloadedTarotShop), undefined, 'le même Tarot reste épuisé après rechargement');
+  const openedJoker = openJokerPack(reloadedTarotShop, jokerId);
+  assert.equal(openedJoker.jokerPackBoughtRound, migrated.round);
+  const reloadedJokerShop = restoreRun({ ...openedJoker, phase: 'shop', jokerPackChoices: [] });
+  assert.equal(offeredJokerPack(reloadedJokerShop), undefined, 'le même Joker reste épuisé après rechargement');
+  assert.equal(reloadedJokerShop.seed, shop.seed);
+  assert.deepEqual(reloadedJokerShop.owned, shop.owned);
+});
