@@ -1,0 +1,6 @@
+# Liaison moteur vers direction artistique
+
+## Score et sélection de main
+
+- Priorité haute. Dans `.bl-calculation`, les états stables sont `[data-score-stage="base"]`, `card`, `effect`, `factor`, `edition`, `balance` et `total`. Les compteurs `.bl-chips` et `.bl-mult` sont pilotés par le moteur. Styliser la source courante et `.score-accelerate` dans le panneau existant, en paysage 896 × 414. Les styles doivent respecter `prefers-reduced-motion`.
+- Priorité haute. Pour guider vers Jouer et Défausser, styliser `.hand-action.hand-drop-target` et prévoir un fantôme groupé de la sélection qui ne masque pas les deux cibles. Le moteur joue déjà toutes les cartes sélectionnées ensemble au dépôt. Les commandes doivent rester lisibles avec l'espace existant et la zone de sélection ne doit pas capter le point de dépôt.

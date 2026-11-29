@@ -1,5 +1,5 @@
-import { shopOfferLimit,difficulties,difficultyFor,decks,deckRule,jokerSlotLimit,handSizeFor,planetPrice,vouchers,consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossDebuffsCard, advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=54';
-import { jokerArtwork } from './joker-art.mjs?v=7';
+import { shopOfferLimit,difficulties,difficultyFor,decks,deckRule,jokerSlotLimit,handSizeFor,planetPrice,vouchers,consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossDebuffsCard, advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=55';
+import { jokerArtwork } from './joker-art.mjs?v=8';
 
 const game = document.querySelector('#game');
 const announcement = document.querySelector('#announcement');
@@ -878,13 +878,74 @@ game.addEventListener('pointerdown', event => {
 });
 
 
+function animateHandScore(result) {
+  const panel = game.querySelector('.bl-calculation');
+  if (!panel || !result.timeline?.length) return;
+  const name = panel.querySelector('.bl-hand-name');
+  const chips = panel.querySelector('.bl-chips');
+  const mult = panel.querySelector('.bl-mult');
+  const frames = result.timeline;
+  const show = frame => {
+    panel.dataset.scoreStage = frame.type;
+    chips.textContent = scoreFormat.format(frame.chips);
+    chips.setAttribute('aria-label', chips.textContent + ' jetons');
+    mult.textContent = scoreFormat.format(frame.mult);
+    mult.setAttribute('aria-label', 'multiplicateur ' + mult.textContent);
+    name.textContent = frame.type === 'total' ? result.name + ' · ' + scoreFormat.format(frame.total)
+      : frame.name ?? (frame.id === undefined ? result.name : jokers[frame.id]?.name ?? result.name);
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || frames.length === 1) {
+    show(frames.at(-1));
+    return;
+  }
+  let index = 0;
+  const skip = document.createElement('button');
+  skip.type = 'button';
+  skip.textContent = 'Accélérer';
+  skip.className = 'score-accelerate';
+  panel.append(skip);
+  let timer;
+  const finish = () => {
+    clearTimeout(timer);
+    show(frames.at(-1));
+    skip.remove();
+  };
+  skip.addEventListener('click', finish, { once:true });
+  const tick = () => {
+    if (!panel.isConnected) return;
+    if (index === frames.length - 1) { finish(); return; }
+    show(frames[index++]);
+    timer = setTimeout(tick, Math.min(130, 3200 / frames.length));
+  };
+  tick();
+}
+
+function resolveHandAction(action, ids) {
+  const next = useCards(state, ids, action);
+  if (next === state) return;
+  saleNotice = null;
+  state = next;
+  selected.clear();
+  persist();
+  render(state.phase === 'play' ? '#blind-name' : 'h3[tabindex="-1"]', action === 'play');
+  if (action === 'play') {
+    animateHandScore(state.last);
+    announcement.textContent = state.last.name + ', +' + state.last.total + ' points.';
+  } else announcement.textContent = 'Cartes remplacées.';
+}
+
+function handDropTarget(drag, x, y) {
+  const selector = drag.selection.length ? '.hand-action:enabled' : '.cards [data-card]';
+  return document.elementFromPoint(x, y)?.closest(selector);
+}
+
 /* Playing cards also follow the finger; a drag changes their order, a tap selects. */
 function cleanupCardDrag(pointerId, x, y, cancelled = false) {
   if (!cardDrag || cardDrag.pointerId !== pointerId) return;
   const drag = cardDrag;
   cardDrag = null;
   const target = !cancelled && drag.started
-    ? document.elementFromPoint(x, y)?.closest('.cards [data-card]') : null;
+    ? handDropTarget(drag, x, y) : null;
   game.querySelector('.hand-drop-target')?.classList.remove('hand-drop-target');
   if (drag.card.hasPointerCapture?.(pointerId)) drag.card.releasePointerCapture(pointerId);
   drag.card.classList.remove('hand-drag-source');
@@ -893,6 +954,10 @@ function cleanupCardDrag(pointerId, x, y, cancelled = false) {
   suppressDragClick = true;
   window.setTimeout(() => { suppressDragClick = false; }, 120);
   if (!target) return;
+  if (drag.selection.length) {
+    resolveHandAction(target.dataset.action, drag.selection);
+    return;
+  }
   const next = moveHandCard(state, drag.id, target.dataset.card);
   if (next === state) return;
   state = next;
@@ -907,7 +972,8 @@ game.addEventListener('pointerdown', event => {
   const card = event.target.closest('.cards [data-card]');
   if (!card) return;
   cardDrag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
-    card, id: card.dataset.card, started: false, ghost: null };
+    card, id: card.dataset.card, selection: selected.has(card.dataset.card) ? [...selected] : [],
+    started: false, ghost: null };
   try { card.setPointerCapture(event.pointerId); } catch { /* Not all browsers support capture. */ }
 });
 
@@ -1012,7 +1078,7 @@ document.addEventListener('pointermove', event => {
   drag.ghost.style.left = x + 'px';
   drag.ghost.style.top = y + 'px';
   game.querySelector('.hand-drop-target')?.classList.remove('hand-drop-target');
-  const over = document.elementFromPoint(x, y)?.closest('.cards [data-card]');
+  const over = handDropTarget(drag, x, y);
   if (over && over !== drag.card) over.classList.add('hand-drop-target');
 }, { passive: false });
 
@@ -1061,6 +1127,10 @@ game.addEventListener('click', event => {
   const target = event.target.closest('button');
   if (!target) return;
   const { card, action } = target.dataset;
+  if (action === 'play' || action === 'discard') {
+    if (event.detail === 0) resolveHandAction(action, [...selected]);
+    return;
+  }
   if(target.dataset.shopDetail!==undefined){openShopDetail(target.dataset.shopDetail);return;}
   if (target.dataset.consumableSlot !== undefined) {
     const slot = Number(target.dataset.consumableSlot);
@@ -1303,7 +1373,6 @@ game.addEventListener('click', event => {
     openCharacterPicker();
     return;
   }
-  else if (action === 'play' || action === 'discard') next = useCards(state, [...selected], action);
   if (next === state) return;
   const earned = next.credits - state.credits;
   saleNotice = target.dataset.sell !== undefined ? '+' + earned + ' crédits' : null;
@@ -1312,9 +1381,7 @@ game.addEventListener('click', event => {
   selected.clear();
   persist();
   render(state.phase === 'play' ? '#blind-name' : 'h3[tabindex="-1"]', action === 'play');
-  if (action === 'play') announcement.textContent = state.last.name + ', +' + state.last.total + ' points.';
-  else if (action === 'discard') announcement.textContent = 'Cartes remplacées.';
-  else if (action === 'buy-selected' || target.dataset.jokerPackChoice !== undefined) announcement.textContent = 'Joker équipé.';
+  if (action === 'buy-selected' || target.dataset.jokerPackChoice !== undefined) announcement.textContent = 'Joker équipé.';
   else if (target.dataset.sell !== undefined) announcement.textContent = 'Joker vendu : ' + saleNotice + '.';
   else if (target.dataset.buyConsumable !== undefined) announcement.textContent = 'Consommable rangé dans l’inventaire.';
   else if (target.dataset.augureTarget !== undefined) announcement.textContent = 'Carte améliorée.';

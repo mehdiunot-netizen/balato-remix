@@ -141,7 +141,7 @@ test('les nouveaux jokers utilisent les cartes gardées et le numéro de main da
   const preview = previewHand(state, played);
   assert.equal(preview.chips, 70);
   assert.equal(preview.mult, 10.5);
-  const { steps, ...scored } = useCards(state, played.map(c => c.id), 'play').last;
+  const { steps, timeline: _timeline, ...scored } = useCards(state, played.map(c => c.id), 'play').last;
   assert.deepEqual(scored, preview);
   assert.deepEqual(steps, [
     { type: 'base', chips: 15, mult: 2, cardChips: 20 },
@@ -1605,4 +1605,20 @@ test('Feu de départ fonctionne sur la première main même avec Grand large', (
   const played = useCards(state, [hand[0].id], 'play');
   assert.equal(played.last.total, prediction.total);
   assert.equal(previewHand(played, played.hand.slice(0, 1)).mult, 1);
+});
+
+test('la chronologie du score révèle les cartes, répétitions et éditions avant le total', () => {
+  const id = key => jokers.findIndex(joker => joker.key === key);
+  const hand = cards('♥2', '♣2');
+  const state = { ...start('TRACE-REPETITION'), hand, target: 100000,
+    owned: [id('hack'), id('runner')], foilSlots: [1], holoSlots: [0] };
+  const preview = previewHand(state, hand);
+  const played = useCards(state, hand.map(card => card.id), 'play');
+  const frames = played.last.timeline;
+  assert.deepEqual(frames.map(frame => frame.type),
+    ['base', 'card', 'effect', 'card', 'effect', 'edition', 'edition', 'total']);
+  assert.equal(frames[2].cardId, frames[1].cardId);
+  assert.equal(frames[2].chips - frames[1].chips, 2);
+  assert.deepEqual(frames.at(-1), { type:'total', total:preview.total, chips:preview.chips, mult:preview.mult });
+  assert.equal(played.score, preview.total);
 });

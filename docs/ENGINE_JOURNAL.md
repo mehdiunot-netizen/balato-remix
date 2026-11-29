@@ -55,3 +55,11 @@ Validation locale : 97 tests Node réussis, dont copie après une défausse, sé
 - Import graphique v7, cache 91 : le dernier lot de scènes Joker peut être chargé sur une installation existante. Les dessins sont ceux du lot GPT.
 
 Validation : 99 tests Node réussis. Couverture ajoutée pour Plan, Coureur et les répétitions de Pirate, avec reprise de la progression, ainsi que Feu de départ en Grand large. Syntaxe et références des modules vérifiées. Le rendu sur iPhone physique reste à valider.
+
+## Commandes tactiles et score animé — premier lot
+
+La main sélectionnée au toucher se joue ou se défausse en la déposant sur sa commande. Le geste emporte toute la sélection, l'annulation conserve la partie, les boutons restent activables au clavier. Glisser une carte non sélectionnée continue de permettre son réordonnancement.
+
+Le moteur fournit `last.timeline`, avec les compteurs résultants pour la base, les cartes, les répétitions, les effets, les facteurs, les éditions et le total. L'interface affiche les compteurs transmis, avec accélération et respect de la préférence système de mouvement réduit. Ce lot conserve les calculs existants. Import artistique v8, cache 92.
+
+Vérifié : 100 tests Node, syntaxe, Chromium paysage 896 × 414 avec événements tactiles réels pour sélection multiple, toucher d'une commande sans exécution, annulation et dépôt vers Jouer, avec une seule écriture du score. Safari physique reste à vérifier. Les autres commandes tactiles des deux missions (boutique, inventaire, casino et dialogues), ainsi que les animations de distribution, packs et gains, restent à traiter.

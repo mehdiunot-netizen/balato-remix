@@ -737,6 +737,12 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   let factor = 1;
   const steps = trace ? [{ type: 'base', chips: base, mult: multiplier, cardChips: chips - base }] : null;
   const factors = [];
+  const timeline = trace ? [] : null;
+  let undisplayedCardChips = chips - base;
+  const record = (type, source = {}) => timeline?.push({
+    type, ...source, chips: chips - undisplayedCardChips, mult,
+  });
+  record('base');
   const scoredEvents=[];
   // Card and held-card factors resolve at their trigger, before Joker-wide bonuses.
   // Keep the established final-factor contract for existing global Jokers.
@@ -754,6 +760,8 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
     }
     if (steps && (extraChips || extraMult))
       steps.push({ type:'add', ...source, chips:extraChips, mult:extraMult });
+    if (extraChips || extraMult || source.credit || (cardStage && extraFactor !== 1))
+      record('effect', { ...source, extraChips, extraMult, factor: cardStage ? extraFactor : 1 });
     if (steps && extraFactor !== 1)
       (cardStage ? steps : factors).push({ type:'factor', ...source, factor:extraFactor });
   };
@@ -779,7 +787,12 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
       isFace:isFace(card),
       coin:seededRandom(jokerState.seed??'','bloodstone:'+card.id,
         (jokerState.round??0)*100000+context.handsPlayed*10+repeat)()<.5 };
-    if (repeat) applied([cardChips(card)+(jokerState.cardBonuses?.[card.id]??0),0,1], { name:'Carte répétée' });
+    const contribution = cardChips(card) + (jokerState.cardBonuses?.[card.id] ?? 0);
+    if (repeat) applied([contribution,0,1], { name:'Carte répétée', cardId:card.id, repeat });
+    else {
+      undisplayedCardChips -= contribution;
+      record('card', { cardId:card.id, name:card.rank + card.suit, extraChips:contribution });
+    }
     if (card.augure === 'prism')
       applied([0,10,1], { name:augures.prism.name });
     else if (card.augure === 'bonus')
@@ -821,13 +834,35 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
     if (!Number.isInteger(slot) || slot < 0 || slot >= owned.length || slot===jokerState.disabledSlot) continue;
     applied([0,0,1.5],{name:'Polychrome',slot});
   }
-  mult *= factor;
-  for(const slot of jokerState.foilSlots??[])if(slot>=0&&slot<owned.length&&slot!==jokerState.disabledSlot)chips+=50;
-  for(const slot of jokerState.holoSlots??[])if(slot>=0&&slot<owned.length&&slot!==jokerState.disabledSlot)mult+=10;
-  if(jokerState.plasma){const balanced=Math.floor((chips+mult)/2);chips=balanced;mult=balanced;}
+  const preFactorMult = mult;
+  if (timeline) {
+    for (const { type: _type, factor: multiplier, ...source } of factors) {
+      mult *= multiplier;
+      record('factor', { ...source, factor: multiplier });
+    }
+  }
+  mult = preFactorMult * factor;
+  for (const slot of jokerState.foilSlots ?? []) {
+    if (slot >= 0 && slot < owned.length && slot !== jokerState.disabledSlot) {
+      chips += 50;
+      record('edition', { name:'Brillant', slot, extraChips:50 });
+    }
+  }
+  for (const slot of jokerState.holoSlots ?? []) {
+    if (slot >= 0 && slot < owned.length && slot !== jokerState.disabledSlot) {
+      mult += 10;
+      record('edition', { name:'Holographique', slot, extraMult:10 });
+    }
+  }
+  if (jokerState.plasma) {
+    const balanced = Math.floor((chips + mult) / 2);
+    chips = mult = balanced;
+    record('balance', { name:'Plasma' });
+  }
+  record('total', { total:Math.floor(chips * mult) });
   const resultScore = { name, chips, mult, total: Math.floor(chips * mult) };
   if (creditsEarned) resultScore.creditsEarned = creditsEarned;
-  if (steps) {resultScore.steps = steps.concat(factors);if(owned.some(id=>['hiker','midas-mask','wee-joker'].includes(jokers[id]?.key)))resultScore.scoredEvents=scoredEvents;}
+  if (steps) {resultScore.timeline = timeline;resultScore.steps = steps.concat(factors);if(owned.some(id=>['hiker','midas-mask','wee-joker'].includes(jokers[id]?.key)))resultScore.scoredEvents=scoredEvents;}
   return resultScore;
 }
 
