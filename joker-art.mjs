@@ -45,7 +45,7 @@ const path = (d,fill,stroke,width=2) => '<path d="'+d+'" fill="'+(fill||'none')+
 const circle = (x,y,r,fill,stroke,width=2) => '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(fill||'none')+'"'+(stroke?' stroke="'+stroke+'" stroke-width="'+width+'"':'')+'/>';
 function scene(kind, A, B, C, D) {
   const ink='#152439', hi='#ffedd0';
-  switch (kind % 24) {
+  switch (kind) {
     case 0: // Boussole
       return circle(21,27,17,ink,A,2)+circle(21,27,12,B,C,2)+path('M21 10L26 27 21 44 16 27Z',A,ink)+path('M21 14L25 27 21 24Z',C)+circle(21,27,3,hi,ink);
     case 1: // Cerf-volant
@@ -92,19 +92,82 @@ function scene(kind, A, B, C, D) {
       return path('M5 11L24 8 30 43 11 47Z',C,ink)+path('M16 15L37 19 33 56 12 52Z',A,ink)+path('M24 29L30 36 23 43 18 35Z',D,ink)+path('M14 18L17 22 14 25 11 21Z',D);
     case 22: // Sablier
       return path('M8 8H34M8 54H34M12 9Q12 23 21 29Q30 23 30 9M12 53Q12 38 21 30Q30 38 30 53','none',C,4)+path('M15 17L21 25 27 17ZM15 47L21 35 27 47Z',A)+circle(21,30,2,hi);
+
+    case 24: // Cupidon : flèche et coeur
+      return path('M21 43L5 27V15L12 9H20L21 15L24 9H32L38 15V27Z',D,ink)+path('M4 48L38 11M29 11H38V20','none',C,3)+rect(12,17,3,4,hi);
+    case 25: // Avare : coffre de diamants
+      return rect(5,26,32,25,A,ink)+rect(5,26,32,7,C,ink)+rect(18,33,6,10,D,ink)+path('M21 3L34 17 21 30 8 17Z',C,ink)+path('M21 3L25 17 21 30 17 17Z',hi,ink,1);
+    case 26: // Furieux : masque foudroyé
+      return path('M5 15L12 7H30L37 15V38L29 49H13L5 38Z',A,ink)+path('M8 20L18 26H9ZM34 20L24 26H33Z',hi,ink,1)+path('M14 40L21 33 28 40','none',ink,3)+path('M23 3L15 20H23L18 32 33 14H25L30 3Z',C,ink,1);
+    case 27: // Gourmand : gâteau au trèfle
+      return rect(6,28,30,22,A,ink)+path('M6 28L10 20H32L36 28Z',C,ink)+path('M7 37H35M7 44H35','none',D,3)+circle(21,12,5,C,ink,1)+circle(15,17,5,C,ink,1)+circle(27,17,5,C,ink,1)+path('M21 17V26','none',C,3);
+    case 28: // Pointe de flèche : silex
+      return path('M21 4L39 43 26 39 26 55H16V39L3 43Z',A,ink)+path('M21 5L26 39 16 39Z',C,ink,1)+path('M16 46H26M16 50H26','none',D,2);
+    case 29: // Agate : coupe minérale
+      return path('M21 4L35 12 40 30 30 48 12 48 2 30 7 12Z',A,ink)+path('M21 11L30 17 33 30 26 40H16L9 30 12 17Z',C,ink)+path('M21 19L26 25 24 34H18L16 25Z',B,ink)+path('M7 12L12 17M35 12L30 17M12 48L16 40M30 48L26 40','none',D,2);
+    case 30: // Gemme brute : cristal dans sa roche
+      return path('M5 36L11 17 32 15 39 37 30 52H12Z',A,ink)+path('M21 3L35 23 21 39 7 23Z',C,ink)+path('M21 3L26 23 21 39 16 23Z',hi,ink,1)+path('M9 41L16 44M29 40L34 36','none',D,2);
+    case 31: // Pierre de sang
+      return path('M21 4L37 23 30 46H12L5 23Z',A,ink)+path('M21 39L10 27V19L16 14L21 20L26 14L32 19V27Z',D,hi,2)+path('M11 46H31L34 53H8Z',C,ink);
+    case 32: // Yorick : crâne de théâtre
+      return path('M8 14L14 7H28L34 14V36L28 40V49H14V40L8 36Z',C,ink)+rect(12,21,7,8,ink)+rect(23,21,7,8,ink)+path('M21 29L17 36H25Z',ink)+path('M17 40V48M21 40V48M25 40V48','none',ink,1)+path('M3 54H39','none',D,3);
+    case 33: // Canio : tragédie et larme
+      return path('M7 13L21 6 35 13V36L21 49 7 36Z',C,ink)+path('M10 23L18 19 17 27H11ZM24 19L32 23 31 27H25Z',ink)+path('M14 39L21 33 28 39','none',ink,2)+path('M29 29L33 38 29 41 25 38Z',D,ink,1)+path('M4 10L21 3 38 10','none',A,4);
+    case 34: // Triboulet : deux couronnes
+      return path('M3 13L10 22 16 11 23 22 30 13 27 34H6Z',C,ink)+path('M14 31L21 40 28 29 34 39 40 30 37 50H17Z',D,ink)+rect(8,29,17,3,hi)+rect(19,45,16,3,hi);
+    case 35: // Chicot : masque de bouffon et sceptre brisé
+      return path('M6 15L12 4 21 14 30 4 36 15 31 23H11Z',D,ink)+path('M10 23H32V38L21 47 10 38Z',C,ink)+rect(13,27,5,4,ink)+rect(24,27,5,4,ink)+path('M16 37L21 40 26 37','none',ink,2)+path('M3 54L15 43M27 38L38 27','none',A,4);
+    case 36: // Perkeo : flacon et reflet négatif
+      return path('M8 11H19V20L25 27V48H2V27L8 20Z',C,ink)+rect(8,7,11,5,D,ink)+path('M4 35H23V46H4Z',A,ink)+path('M23 5H34V14L40 21V43H22V21L23 14Z',B,C,2)+path('M26 25H36V39H26Z',D,ink)+path('M13 30V41M8 35H18','none',hi,2);
+    case 37: // Baron : couronne et sceau royal
+      return path('M3 13L10 23 21 8 32 23 39 13 34 38H8Z',C,ink)+rect(8,35,26,6,D,ink)+path('M21 17L26 26 21 34 16 26Z',A,hi,1)+path('M10 47H32L21 57Z',A,ink);
+    case 38: // Mime : gants et rideau
+      return path('M4 8H38V17H4Z',D,ink)+path('M7 16V53M35 16V53','none',A,4)+path('M11 38V21H15V31H18V18H22V31H25V23H29V40L24 48H16Z',C,ink)+path('M15 39H25','none',ink,2);
+    case 39: // Copieur invisible : cartes fantômes
+      return path('M5 8H27V42H5Z',B,C,2)+path('M15 17H37V51H15Z',A,hi,2)+path('M20 24H32V39L29 35 26 39 23 35 20 39Z',C,ink)+rect(23,28,2,3,ink)+rect(29,28,2,3,ink);
+    case 40: // Brainstorm : cerveau électrique
+      return path('M7 17L13 8H29L35 17V35L28 44H14L7 35Z',A,ink)+path('M21 9V43M13 14L17 21 12 26 17 32 13 38M29 14L25 21 30 26 25 32 29 38','none',C,2)+path('M24 2L16 22H25L20 39 34 16H25L30 2Z',D,ink,1);
     default: // Dés à jouer
       return path('M7 14L30 7 37 36 14 44Z',A,ink)+circle(15,19,3,hi)+circle(22,27,3,hi)+circle(29,35,3,hi)+path('M8 50H34V59H8Z',C,ink);
   }
 }
+
+const SUIT_ART = {
+  greedy:'♦', lusty:'♥', wrathful:'♠', gluttonous:'♣',
+  arrowhead:'♠', 'onyx-agate':'♣', 'rough-gem':'♦', bloodstone:'♥',
+  'seeing-double':'♣'
+};
+const SUIT_PALETTES = {
+  '♥':['#381c31','#8f3449','#ffe5be','#f4a3a0','#ea536d'],
+  '♦':['#352622','#8b552f','#fff0bc','#ffbd63','#e68e3c'],
+  '♣':['#15352d','#367a52','#eff3c4','#a9df8a','#65bd82'],
+  '♠':['#192742','#3d5c9a','#edf4ff','#83bbf6','#6292dc']
+};
+const SUIT_PATHS = {
+  '♥':'M0 2L2 0H4L6 2 8 0H10L12 2V5L6 11 0 5Z',
+  '♦':'M6 0L12 6 6 12 0 6Z',
+  '♣':'M4 0H8L10 2V4L12 5V8L10 10H7L8 12H4L5 10H2L0 8V5L2 4V2Z',
+  '♠':'M6 0L12 6V9L10 11H7L8 13H4L5 11H2L0 9V6Z'
+};
+function suitFor(joker,id) {
+  return SUIT_ART[joker.key] || ({5:'♥',7:'♦',8:'♠'})[id];
+}
+function suitStamp(suit, x, y) {
+  if (!suit) return '';
+  const p=SUIT_PALETTES[suit];
+  return '<g transform="translate('+x+' '+y+') scale(.72)">'+path(SUIT_PATHS[suit],p[4],p[0],1)+'</g>';
+}
+
 const KEY_MOTIFS = {
   adn:14,plan:15,astre:16,orbe:17,comete:18,
-  baron:17,perkeo:19,canio:19,triboulet:19,yorick:19,
-  blueprint:15,brainstorm:14,mime:19,'half-joker':19,
+  baron:37,perkeo:36,canio:33,triboulet:34,yorick:32,
+  greedy:25,lusty:24,wrathful:26,gluttonous:27,arrowhead:28,'onyx-agate':29,'rough-gem':30,bloodstone:31,
+  'invisible-joker':39,blueprint:15,brainstorm:40,mime:38,'half-joker':19,
   'joker':19,'balatro-joker':19,'jolly':19,'zany':19,'mad':19,
   'crazy':19,'droll':19,stencil:20,'fortune-teller':22,
   banner:5,photograph:21,'card-sharp':21,'red-card':21,
   'flash-card':21,'loyalty-card':21,abstract:6,hologram:6,
-  'campfire':11, 'ice-cream':9, 'popcorn':11,'chicot':17,
+  'campfire':11, 'ice-cream':9, 'popcorn':11,'chicot':35,
   'raised-fist':20,'drunkard':23,'splash':8,'juggler':23
 };
 function motifFor(joker,id) {
@@ -133,7 +196,8 @@ export function jokerArtwork(joker,id) {
       '" style="background-position:' + passivePosition[0] + '% ' + passivePosition[1] + '%"></span>';
   }
   const rank = joker.legendary || joker.rarity === 'legendary' ? 3 : joker.rarity === 'rare' ? 2 : joker.rarity === 'uncommon' ? 1 : 0;
-  const p=PALETTES[(id + rank * 2) % PALETTES.length];
+  const suit=suitFor(joker,id);
+  const p=SUIT_PALETTES[suit] || PALETTES[(id + rank * 2) % PALETTES.length];
   const [base,mid,bright,accent,warm]=p;
   const selected=motifFor(joker,id);
   const light = rank >= 2 ? '#ffebb1' : '#f8e8c7';
@@ -160,7 +224,7 @@ export function jokerArtwork(joker,id) {
     rect(0,0,50,75,'#101829') + rect(1,1,48,73,light) +
     rect(3,3,44,69,base) + rect(4,4,42,67,mid) + rect(5,5,40,65,base) +
     '<svg x="4" y="4" width="42" height="67" viewBox="0 0 42 67" overflow="hidden">' + artwork + '</svg>' +
-    ornaments + rect(14,70,22,1,bright) +
+    ornaments + suitStamp(suit,5,5) + suitStamp(suit,36,60) + rect(14,70,22,1,bright) +
     '</svg>';
   return '<span class="joker-illustration joker-made-card" aria-hidden="true" data-art-id="'+id+'">'+card+'</span>';
 }
