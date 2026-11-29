@@ -171,12 +171,17 @@ function render(focus, scored = false) {
   const blind = state.phase === 'casino' ? casinoChoices[0]?.blind : blindFor(state);
   const activations = state.last?.steps?.filter(step => step.id !== undefined) ?? [];
   const loadout = state.owned.map((id, index) => {
+    // Tous les Jokers composent un seul éventail, même quand il y en a peu.
+    const edge = Math.max(1, (state.owned.length - 1) / 2);
+    const spread = (index - (state.owned.length - 1) / 2) / edge;
+    const fanAngle = state.owned.length === 1 ? 0 : Math.round(spread * Math.min(8, 1 + state.owned.length * .65) * 10) / 10;
+    const fanDrop = state.owned.length === 1 ? 0 : Math.round(Math.abs(spread) * 4);
     const { mark, name } = jokers[id];
     const activation = activations.findIndex(step => step.slot === undefined ? step.id === id : step.slot === index);
     const pulse = scored && activation >= 0;
     const negative = state.negativeSlots?.includes(index);
     const polychrome = state.polychromeSlots?.includes(index);
-    return `<li class="joker-stack-card${pulse ? ' triggered' : ''}${negative ? ' negative-joker' : ''}${polychrome ? ' polychrome-joker' : ''} reorderable-joker${state.phase === 'shop' ? ' draggable-joker' : ''}" data-joker-slot="${index}" style="--joker-order:${index}">
+    return `<li class="joker-stack-card${pulse ? ' triggered' : ''}${negative ? ' negative-joker' : ''}${polychrome ? ' polychrome-joker' : ''} reorderable-joker${state.phase === 'shop' ? ' draggable-joker' : ''}" data-joker-slot="${index}" style="--joker-order:${index};--fan-angle:${fanAngle}deg;--fan-drop:${fanDrop}px">
       <button type="button" class="joker-card-face illustrated-joker" data-joker-info="${index}"
         aria-label="${name}${negative ? ', négatif' : ''}${polychrome ? ', polychrome' : ''} : voir les détails ou faire glisser pour vendre">
         <span class="joker-card-top" aria-hidden="true">✦ <span>${index + 1}</span></span>
@@ -473,18 +478,16 @@ function render(focus, scored = false) {
       <h2 id="blind-name" tabindex="-1">${state.phase === 'casino' ? 'Carte des 9 blindes' : blindTitle}${state.phase === 'play' && blindLane ? `<small class="blind-lane">Voie ${blindLane}</small>` : ''}</h2>
       ${state.phase === 'play' ? `<div class="bl-goal" aria-label="Objectif de la blinde">
         <div class="bl-goal-medal" aria-label="${blind.kind === 'Boss' ? 'Boss' : blind.kind}">
-          ${blind.kind === 'Boss' ? '<span>BOSS</span>' :
-            blind.kind === 'Petite blinde' ? '<span>PETITE</span><span>BLINDE</span>' :
-            '<span>GROSSE</span><span>BLINDE</span>'}</div>
-        <div class="bl-goal-text"><span>Faire un score d’au moins</span>
+          <span class="blind-icon" aria-hidden="true">${blind.kind === 'Boss' ? '♠' : blind.kind === 'Petite blinde' ? '♣' : '♦'}</span></div>
+        <div class="bl-goal-text"><span>Objectif</span>
           <strong>✺ ${scoreFormat.format(blind.target)}</strong>
-          <small>Récompense : 4 cr. + mains restantes</small></div>
+          <small>Gain : 4 cr. + mains restantes</small></div>
       </div>` : ''}
       ${activeCharacter.id !== 'classique' ? `<p class="character-status" title="${activeCharacter.text}"><span aria-hidden="true">${activeCharacter.mark}</span> ${activeCharacter.name}</p>` : ''}
       ${state.phase !== 'casino' && blind.rule ? `<p class="boss-rule">Boss · ${blind.rule}</p>` : ''}
       ${state.phase !== 'casino' ? `
         <div class="score ${scored ? 'scored' : ''}">
-          <span>Manche score</span><strong>${scoreFormat.format(state.score)}</strong><small>/ ${scoreFormat.format(blind.target)}</small>
+          <span>Score</span><strong>${scoreFormat.format(state.score)}</strong>
         </div>
         <div class="bl-calculation" aria-live="polite" aria-label="Calcul de la main">
           <div class="bl-hand-name">${playPreview?.name ?? (state.phase === 'play' ? 'Choisis tes cartes' : (state.last?.name ?? 'Main'))}</div>
@@ -501,9 +504,9 @@ function render(focus, scored = false) {
         ` : '<p class="casino-panel-note">3 petites → 3 moyennes → 3 boss · progression horizontale</p>'}
       <div class="side-controls">
         <span class="wallet">&#36;${state.credits}${saleNotice ? `<strong class="wallet-gain">${saleNotice}</strong>` : ""}</span>
-        <button type="button" data-action="game-info">Partie Infos</button>
+        <button type="button" data-action="game-info" aria-label="Informations de la partie">Infos</button>
         <button type="button" data-action="rules">Options</button>
-        ${state.last?.steps ? '<button type="button" data-action="score-detail">Détail du score</button>' : ''}
+        ${state.last?.steps ? '<button type="button" data-action="score-detail" aria-label="Détail du score">Détails</button>' : ''}
       </div>
     </section>
     ${content}
