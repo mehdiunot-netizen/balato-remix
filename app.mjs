@@ -1,4 +1,4 @@
-import { advance, applyAugure, augures, blindFor, buy, buyConsumable, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, shopPrice, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=34';
+import { advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, buy, buyConsumable, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, shopPrice, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=34';
 import { jokerArtwork } from './joker-art.mjs?v=5';
 
 const game = document.querySelector('#game');
@@ -94,6 +94,7 @@ function emblem(index, mark) {
 // IDs remain stable so existing runs and seeds preserve their Joker identities.
 const tarotPackArtwork = ['pack-tarot.svg', 'pack-tarot-grand.svg', 'pack-tarot-geant.svg'];
 const jokerPackArtwork = ['pack-joker.svg', 'pack-joker-grand.svg'];
+const astralPackArtwork = ['pack-astral.svg', 'pack-astral-grand.svg'];
 
 function jokerPortrait(id, mark) {
   return jokerArtwork(jokers[id] ?? { mark }, id);
@@ -331,6 +332,35 @@ function render(focus, scored = false) {
             <button class="primary" data-joker-pack-choice="${id}">Choisir</button></li>`;
         }).join('')}</ul>
       </section>`;
+  } else if (state.phase === 'astral-pack') {
+    content = `
+      <section class="shop astral-shop">
+        <header class="shop-header"><div><h3 tabindex="-1">Pack Astral</h3>
+          <p>Choisis un pouvoir céleste. Il ne prendra pas d'emplacement de consommable.</p></div>
+          <button data-action="skip-astral-pack">Passer</button></header>
+        <ul class="offers augure-options astral-options">${(state.astralChoices ?? []).map(id => {
+          const effect = astralEffects.find(a => a.id === id);
+          return `<li><span class="augure-emblem astral-emblem" aria-hidden="true"><span>${effect.mark}</span></span>
+            <strong>${effect.name}</strong><small>${effect.text}</small>
+            <button class="primary" data-astral-effect="${effect.id}">Choisir</button></li>`;
+        }).join('')}</ul>
+      </section>`;
+  } else if (state.phase === 'astral-target') {
+    const effect = astralEffects.find(a => a.id === state.astralPending);
+    const eligible = (state.owned ?? []).map((id, slot) => ({ id, slot }))
+      .filter(({ slot }) => effect?.target === 'joker-not-negative'
+        ? !(state.negativeSlots ?? []).includes(slot)
+        : effect?.target === 'joker-not-polychrome'
+          ? !(state.polychromeSlots ?? []).includes(slot) : true);
+    content = `
+      <section class="shop astral-shop">
+        <header class="shop-header"><div><h3 tabindex="-1">${effect?.name ?? 'Astral'}</h3>
+          <p>${effect?.text ?? ''} · Choisis un joker.</p></div>
+          <button data-action="back-astral-target">Retour</button></header>
+        <ul class="offers joker-pack-options astral-target-options">${eligible.map(({id,slot}) =>
+          `<li>${jokerPortrait(id, jokers[id].mark)}<strong>${jokers[id].name}</strong>
+            <button class="primary" data-astral-target="${slot}">Choisir</button></li>`).join('')}</ul>
+      </section>`;
   } else if (state.phase === 'shop') {
     const packId = offeredPack(state);
     const pack = packs[packId];
@@ -340,6 +370,9 @@ function render(focus, scored = false) {
     // A missing offer remains disabled, preserving purchase limits.
     const shownTarotId = packId ?? offeredPack({ ...state, packBought: false }) ?? 0;
     const shownJokerId = jokerPackId ?? offeredJokerPack({ ...state, jokerPackBought: false }) ?? 0;
+    const astralPackId = offeredAstralPack(state);
+    const astralPack = astralPacks[astralPackId];
+    const shownAstralId = astralPackId ?? offeredAstralPack({ ...state, astralPackBought: false }) ?? 0;
     const eclipse = eclipseOffer(state);
     const consumable = consumableOffer(state);
     content = `
@@ -373,7 +406,7 @@ function render(focus, scored = false) {
                 <span class="shop-voucher-pending">Bons à venir</span>
               </div>
               <div class="shop-pack-bay" role="region" aria-label="Packs et consommables, balayer horizontalement" tabindex="0">
-        <div class="pack-shelf shop-pack-items" aria-label="Packs Tarot et Joker, Éclipse et consommables">
+        <div class="pack-shelf shop-pack-items" aria-label="Packs Tarot, Joker, Astral, Éclipse et consommables">
           <button type="button" class="shop-foil-pack shop-booster-slot" ${pack ? `data-pack="${packId}"` : 'disabled'}
             ${pack && state.credits < shopPrice(state, pack.price) ? 'disabled' : ''}
             aria-label="${pack ? 'Ouvrir ' + pack.name + ' pour ' + shopPrice(state, pack.price) + ' crédits' : 'Pack Tarot indisponible dans cette boutique'}">
@@ -386,6 +419,13 @@ function render(focus, scored = false) {
             <img class="shop-pack-image" src="./art/${jokerPackArtwork[shownJokerId]}" alt="" draggable="false">
             <span class="shop-booster-name">Joker</span>
             <span class="shop-cost">${jokerPack ? shopPrice(state, jokerPack.price) + ' cr.' : 'Indispo.'}</span></button>
+          <button type="button" class="shop-foil-pack shop-booster-slot shop-astral-slot"
+            ${astralPack ? `data-astral-pack="${astralPackId}"` : 'disabled'}
+            ${astralPack && state.credits < shopPrice(state, astralPack.price) ? 'disabled' : ''}
+            aria-label="${astralPack ? 'Ouvrir ' + astralPack.name + ' pour ' + shopPrice(state, astralPack.price) + ' crédits' : 'Pack Astral déjà ouvert dans cette boutique'}">
+            <img class="shop-pack-image" src="./art/${astralPackArtwork[shownAstralId]}" alt="" draggable="false">
+            <span class="shop-booster-name">Astral</span>
+            <span class="shop-cost">${astralPack ? shopPrice(state, astralPack.price) + ' cr.' : 'Indispo.'}</span></button>
           ${eclipse ? `<button class="shop-foil-pack" data-action="open-eclipse" ${state.credits < shopPrice(state, ECLIPSE_PRICE) ? 'disabled' : ''}
             aria-label="Ouvrir le pack des Éclipses pour ${shopPrice(state, ECLIPSE_PRICE)} crédits">
             <img class="shop-pack-image" src="./art/pack-eclipses.svg" alt="" draggable="false">
@@ -1090,6 +1130,11 @@ game.addEventListener('click', event => {
   else if (action === 'buy-selected' && selectedOfferId !== null) next = buy(state, selectedOfferId);
   else if (target.dataset.pack !== undefined) next = openPack(state, Number(target.dataset.pack));
   else if (target.dataset.jokerPack !== undefined) next = openJokerPack(state, Number(target.dataset.jokerPack));
+  else if (target.dataset.astralPack !== undefined) next = openAstralPack(state, Number(target.dataset.astralPack));
+  else if (target.dataset.astralEffect !== undefined) next = chooseAstralEffect(state, target.dataset.astralEffect);
+  else if (action === 'skip-astral-pack') next = chooseAstralEffect(state, null);
+  else if (target.dataset.astralTarget !== undefined) next = applyAstralEffect(state, Number(target.dataset.astralTarget));
+  else if (action === 'back-astral-target') next = cancelAstralTarget(state);
   else if (target.dataset.jokerPackChoice !== undefined) next = chooseJokerPack(state, Number(target.dataset.jokerPackChoice));
   else if (action === 'skip-joker-pack') next = chooseJokerPack(state, null);
   else if (target.dataset.augure !== undefined) next = chooseAugure(state, target.dataset.augure);
