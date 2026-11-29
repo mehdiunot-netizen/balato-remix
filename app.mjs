@@ -174,8 +174,8 @@ function render(focus, scored = false) {
     // Tous les Jokers composent un seul éventail, même quand il y en a peu.
     const edge = Math.max(1, (state.owned.length - 1) / 2);
     const spread = (index - (state.owned.length - 1) / 2) / edge;
-    const fanAngle = state.owned.length === 1 ? 0 : Math.round(spread * Math.min(8, 1 + state.owned.length * .65) * 10) / 10;
-    const fanDrop = state.owned.length === 1 ? 0 : Math.round(Math.abs(spread) * 4);
+    const fanAngle = state.owned.length === 1 ? 0 : Math.round(spread * Math.min(15, 3 + state.owned.length * 1.1) * 10) / 10;
+    const fanDrop = state.owned.length === 1 ? 0 : Math.round(Math.pow(Math.abs(spread), 1.45) * 8);
     const { mark, name } = jokers[id];
     const activation = activations.findIndex(step => step.slot === undefined ? step.id === id : step.slot === index);
     const pulse = scored && activation >= 0;
