@@ -53,7 +53,7 @@ test('huit mises, contraintes des boss, boutique et victoire', () => {
     const id = state.offers[0];
     assert.equal(buy({ ...state, credits: 0 }, id).credits, 0);
     const next = buy(state, id);
-    if (state.owned.length < 3) {
+    if (state.owned.length < 5) {
       assert.equal(next.owned.length, state.owned.length + 1);
       assert.ok(next.credits < state.credits);
       assert.equal(buy(next, id), next);
@@ -287,7 +287,11 @@ test('vente en boutique, slots négatifs, copie et sauvegardes', () => {
   assert.deepEqual(sold.negativeSlots,[0]);
   assert.equal(sold.credits,2);
   assert.equal(jokerSlotsUsed(sold),1);
-  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(sold))),sold);
+  const restored = restoreRun(JSON.parse(JSON.stringify(sold)));
+  assert.deepEqual(restored.owned, sold.owned);
+  assert.deepEqual(restored.negativeSlots, sold.negativeSlots);
+  assert.equal(restored.credits, sold.credits);
+  assert.equal(restored.offers.length, 5, 'les anciennes boutiques migrent vers cinq offres');
   const bought = buy({...sold,credits:10},3);
   assert.deepEqual(bought.owned,[1,2,3]);
   assert.equal(jokerSlotsUsed(bought),2);
@@ -527,17 +531,23 @@ test('trois blindes se chevauchent : chaque choix est jouable indépendamment', 
 });
 test('Skip : tous les trois bonus sans choisir et sans objet consommable', () => {
   const state = startInCasino('SKIP-ALL');
+  const rewards = casinoOffers(state).map(option => option.reward);
   const skipped = skipCasinoRow(state);
   assert.equal(skipped.round, 0);
   assert.equal(skipped.phase, 'casino');
   assert.equal(skipped.casinoSkipSummary.length, 3);
-  assert.equal(skipped.credits, state.credits + 4);
-  assert.equal(skipped.freeCasinoPacks, 1);
-  assert.equal(skipped.casinoTags.length, 1);
-  assert.equal(skipped.casinoTags[0].kind, 'hands');
+  assert.deepEqual(skipped.casinoSkipSummary, rewards.map(reward => reward.info));
+  assert.equal(skipped.credits, state.credits +
+    rewards.filter(reward => reward.reward === 'coins').reduce((sum, r) => sum + r.amount, 0));
+  assert.equal(skipped.freeCasinoPacks,
+    rewards.filter(reward => reward.reward === 'pack').length);
+  assert.equal(skipped.casinoTags.length,
+    rewards.filter(reward => !['coins', 'pack'].includes(reward.reward)).length);
   assert.deepEqual(skipped.consumables, []);
   assert.deepEqual(skipCasinoRow(state), skipped);
-  assert.equal(chooseCasinoRoom(skipped, 1).plays, 7);
+  const next = chooseCasinoRoom(skipped, 1);
+  assert.equal(next.plays, (casinoOffers(skipped)[1].blind.plays ?? 4) +
+    rewards.filter(reward => reward.reward === 'hands').reduce((sum, r) => sum + r.amount, 0));
   assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(skipped))), skipped);
 });
 test('le mode infini existant accède aux trois blindes sans perte de partie', () => {
@@ -554,7 +564,14 @@ test('le mode infini existant accède aux trois blindes sans perte de partie', (
   assert.equal(skipCasinoRow(selection),selection);
 });
 test('les récompenses de Skip sont utilisables mais pas revendables comme consommables', () => {
-  const state = skipCasinoRow(startInCasino('FREE-PACK'));
+  // A free pack is a rare seeded Skip bonus, not a guaranteed first-room reward.
+  let state;
+  for (let index = 0; index < 150 && !state; index++) {
+    const candidate = startInCasino('FREE-PACK-' + index);
+    if (casinoOffers(candidate).some(option => option.reward.reward === 'pack'))
+      state = skipCasinoRow(candidate);
+  }
+  assert.ok(state, 'une seed avec un pack gratuit existe');
   const opened = openCasinoBonusPack(state);
   assert.equal(opened.phase, 'pack');
   assert.equal(opened.returnToCasino, true);
@@ -607,18 +624,25 @@ test('bifurcation vers les rangées voisines uniquement',()=>{
  assert.equal(skipCasinoRow(boss),boss);
  assert.equal(chooseCasinoRoom(boss,2).selectedBlind.kind,'Boss');
 });
-test('Skip de colonne : exactement trois bonus, boss non skippable et sauvegarde',()=>{
- const s=startInCasino('TRIPLE'),one=skipCasinoRow(s),two=skipCasinoRow(one);
- assert.equal(one.freeCasinoPacks,1);
- assert.equal(one.credits,s.credits+4);
- assert.equal(one.casinoPath.length,1);
- assert.deepEqual(casinoOffers(one).map(n=>n.blind.kind),['Grosse blinde','Grosse blinde','Grosse blinde']);
- assert.equal(two.casinoSkipSummary.length,3);
- assert.equal(two.casinoTags.length,4);
- assert.equal(two.casinoPath.length,2);
- assert.equal(casinoOffers(two)[0].blind.kind,'Boss');
- assert.equal(skipCasinoRow(two),two);
- assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(two))),two);
+test('Skip de colonne : exactement trois bonus, boss non skippable et sauvegarde', () => {
+  const start = startInCasino('TRIPLE');
+  const firstRewards = casinoOffers(start).map(option => option.reward);
+  const one = skipCasinoRow(start);
+  const secondRewards = casinoOffers(one).map(option => option.reward);
+  const two = skipCasinoRow(one);
+  assert.equal(one.freeCasinoPacks, firstRewards.filter(r => r.reward === 'pack').length);
+  assert.equal(one.credits, start.credits +
+    firstRewards.filter(r => r.reward === 'coins').reduce((sum, r) => sum + r.amount, 0));
+  assert.equal(one.casinoPath.length, 1);
+  assert.deepEqual(casinoOffers(one).map(n => n.blind.kind),
+    ['Grosse blinde', 'Grosse blinde', 'Grosse blinde']);
+  assert.equal(two.casinoSkipSummary.length, 3);
+  assert.equal(two.casinoTags.length,
+    [...firstRewards, ...secondRewards].filter(r => !['coins', 'pack'].includes(r.reward)).length);
+  assert.equal(two.casinoPath.length, 2);
+  assert.equal(casinoOffers(two)[0].blind.kind, 'Boss');
+  assert.equal(skipCasinoRow(two), two);
+  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(two))), two);
 });
 
 
