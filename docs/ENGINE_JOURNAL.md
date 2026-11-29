@@ -84,3 +84,6 @@ Les sons originaux sont synthétisés localement par Web Audio après un geste u
 Les animations utilisent les différences entre les états déjà validés : distribution, retournement, déplacement, défausse, copie et destruction. La préférence de mouvement réduit et la vitesse contrôlent leur affichage. App v83, styles v18, cache 96.
 
 Validation : 100 tests moteur, syntaxe et diff. Chromium tactile en 896 × 414 : casino, dépôt de main et score, animation de duplication ADN, réglages son/vibration simulés et comparaison exacte des sauvegardes avec et sans retours. Les appels Web Audio et vibration étaient instrumentés lors de la comparaison. Le son réel et les capacités de Safari sur iPhone physique restent à vérifier.
+
+## Correctif public — reprise au toucher
+Le filtre des commandes par glisser-déposer bloquait aussi le toucher du bouton Reprendre. La reprise est une action de navigation qui retrouve son activation directe au toucher et au clavier. Le jeu conserve ses gestes de dépôt. App v84, cache 97. Les 100 tests moteur et le parcours de reprise tactile en ligne puis hors ligne en émulation paysage passent.

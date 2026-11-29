@@ -1342,7 +1342,7 @@ const commandLabels = {
   'sort-value':'Trier', 'sort-suit':'Trier',
 };
 const commandSelector = Object.keys(commandLabels).map(action => 'button[data-action="' + action + '"]').join(',');
-const dialogCommands = '[data-confirm-shop-detail], #joker-dialog-sell, #consumable-dialog-sell, #consumable-dialog-use, #seed-form button[type="submit"], #enter';
+const dialogCommands = '[data-confirm-shop-detail], #joker-dialog-sell, #consumable-dialog-sell, #consumable-dialog-use, #seed-form button[type="submit"]';
 const additionalDragControls = commandSelector + ', ' + dialogCommands +
   ', button:is([data-augure-target], [data-astral-target], [data-prune])';
 const shopPurchaseSources = '.shop [data-shop-detail]';

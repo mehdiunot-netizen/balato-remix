@@ -1268,7 +1268,7 @@ button:is([data-joker-pack-choice], [data-planet-pack-choice], [data-astral-effe
 button:is([data-action="reroll"], [data-action="advance"], [data-action="endless"], [data-action="restart"],
 [data-action^="skip-"], [data-action^="back-"], [data-action^="sort-"], [data-action="confirm-prune"],
 [data-augure-target], [data-astral-target], [data-prune], [data-confirm-shop-detail], #joker-dialog-sell,
-#consumable-dialog-sell, #consumable-dialog-use, #enter),
+#consumable-dialog-sell, #consumable-dialog-use),
 #seed-form button[type="submit"] {
   touch-action: none;
 }

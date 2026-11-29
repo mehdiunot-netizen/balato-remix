@@ -1,5 +1,5 @@
-const CACHE = 'contre-pli-96';
-const assets = ['./', './index.html', './style.css?v=59', './ui-polish.css?v=18', './app.mjs?v=83', './game.mjs?v=55',
+const CACHE = 'contre-pli-97';
+const assets = ['./', './index.html', './style.css?v=59', './ui-polish.css?v=19', './app.mjs?v=84', './game.mjs?v=55',
   './jokers.mjs?v=29', './art/joker-passive-20.css?v=1', './joker-art.mjs?v=8', './art/joker-signatures.mjs?v=1', './art/joker-blank.svg', './manifest.webmanifest', './emblem.svg', './touch.png', './art/observatoire.jpg', './art/figures.jpg', './art/emblemes.jpg', './art/augures.jpg', './art/joker-originals-v1.webp', './art/joker-originals-v2.webp', './art/chambre-echo.webp', './art/pack-tarot.svg', './art/pack-tarot-grand.svg', './art/pack-tarot-geant.svg', './art/pack-joker.svg', './art/pack-joker-grand.svg', './art/pack-eclipses.svg', './art/pack-astral.svg', './art/pack-astral-grand.svg', './art/pack-planete.svg'];
 
 self.addEventListener('install', event => {
