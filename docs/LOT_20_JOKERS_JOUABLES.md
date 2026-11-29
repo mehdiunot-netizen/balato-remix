@@ -2,7 +2,7 @@
 
 Date : 29 novembre 2026. Branche `codex/contre-pli-ios`.
 
-Les 20 jokers ci-dessous utilisent leurs IDs historiques dans `jokers.mjs` (pas de migration de sauvegarde). Ils entrent dans les offres normales de trois jokers et dans les packs Joker, aux côtés des jokers déjà jouables. Leurs visuels sont originaux ou de substitution ; les illustrations dédiées restent à faire.
+Les 20 jokers ci-dessous utilisent leurs IDs historiques dans `jokers.mjs` (pas de migration de sauvegarde). Ils entrent dans les offres normales de trois jokers et dans les packs Joker, aux côtés des jokers déjà jouables. Chacun possède désormais un portrait original distinct en pixel art, chargé depuis `art/joker-passive-20.css` et affiché dans la boutique, la zone équipée, les packs et le détail. Les noms, prix, effets et IDs restent identiques.
 
 | Clé stable | Ancien nom de référence | Nom Contre-Pli | Rareté | Prix | Effet | État |
 |---|---|---|---|---:|---|---|
