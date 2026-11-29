@@ -652,7 +652,10 @@ function deal(carry) {
     const augure = carry.enhancements?.[card.id];
     return augure ? { ...card, augure } : card;
   });
-  const hand = pile.splice(0, blind.size ?? 8);
+  const handSize = Math.max(1,(blind.size ?? 8)
+    + (hasEquippedJoker(carry,'juggler')?1:0)
+    - (hasEquippedJoker(carry,'merry-andy')?1:0));
+  const hand = pile.splice(0, handSize);
   const plays = blind.plays ?? 4;
   const target = carry.legacy ? blind.target : Math.min(
     blind.target, reachableScore(hand, pile, plays, carry.owned, carry),
@@ -662,7 +665,9 @@ function deal(carry) {
     target, phase: 'play', score: 0,
     plays: plays + (carry.casinoExtraHands ?? 0) + pendingAstralHands +
       Number((carry.vouchers ?? []).includes('main')),
-    discards: (blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0) + pendingAstralDiscards,
+    discards: (blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0) + pendingAstralDiscards
+      + (hasEquippedJoker(carry,'drunkard')?1:0)
+      + (hasEquippedJoker(carry,'merry-andy')?3:0),
     firstHandPlayed: false,
     consumableBought: false, hand, pile, offers: [], last: null, reward: 0 };
 }
@@ -718,7 +723,12 @@ export function useCards(state, ids, action) {
       !ids.length || ids.length > 5 || new Set(ids).size !== ids.length) return state;
   const cards = state.hand.filter(c => ids.includes(c.id));
   if (cards.length !== ids.length) return state;
-  const next = { ...state, [counter]: state[counter] - 1 };
+  let next = { ...state, [counter]: state[counter] - 1 };
+  if (action==='discard') {
+    next=raiseJokerProgress(next,'green-joker',-1);
+    next=raiseJokerProgress(next,'ramen',cards.length);
+    next=raiseJokerProgress(next,'yorick',cards.length);
+  }
   const dnaCopies = [];
   if (action === 'play') {
     // Copies enter the hand immediately and become permanent deck cards.
@@ -731,8 +741,13 @@ export function useCards(state, ids, action) {
       }
       if (dnaCopies.length) next.bonusCards = [...existing, ...dnaCopies];
     }
+    next=prepareJokerPlay(next,cards);
+    if (dnaCopies.length) next=raiseJokerProgress(next,'hologram',dnaCopies.length);
     next.firstHandPlayed = true;
-    next.last = previewHand(state, cards, true);
+    next.last = previewHand({ ...state, jokerProgress:next.jokerProgress,
+      bonusCards:next.bonusCards },cards,true);
+    next=raiseJokerProgress(next,'ice-cream',1);
+    next.credits += next.last.creditsEarned ?? 0;
     // Persist every played combination, not discards, across blinds and resumes.
     next.handHistory = [...(state.handHistory ?? []), {
       round: state.round, name: next.last.name,
@@ -749,6 +764,9 @@ export function useCards(state, ids, action) {
         next.casinoTags = (state.casinoTags ?? []).filter(tag => tag.kind !== 'boss');
       }
       next.credits += next.reward;
+      next=raiseJokerProgress(next,'popcorn',1);
+      if (blindFor(state).kind === 'Boss' && hasEquippedJoker(next,'campfire'))
+        next.jokerProgress={...(next.jokerProgress??{}),campfire:0};
       const lastLegacyBlind = state.legacy && state.round === legacyBlinds.length - 1;
       const classicWin = !state.legacy && state.round === CLASSIC_ROUNDS - 1;
       next.phase = lastLegacyBlind || classicWin ? 'win' : 'shop';
@@ -764,7 +782,9 @@ export function useCards(state, ids, action) {
     if (!next.plays) return { ...next, phase: 'lose' };
   }
   const remainingHand = state.hand.filter(c => !ids.includes(c.id));
-  const handLimit = blindFor(state).size ?? 8;
+  const handLimit = Math.max(1,(blindFor(state).size ?? 8)
+    + (hasEquippedJoker(state,'juggler')?1:0)
+    - (hasEquippedJoker(state,'merry-andy')?1:0));
   // Ordinary draws refill only to the hand limit; DNA copies are independent
   // and are never discarded or denied when the hand is already full.
   const drawCount = Math.min(state.pile.length,
@@ -799,9 +819,14 @@ export function sellJoker(state, slot) {
   const follow = index => index == null || index === slot ? null : index > slot ? index - 1 : index;
   const remap = indexes => (indexes ?? []).map(follow).filter(index => index !== null);
   const eclipse = state.eclipse ? { negative: follow(state.eclipse.negative), copy: follow(state.eclipse.copy) } : state.eclipse;
+  const progress = { ...(state.jokerProgress??{}) };
+  if (hasEquippedJoker(state,'campfire') && joker.key !== 'campfire')
+    progress.campfire=(progress.campfire??0)+1;
+  if (joker.key in progress && !state.owned.some((id,i)=>i!==slot && jokers[id]?.key===joker.key))
+    delete progress[joker.key];
   return { ...state, ...(state.eclipse ? { eclipse } : {}), credits: state.credits + value,
     owned: state.owned.filter((_, index) => index !== slot),
-    negativeSlots: remap(state.negativeSlots),
+    jokerProgress:progress, negativeSlots: remap(state.negativeSlots),
     polychromeSlots: remap(state.polychromeSlots) };
 }
 
@@ -829,8 +854,9 @@ export function rerollShop(state) {
       !shopJokerPool(state).length) return state;
   const nextRoll = state.rerolls ?? 0;
   const drawn = drawShopJokers(state, 'shop-reroll', state.round * 100000 + nextRoll);
-  return { ...state, credits: state.credits - rerollPrice(state),
+  const next = { ...state, credits: state.credits - rerollPrice(state),
     ...drawn, rerolls: nextRoll + 1 };
+  return raiseJokerProgress(next,'flash-card',2);
 }
 
 function remainingDeck(state) {
@@ -931,7 +957,8 @@ export function openAstralPack(state, packId) {
 
 export function chooseAstralEffect(state, id) {
   if (state.phase !== 'astral-pack') return state;
-  if (id === null) return { ...state, phase: 'shop', astralChoices: [], astralPending: null };
+  if (id === null) return raiseJokerProgress(
+    { ...state, phase: 'shop', astralChoices: [], astralPending: null },'red-card',3);
   if (!state.astralChoices?.includes(id)) return state;
   const effect = astralEffects.find(item => item.id === id);
   if (!effect) return state;
@@ -986,7 +1013,8 @@ export function openJokerPack(state, id) {
 
 export function chooseJokerPack(state, id) {
   if (state.phase !== 'joker-pack') return state;
-  if (id === null) return { ...state, phase: 'shop', jokerPackChoices: [] };
+  if (id === null) return raiseJokerProgress(
+    { ...state, phase: 'shop', jokerPackChoices: [] },'red-card',3);
   if (!Number.isInteger(id) || !state.jokerPackChoices?.includes(id) ||
       state.owned.includes(id) || !jokers[id] ||
       (state.character !== 'negatif' && jokerSlotsUsed(state) >= JOKER_SLOT_LIMIT)) return state;
@@ -1014,8 +1042,9 @@ export function openPack(state, id) {
 
 export function chooseAugure(state, id) {
   if (state.phase !== 'pack') return state;
-  if (id === null) return { ...state, phase: state.returnToCasino ? 'casino' : 'shop',
-    choices: [], pendingAugure: null, returnToCasino: false };
+  if (id === null) return raiseJokerProgress(
+    { ...state, phase: state.returnToCasino ? 'casino' : 'shop',
+    choices: [], pendingAugure: null, returnToCasino: false },'red-card',3);
   const choice = state.choices.find(card => card.id === id);
   if (!choice) return state;
   if (choice.augure === 'prune') return { ...state, phase: 'prune' };
@@ -1035,7 +1064,8 @@ export function applyAugure(state, cardId) {
       state.enhancements?.[cardId]) return state;
   return { ...state, phase: state.returnToCasino ? 'casino' : 'shop',
     choices: [], pendingAugure: null, returnToCasino: false,
-    enhancements: { ...(state.enhancements ?? {}), [cardId]: state.pendingAugure } };
+    enhancements: { ...(state.enhancements ?? {}), [cardId]: state.pendingAugure },
+    tarotsUsed: (state.tarotsUsed??0)+1 };
 }
 
 export function pruneDeck(state, ids) {
@@ -1043,8 +1073,13 @@ export function pruneDeck(state, ids) {
   if (ids === null) return { ...state, phase: 'pack' };
   if (!ids.length || ids.length > removableCount(state) || new Set(ids).size !== ids.length ||
       ids.some(id => !remainingDeck(state).some(card => card.id === id))) return state;
-  return { ...state, phase: state.returnToCasino ? 'casino' : 'shop',
-    returnToCasino: false, choices: [], removed: [...(state.removed ?? []), ...ids] };
+  const figures = remainingDeck(state).filter(card=>ids.includes(card.id)
+    && card.rank>=11 && card.rank<=13).length;
+  let next={ ...state, phase: state.returnToCasino ? 'casino' : 'shop',
+    returnToCasino: false, choices: [], removed: [...(state.removed ?? []), ...ids],
+    tarotsUsed:(state.tarotsUsed??0)+1 };
+  next=raiseJokerProgress(next,'canio',figures);
+  return next;
 }
 
 export const ECLIPSE_PRICE = 5;
@@ -1099,6 +1134,7 @@ export function advance(state) {
     ...(state.nextAstralDiscards ? { nextAstralDiscards: state.nextAstralDiscards } : {}),
     consumables: state.consumables ?? [], character: state.character,
     handHistory: state.handHistory ?? [],
+    jokerProgress:state.jokerProgress, tarotsUsed:state.tarotsUsed,
     bonusCards: state.bonusCards, polychromeSlots: state.polychromeSlots,
     enhancements: state.enhancements, removed: state.removed, negativeSlots: state.negativeSlots,
     casinoPath: state.casinoPath, casinoTags: state.casinoTags,
