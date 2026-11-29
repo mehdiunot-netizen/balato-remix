@@ -51,6 +51,30 @@ export const vouchers = [
   { id: 'poche', name: 'Bon de poche', mark: '✧', price: 8,
     text: '+1 emplacement permanent de consommable.' },
 ];
+
+function hasEquippedJoker(state,key) {
+  return (state.owned ?? []).some(id => jokers[id]?.key === key);
+}
+function raiseJokerProgress(state,key,amount) {
+  if (!hasEquippedJoker(state,key) || !amount) return state;
+  const old=state.jokerProgress ?? {};
+  return { ...state, jokerProgress:{...old,[key]:Math.max(0,(old[key]??0)+amount)} };
+}
+function prepareJokerPlay(state,cards) {
+  const name = evaluate(cards).name;
+  let next=raiseJokerProgress(state,'green-joker',1);
+  if (hasEquippedJoker(next,'ride-the-bus')) {
+    const face=cards.some(c=>c.rank>=11&&c.rank<=13);
+    const old=next.jokerProgress ?? {};
+    next={...next,jokerProgress:{...old,bus:face?0:(old.bus??0)+1}};
+  }
+  if (cards.length===4) next=raiseJokerProgress(next,'square-joker',4);
+  if (name==='Double paire') next=raiseJokerProgress(next,'spare-trousers',2);
+  if (name==='Quinte' || name==='Quinte flush')
+    next=raiseJokerProgress(next,'runner',15);
+  return next;
+}
+
 export const shopPrice = (state, price) => {
   const base = state?.character === 'marchand' ? Math.floor(price * 0.8) : price;
   return Math.max(1, base - Number((state?.vouchers ?? []).includes('remise')));
@@ -75,7 +99,10 @@ export function blindFor(state) {
   const blind = state.phase !== 'casino' && state.selectedBlind
     ? state.selectedBlind
     : state.round < CLASSIC_ROUNDS ? blinds[state.round] : state.endless ? blindAt(state.round) : undefined;
-  return blind && state.target !== undefined ? { ...blind, target: state.target } : blind;
+  if (!blind) return undefined;
+  const original = state.target !== undefined ? { ...blind, target: state.target } : blind;
+  return original.kind === 'Boss' && hasEquippedJoker(state,'chicot')
+    ? { ...original, plays:4, size:8, discards:3, rule:'Boss neutralisé' } : original;
 }
 
 // Each round and purpose has its own stream. Replays and previews never advance it.
@@ -400,7 +427,8 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   else if (first.length === 2) result = ['Paire', 15, 2, first];
   else result = ['Carte haute', 8, 1, first];
 
-  const [name, base, multiplier, scoring] = result;
+  const [name, base, multiplier, normalScoring] = result;
+  const scoring = owned.some(id=>jokers[id]?.allScoring) ? sorted : normalScoring;
   // Nested patterns are valid: full houses contain pairs and triples,
   // and straight flushes count as both a straight and a flush.
   const contains = {
@@ -428,7 +456,9 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
     steelCount: jokerState.steelCount ?? 0,
     stoneCount: jokerState.stoneCount ?? 0,
     progress: jokerState.progress ?? {},
+    tarotsUsed: jokerState.tarotsUsed ?? 0,
     lowestHeldId: null,
+    allFaces:owned.some(id=>jokers[id]?.allFaces),
     misprintRoll: jokerState.misprintRoll ?? 0,
   };
   if (context.held.length) context.lowestHeldId =
@@ -438,11 +468,16 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   let factor = 1;
   const steps = trace ? [{ type: 'base', chips: base, mult: multiplier, cardChips: chips - base }] : null;
   const factors = [];
+  let creditsEarned = 0;
   const applied = (payout, source = {}) => {
     const [extraChips = 0, extraMult = 0, extraFactor = 1] = payout ?? [0,0,1];
     chips += extraChips;
     mult += extraMult;
     factor *= extraFactor;
+    if (source.credit) {
+      creditsEarned += source.credit;
+      steps?.push({ type:'credit',name:source.name??'Joker',credits:source.credit });
+    }
     if (steps && (extraChips || extraMult))
       steps.push({ type:'add', ...source, chips:extraChips, mult:extraMult });
     if (steps && extraFactor !== 1)
@@ -462,17 +497,24 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   };
   const resolved = owned.map((_, slot) => jokerAt(slot));
   const perCard = (card, index, repeat) => {
-    const cardContext = { ...context, firstScored:index===0, firstScoredFace:
-      card.rank >= 11 && card.rank <= 13 &&
-      scoring.findIndex(c => c.rank >= 11 && c.rank <= 13) === index };
+    const isFace = c => context.allFaces || (c.rank >= 11 && c.rank <= 13);
+    const firstFace = scoring.findIndex(isFace);
+    const cardContext = { ...context, firstScored:index===0,
+      firstScoredFace:isFace(card)&&firstFace===index,
+      isFace:isFace(card),
+      coin:seededRandom(jokerState.seed??'','bloodstone:'+card.id,
+        (jokerState.round??0)*100000+context.handsPlayed*10+repeat)()<.5 };
     if (repeat) applied([cardChips(card),0,1], { name:'Carte répétée' });
     if (card.augure === 'prism')
       applied([0,10,1], { name:augures.prism.name });
     else if (card.augure === 'bonus')
       applied([30,0,1], { name:augures.bonus.name });
     for (const [slot, joker] of resolved.entries()) {
-      if (joker?.scoredBonus)
-        applied(joker.scoredBonus(card,{...cardContext,currentSlot:slot}),{id:owned[slot],slot});
+      if (joker?.scoredBonus) {
+        const credit = joker.key === 'rough-gem' && matchesSuit(card,'♦') ? 1 : 0;
+        applied(joker.scoredBonus(card,{...cardContext,currentSlot:slot}),
+          {id:owned[slot],slot,credit,name:joker.name});
+      }
     }
     return cardContext;
   };
@@ -501,6 +543,7 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
   }
   mult *= factor;
   const resultScore = { name, chips, mult, total: Math.floor(chips * mult) };
+  if (creditsEarned) resultScore.creditsEarned = creditsEarned;
   if (steps) resultScore.steps = steps.concat(factors);
   return resultScore;
 }
@@ -555,6 +598,7 @@ export function previewHand(state, cards, trace = false) {
       steelCount:Object.values(state.enhancements ?? {}).filter(x=>x==='steel').length,
       stoneCount:Object.values(state.enhancements ?? {}).filter(x=>x==='stone').length,
       progress:state.jokerProgress ?? {},
+      tarotsUsed:state.tarotsUsed ?? 0, seed:state.seed,
       misprintRoll:Math.floor(seededRandom(state.seed,'joker-misprint',
         state.round*100000+(state.handHistory?.length??0))()*24),
     },
