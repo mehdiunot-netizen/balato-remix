@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
+import { advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, blindPayout, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
 
 const cards = (...ids) => ids.map(id => deck.find(c => c.id === id));
 
@@ -47,7 +47,8 @@ test('huit mises, contraintes des boss, boutique et victoire', () => {
     const hand = cards('♥10', '♥11', '♥12', '♥13', '♥14');
     state = useCards({ ...state, hand, score: blindFor(state).target - 1 }, hand.map(c => c.id), 'play');
     assert.equal(state.round, round);
-    assert.equal(state.reward, 3 + (blinds[round].plays ?? 4));
+    assert.equal(state.rewardBreakdown.direct, Math.min(6,[3,4,5][round%3]+(blinds[round].plays??4)-1));
+    assert.equal(state.reward,state.rewardBreakdown.direct+state.rewardBreakdown.interest+state.rewardBreakdown.gold+state.rewardBreakdown.bossBonus);
     if (round === blinds.length - 1) break;
     assert.equal(state.phase, 'shop');
     const id = state.offers[0];
@@ -216,7 +217,7 @@ test('Ducat rapporte uniquement quand la carte est gardée sur la main gagnante'
   const won = useCards(state, [a.id, b.id], 'play');
   assert.equal(won.phase, 'shop');
   assert.equal(won.goldReward, 3);
-  assert.equal(won.credits - state.credits, 10);
+  assert.equal(won.credits - state.credits, 9);
 });
 
 test('Fil coupé retire de une à cinq cartes, qui ne reviennent pas à la distribution', () => {
@@ -1231,4 +1232,23 @@ test('pack Planète géant : les choix secrets et partiels persistent',()=>{
     assert.equal(handLevelFor(choosePlanetPack(saved,null),p.hand),2);
   }
   assert.ok(planets.filter(p=>p.secret).every(p=>found.has(p.id)));
+});
+
+test('économie : récompense directe plafonnée à 6, intérêts et bonus séparés',()=>{
+  const base=start('ECONOMIE-6');
+  for(const [round,amount] of [[0,3],[1,4],[2,5]]) {
+    const state={...base,round,credits:25};
+    assert.deepEqual(blindPayout(state,10),{base:amount,handBonus:6-amount,direct:6,interest:5});
+    assert.equal(blindPayout(state,0).direct,amount);
+    assert.equal(blindPayout({...state,credits:1000},10).interest,5);
+    assert.equal(blindPayout({...state,credits:4},10).interest,0);
+  }
+  const hand=cards('♥10','♥11','♥12','♥13','♥14');
+  const boss={...base,round:2,target:1,hand,credits:25,plays:3,
+    casinoTags:[{kind:'boss',amount:10},{kind:'negative',remaining:2}]};
+  const won=useCards(boss,hand.map(c=>c.id),'play');
+  assert.deepEqual(won.rewardBreakdown,{base:5,handBonus:1,direct:6,interest:5,gold:0,bossBonus:10});
+  assert.equal(won.credits,46);
+  assert.equal(won.casinoTags.length,1);
+  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(won))).rewardBreakdown,won.rewardBreakdown);
 });

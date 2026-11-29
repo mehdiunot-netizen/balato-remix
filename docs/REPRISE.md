@@ -137,3 +137,6 @@ Le propriétaire a validé ces grandes orientations : **ne pas redemander une va
 ## 29 novembre 2026 — lot suivant : boosters Planète
 - Trois tailles (3/5/5 cartes, 1/1/2 choix, prix 4/6/8). Choix appliqués directement au niveau de main, même avec inventaire plein. Flux RNG distinct, cartes secrètes conditionnées à la main jouée, achat unique par boutique, reprise du pack et des choix partiels après sauvegarde. Passage sans choix déclenche Carte rouge. Aucun changement des anciens tirages, IDs Joker, casino ou clé de sauvegarde.
 - Interface et illustration SVG originale provisoire, cache 79 ; deux tests ajoutés. CI à vérifier après commit ; test iPhone physique et déploiement non vérifiés. Ne pas fusionner main.
+
+## 29 novembre 2026 — économie de victoire
+- Récompense directe : petite/grosse/boss 3/4/5 crédits, +1 par main non utilisée, plafond 6 ; intérêt séparé 1 par tranche de 5 crédits détenus au moment de la victoire, plafond 5 ; Ducat et skips boss distincts. Choix de barème classique pour respecter le plafond validé. Anciennes parties sans seed conservent l'ancien barème ; les soldes existants restent intacts. Détail affiché en boutique. Un test ajouté et deux attentes de l'ancien barème actualisées. Cache 80. CI et iPhone à vérifier.

@@ -817,6 +817,15 @@ function dnaActivations(state) {
   return owned.reduce((sum, _, slot) => sum + Number(resolvesToDna(slot)), 0);
 }
 
+// Contre-Pli direct blind payout is capped; independent rewards stay separate.
+export function blindPayout(state, remainingHands=state.plays ?? 0) {
+  const kind=blindFor(state)?.kind;
+  const base=state.legacy ? 4 : kind==='Boss' ? 5 : kind==='Grosse blinde' ? 4 : 3;
+  const hands=Math.max(0,remainingHands);
+  const handBonus=state.legacy ? hands : Math.min(hands,6-base);
+  const interest=state.legacy ? 0 : Math.min(5,Math.floor(Math.max(0,state.credits)/5));
+  return { base, handBonus, direct:base+handBonus, interest };
+}
 export function useCards(state, ids, action) {
   const counter = { play: 'plays', discard: 'discards' }[action];
   if (state.phase !== 'play' || !counter || !state[counter] ||
@@ -857,12 +866,15 @@ export function useCards(state, ids, action) {
     next.score += next.last.total;
     if (next.score >= blindFor(state).target) {
       next.goldReward = state.hand.filter(card => card.augure === 'gold' && !ids.includes(card.id)).length * 3;
-      next.reward = 4 + next.plays + next.goldReward;
+      const payout=blindPayout(next);
+      let bossBonus=0;
       if (blindFor(state).kind === 'Boss') {
         const pending = (state.casinoTags ?? []).filter(tag => tag.kind === 'boss');
-        next.reward += pending.reduce((sum, tag) => sum + (tag.amount ?? 10), 0);
+        bossBonus = pending.reduce((sum, tag) => sum + (tag.amount ?? 10), 0);
         next.casinoTags = (state.casinoTags ?? []).filter(tag => tag.kind !== 'boss');
       }
+      next.rewardBreakdown={...payout,gold:next.goldReward,bossBonus};
+      next.reward=payout.direct+payout.interest+next.goldReward+bossBonus;
       next.credits += next.reward;
       next=raiseJokerProgress(next,'popcorn',1);
       if (blindFor(state).kind === 'Boss' && hasEquippedJoker(next,'campfire'))

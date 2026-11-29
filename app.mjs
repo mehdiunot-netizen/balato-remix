@@ -1,4 +1,4 @@
-import { advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=43';
+import { advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, blindPayout, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, planetOffer, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=44';
 import { jokerArtwork } from './joker-art.mjs?v=5';
 
 const game = document.querySelector('#game');
@@ -400,7 +400,7 @@ function render(focus, scored = false) {
     content = `
       <section class="shop shop-store">
         <header class="shop-header ${scored ? 'blind-cleared' : ''}">
-          <div><h3 tabindex="-1">Boutique <small class="shop-swipe-hint">⇆ Glisser</small></h3><p>Blinde franchie · +${state.reward} crédits${state.goldReward ? ' (dont ' + state.goldReward + ' Ducat)' : ''}</p></div>
+          <div><h3 tabindex="-1">Boutique <small class="shop-swipe-hint">⇆ Glisser</small></h3><p>Blinde franchie · +${state.reward} crédits${state.rewardBreakdown ? ' · Blinde ' + state.rewardBreakdown.direct + ' · Intérêts ' + state.rewardBreakdown.interest + (state.rewardBreakdown.gold ? ' · Ducat ' + state.rewardBreakdown.gold : '') + (state.rewardBreakdown.bossBonus ? ' · Skip ' + state.rewardBreakdown.bossBonus : '') : state.goldReward ? ' (dont ' + state.goldReward + ' Ducat)' : ''}</p></div>
           <button type="button" class="shop-pack-shortcut" data-action="shop-jump-packs" aria-label="Accéder aux packs Tarot, Joker et Astral">Packs ↓</button>
         </header>
         <aside class="shop-inspect" role="tooltip" aria-live="polite" hidden><strong></strong><small></small></aside>
@@ -505,7 +505,7 @@ function render(focus, scored = false) {
           <span class="blind-icon" aria-hidden="true">${blind.kind === 'Boss' ? '♠' : blind.kind === 'Petite blinde' ? '♣' : '♦'}</span></div>
         <div class="bl-goal-text"><span>Objectif</span>
           <strong>✺ ${scoreFormat.format(blind.target)}</strong>
-          <small>Gain : 4 cr. + mains restantes</small></div>
+          <small>Gain : ${blindPayout(state).base} cr. + mains${state.legacy ? '' : ' (max. 6)'}</small></div>
       </div>` : ''}
       ${activeCharacter.id !== 'classique' ? `<p class="character-status" title="${activeCharacter.text}"><span aria-hidden="true">${activeCharacter.mark}</span> ${activeCharacter.name}</p>` : ''}
       ${state.phase !== 'casino' && blind.rule ? `<p class="boss-rule">Boss · ${blind.rule}</p>` : ''}
