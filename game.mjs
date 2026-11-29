@@ -272,6 +272,19 @@ export const jokerPacks = [
   { name: 'Pack Joker', price: 4, count: 2 },
   { name: 'Grand pack Joker', price: 6, count: 4 },
 ];
+// Original Astral consumables: never inserted in the numeric Joker catalogue.
+export const astralPacks = [
+  { name: 'Pack Astral', price: 5, count: 2 },
+  { name: 'Grand pack Astral', price: 7, count: 3 },
+];
+export const astralEffects = [
+  { id: 'ombre', name: 'Ombre céleste', mark: '◐', text: 'Rend négatif un Joker équipé.', target: 'joker-not-negative' },
+  { id: 'aurore', name: 'Aurore', mark: '✺', text: 'Rend polychrome un Joker équipé.', target: 'joker-not-polychrome' },
+  { id: 'reflet', name: 'Reflet astral', mark: '◈', text: 'Crée une copie négative permanente du Joker choisi.', target: 'joker' },
+  { id: 'comete', name: 'Comète', mark: '☄', text: '+2 mains lors de la prochaine blinde.', target: null },
+  { id: 'meteorite', name: 'Météorite', mark: '✦', text: '+2 défausses lors de la prochaine blinde.', target: null },
+  { id: 'tresor', name: 'Trésor stellaire', mark: '¤', text: 'Gagne 8 crédits immédiatement.', target: null },
+];
 
 // Two reusable inventory slots; purchase offers follow the same seed as the run.
 export const consumables = [
@@ -488,8 +501,12 @@ function deal(carry) {
   // Purchase markers from a finished shop must never follow the Casino route.
   // Drop the fields instead of adding new ones, preserving older save shapes.
   const { packBought: _oldTarotPurchase, jokerPackBought: _oldJokerPurchase,
-    eclipseBought: _oldEclipsePurchase, packBoughtRound: _oldTarotRound,
-    jokerPackBoughtRound: _oldJokerRound, ...nextBlindCarry } = carry;
+    eclipseBought: _oldEclipsePurchase, astralPackBought: _oldAstralPurchase,
+    packBoughtRound: _oldTarotRound, jokerPackBoughtRound: _oldJokerRound,
+    astralPackBoughtRound: _oldAstralRound,
+    nextAstralHands: pendingAstralHands = 0,
+    nextAstralDiscards: pendingAstralDiscards = 0,
+    ...nextBlindCarry } = carry;
   carry = nextBlindCarry;
   const blind = blindFor(carry);
   const pile = shuffle(remainingDeck(carry), seededRandom(carry.seed, 'deck', carry.round)).map(card => {
@@ -501,8 +518,9 @@ function deal(carry) {
   const target = carry.legacy ? blind.target : Math.min(
     blind.target, reachableScore(hand, pile, plays, carry.owned, carry),
   );
-  return { ...carry, target, phase: 'play', score: 0, plays: plays + (carry.casinoExtraHands ?? 0),
-    discards: (blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0),
+  return { ...carry, target, phase: 'play', score: 0,
+    plays: plays + (carry.casinoExtraHands ?? 0) + pendingAstralHands,
+    discards: (blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0) + pendingAstralDiscards,
     firstHandPlayed: false,
     consumableBought: false, hand, pile, offers: [], last: null, reward: 0 };
 }
@@ -716,6 +734,78 @@ export function offeredJokerPack(state) {
     .filter(({ pack }) => count >= pack.count);
   const random = seededRandom(state.seed, 'joker-pack-offer-cycle', 0);
   return available[(Math.floor(random() * available.length) + state.round) % available.length].id;
+}
+
+// The same seed and round always offer the same Astral pack. Purchases are
+// restricted to once per shop and are tracked independently of Tarot/Joker.
+export function offeredAstralPack(state) {
+  if (state.phase !== 'shop' || state.astralPackBought) return undefined;
+  const random = seededRandom(state.seed, 'astral-pack-offer', 0);
+  return (Math.floor(random() * astralPacks.length) + state.round) % astralPacks.length;
+}
+
+function astralEligibleSlots(state, effect) {
+  const slots = (state.owned ?? []).map((_, slot) => slot);
+  if (effect.target === 'joker-not-negative')
+    return slots.filter(slot => !(state.negativeSlots ?? []).includes(slot));
+  if (effect.target === 'joker-not-polychrome')
+    return slots.filter(slot => !(state.polychromeSlots ?? []).includes(slot));
+  return slots;
+}
+function availableAstralEffects(state) {
+  return astralEffects.filter(effect => !effect.target || astralEligibleSlots(state, effect).length);
+}
+
+export function openAstralPack(state, packId) {
+  const pack = astralPacks[packId];
+  if (!pack || state.phase !== 'shop' || offeredAstralPack(state) !== packId ||
+      state.credits < shopPrice(state, pack.price)) return state;
+  const choices = shuffle(availableAstralEffects(state),
+    seededRandom(state.seed, 'astral-pack-content', state.round))
+    .slice(0, pack.count).map(effect => effect.id);
+  if (choices.length !== pack.count) return state;
+  return { ...state, phase: 'astral-pack', credits: state.credits - shopPrice(state, pack.price),
+    astralPackBought: true, astralPackBoughtRound: state.round, astralChoices: choices };
+}
+
+export function chooseAstralEffect(state, id) {
+  if (state.phase !== 'astral-pack') return state;
+  if (id === null) return { ...state, phase: 'shop', astralChoices: [], astralPending: null };
+  if (!state.astralChoices?.includes(id)) return state;
+  const effect = astralEffects.find(item => item.id === id);
+  if (!effect) return state;
+  if (effect.target) {
+    if (!astralEligibleSlots(state, effect).length) return state;
+    return { ...state, phase: 'astral-target', astralPending: id };
+  }
+  const next = { ...state, phase: 'shop', astralChoices: [], astralPending: null };
+  if (id === 'comete') return { ...next, nextAstralHands: (state.nextAstralHands ?? 0) + 2 };
+  if (id === 'meteorite') return { ...next, nextAstralDiscards: (state.nextAstralDiscards ?? 0) + 2 };
+  if (id === 'tresor') return { ...next, credits: state.credits + 8 };
+  return state;
+}
+
+export function cancelAstralTarget(state) {
+  return state.phase === 'astral-target'
+    ? { ...state, phase: 'astral-pack', astralPending: null } : state;
+}
+
+export function applyAstralEffect(state, slot) {
+  if (state.phase !== 'astral-target' || !Number.isInteger(slot)) return state;
+  const effect = astralEffects.find(item => item.id === state.astralPending);
+  if (!effect || !state.astralChoices?.includes(effect.id) ||
+      !astralEligibleSlots(state, effect).includes(slot)) return state;
+  const next = { ...state, phase: 'shop', astralChoices: [], astralPending: null };
+  if (effect.id === 'ombre')
+    return { ...next, negativeSlots: [...(state.negativeSlots ?? []), slot] };
+  if (effect.id === 'aurore')
+    return { ...next, polychromeSlots: [...(state.polychromeSlots ?? []), slot] };
+  if (effect.id === 'reflet') {
+    const newSlot = state.owned.length;
+    return { ...next, owned: [...state.owned, state.owned[slot]],
+      negativeSlots: [...(state.negativeSlots ?? []), newSlot] };
+  }
+  return state;
 }
 
 // Drawing a joker pack never modifies the shop offers or the saved collection.
