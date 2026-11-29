@@ -478,6 +478,11 @@ export function start(seed = createSeed(), character = 'classique') {
 
 function deal(carry) {
   carry = resolveCasinoTagsOnDeal(carry);
+  // Purchase markers from a finished shop must never follow the Casino route.
+  // Drop the fields instead of adding new ones, preserving older save shapes.
+  const { packBought: _oldTarotPurchase, jokerPackBought: _oldJokerPurchase,
+    eclipseBought: _oldEclipsePurchase, ...nextBlindCarry } = carry;
+  carry = nextBlindCarry;
   const blind = blindFor(carry);
   const pile = shuffle(remainingDeck(carry), seededRandom(carry.seed, 'deck', carry.round)).map(card => {
     const augure = carry.enhancements?.[card.id];
@@ -491,9 +496,6 @@ function deal(carry) {
   return { ...carry, target, phase: 'play', score: 0, plays: plays + (carry.casinoExtraHands ?? 0),
     discards: (blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0),
     firstHandPlayed: false,
-    // A booster belongs to a single shop, not to the entire Casino run.
-    // Entering a new blind clears the previous shop's purchase markers.
-    packBought: false, jokerPackBought: false, eclipseBought: false,
     consumableBought: false, hand, pile, offers: [], last: null, reward: 0 };
 }
 
