@@ -91,6 +91,9 @@ function emblem(index, mark) {
 
 // Original 50×75 pixel-art card illustrations (no Balatro assets).
 // IDs remain stable so existing runs and seeds preserve their Joker identities.
+const tarotPackArtwork = ['pack-tarot.svg', 'pack-tarot-grand.svg', 'pack-tarot-geant.svg'];
+const jokerPackArtwork = ['pack-joker.svg', 'pack-joker-grand.svg'];
+
 function jokerPortrait(id, mark) {
   return jokerArtwork(jokers[id] ?? { mark }, id);
 }
@@ -360,14 +363,19 @@ function render(focus, scored = false) {
               </div>
               <div class="shop-pack-bay" role="region" aria-label="Packs et consommables, balayer horizontalement" tabindex="0">
         ${pack || jokerPack || eclipse || consumable ? `<div class="pack-shelf shop-pack-items" aria-label="Pochettes et consommables">
-          ${pack ? `<button data-pack="${packId}" ${state.credits < shopPrice(state, pack.price) ? 'disabled' : ''}>
-            <span class="shop-cost">${shopPrice(state, pack.price)} cr.</span><span class="shop-pack-label">${pack.name}</span><span class="shop-pack-footer">PACK</span></button>` : ''}
-          ${jokerPack ? `<button data-joker-pack="${jokerPackId}"
+          ${pack ? `<button class="shop-foil-pack" data-pack="${packId}" ${state.credits < shopPrice(state, pack.price) ? 'disabled' : ''}
+            aria-label="Ouvrir ${pack.name} pour ${shopPrice(state, pack.price)} crédits">
+            <img class="shop-pack-image" src="./art/${tarotPackArtwork[packId]}" alt="" draggable="false">
+            <span class="shop-cost">${shopPrice(state, pack.price)} cr.</span></button>` : ''}
+          ${jokerPack ? `<button class="shop-foil-pack" data-joker-pack="${jokerPackId}"
             ${state.credits < shopPrice(state, jokerPack.price) ? 'disabled' : ''}
             aria-label="Ouvrir ${jokerPack.name}, choisir un joker sur ${jokerPack.count} pour ${shopPrice(state, jokerPack.price)} crédits">
-            <span class="shop-cost">${shopPrice(state, jokerPack.price)} cr.</span><span class="shop-pack-label">${jokerPack.name}</span><span class="shop-pack-footer">PACK</span></button>` : ''}
-          ${eclipse ? `<button data-action="open-eclipse" ${state.credits < shopPrice(state, ECLIPSE_PRICE) ? 'disabled' : ''}>
-            <span class="shop-cost">${shopPrice(state, ECLIPSE_PRICE)} cr.</span><span class="shop-pack-label">Pack des Éclipses</span><span class="shop-pack-footer">PACK</span></button>` : ''}
+            <img class="shop-pack-image" src="./art/${jokerPackArtwork[jokerPackId]}" alt="" draggable="false">
+            <span class="shop-cost">${shopPrice(state, jokerPack.price)} cr.</span></button>` : ''}
+          ${eclipse ? `<button class="shop-foil-pack" data-action="open-eclipse" ${state.credits < shopPrice(state, ECLIPSE_PRICE) ? 'disabled' : ''}
+            aria-label="Ouvrir le pack des Éclipses pour ${shopPrice(state, ECLIPSE_PRICE)} crédits">
+            <img class="shop-pack-image" src="./art/pack-eclipses.svg" alt="" draggable="false">
+            <span class="shop-cost">${shopPrice(state, ECLIPSE_PRICE)} cr.</span></button>` : ''}
           ${consumable ? `<button data-buy-consumable="${consumable.id}"
             ${state.credits < shopPrice(state, consumable.price) || (state.consumables ?? []).length >= capacity ? 'disabled' : ''}
             aria-label="Acheter ${consumable.name} pour ${shopPrice(state, consumable.price)} crédits"><span class="shop-cost">${shopPrice(state, consumable.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(consumable.id)}</span><span class="shop-pack-footer">CONSOM.</span></button>` : ''}</div>` : ''}
