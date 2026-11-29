@@ -76,3 +76,11 @@ Validation : 100 tests Node réussis et syntaxe JS vérifiée. En Chromium tacti
 - Inventaire : déposer un consommable sur Utiliser, Vendre ou un emplacement compatible. Un Joker de boutique peut être déposé sur Acheter ou l'inventaire Joker. Les bons et les offres de consommables ont un dépôt Acheter. Les confirmations, la reprise, la relance, la progression et les choix de pack concernés ont également leur geste, avec activation clavier conservée. Les listes natives de configuration restent éditables et leur choix est appliqué à la confirmation de départ.
 - Révélation échelonnée des packs et des nouvelles cartes distribuées, affichage de la prime et des bonus déjà crédités, réglage normal/rapide/désactivé et respect de la préférence système. App v82, styles v17, cache 95.
 - 100 tests Node réussis. Émulation tactile Chromium paysage : annulation et choix de salle, passage de colonne, jeu d'une main et score animé, ouverture et choix Joker, utilisation et vente d'un consommable, achat d'un bon. Safari réel, sons/retours haptiques et animation individuelle de chaque destruction ou retournement restent à valider ou à réaliser.
+
+## Retours sonores, vibrations et mouvements de cartes
+
+Les sons originaux sont synthétisés localement par Web Audio après un geste utilisateur. Les deux réglages sont indépendants, désactivés par défaut et enregistrés hors de la sauvegarde. L'option Vibrations est masquée si le navigateur n'expose pas l'API. Aucun fichier audio ni dépendance externe.
+
+Les animations utilisent les différences entre les états déjà validés : distribution, retournement, déplacement, défausse, copie et destruction. La préférence de mouvement réduit et la vitesse contrôlent leur affichage. App v83, styles v18, cache 96.
+
+Validation : 100 tests moteur, syntaxe et diff. Chromium tactile en 896 × 414 : casino, dépôt de main et score, animation de duplication ADN, réglages son/vibration simulés et comparaison exacte des sauvegardes avec et sans retours. Les appels Web Audio et vibration étaient instrumentés lors de la comparaison. Le son réel et les capacités de Safari sur iPhone physique restent à vérifier.

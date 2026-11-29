@@ -1297,3 +1297,10 @@ button:is([data-action="reroll"], [data-action="advance"], [data-action="endless
 .shop [data-shop-detail] {
   touch-action: pan-x;
 }
+
+.card-motion-ghost {
+  position: fixed !important;
+  z-index: 220;
+  pointer-events: none !important;
+  margin: 0 !important;
+}

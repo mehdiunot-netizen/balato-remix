@@ -15,6 +15,64 @@ speedControl.addEventListener('change', () => {
   try { localStorage.setItem('contre-pli-animation-speed',speedControl.value); } catch {}
 });
 const reduceMotion = () => animationSpeed === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const soundControl = document.querySelector('#feedback-sound');
+const hapticsControl = document.querySelector('#feedback-haptics');
+const canVibrate = typeof navigator.vibrate === 'function';
+function bindFeedbackSetting(control, key) {
+  try { control.checked = localStorage.getItem(key) === 'on'; } catch {}
+  control.addEventListener('change', () => {
+    try { localStorage.setItem(key, control.checked ? 'on' : 'off'); } catch {}
+  });
+}
+bindFeedbackSetting(soundControl, 'contre-pli-sound');
+bindFeedbackSetting(hapticsControl, 'contre-pli-haptics');
+document.querySelector('#feedback-haptics-setting').hidden = !canVibrate;
+
+const feedbackTones = {
+  play: [440, 620], discard: [270, 190], draw: [390, 500], pack: [440, 554, 659],
+  purchase: [520, 690], victory: [523, 659, 784], duplicate: [550, 780], destroy: [290, 165],
+};
+let audio;
+function unlockAudio(event) {
+  if (!event.isTrusted || !soundControl.checked) return;
+  const Context = window.AudioContext ?? window.webkitAudioContext;
+  if (!Context) return;
+  try {
+    audio ??= new Context();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+  } catch {}
+}
+document.addEventListener('pointerup', unlockAudio, true);
+document.addEventListener('keydown', unlockAudio, true);
+soundControl.addEventListener('change', unlockAudio);
+
+function gameFeedback(kind) {
+  game.dispatchEvent(new CustomEvent('contrepli:feedback', { bubbles:true, detail:{kind} }));
+  if (canVibrate && hapticsControl.checked && document.visibilityState === 'visible') {
+    try { navigator.vibrate(kind === 'victory' ? [16,30,20] : 12); } catch {}
+  }
+  if (!soundControl.checked || !audio || !feedbackTones[kind]) return;
+  const play = () => {
+    if (audio.state !== 'running' || !soundControl.checked || document.hidden) return;
+    const onset = audio.currentTime;
+    feedbackTones[kind].forEach((frequency,index) => {
+      const start = onset + index * .045;
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(.001,start);
+      gain.gain.exponentialRampToValueAtTime(.055,start + .008);
+      gain.gain.exponentialRampToValueAtTime(.001,start + .065);
+      oscillator.connect(gain).connect(audio.destination);
+      oscillator.start(start);
+      oscillator.stop(start + .07);
+    });
+  };
+  if (audio.state === 'running') play();
+  else if (audio.state === 'suspended') audio.resume().then(play).catch(() => {});
+}
+
 const scoreFormat = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 });
 const faces = { 11: 'V', 12: 'D', 13: 'R', 14: 'A' };
 let state = restore();
@@ -188,20 +246,86 @@ function moveHandCard(run, sourceId, targetId) {
 }
 
 let lastRenderedState;
-function showRunTransition(previous) {
+const packPhases = ['pack','joker-pack','planet-pack','astral-pack','eclipse'];
+
+function animateCard(element, kind, keyframes, timing) {
+  element.dataset.cardMotion = kind;
+  const animation = element.animate(keyframes, timing);
+  animation.finished.catch(() => {}).then(() => {
+    if (element.dataset.cardMotion === kind) delete element.dataset.cardMotion;
+  });
+  return animation;
+}
+
+function captureCards(previous) {
+  if (!previous || previous === state || reduceMotion()) return [];
+  return [...game.querySelectorAll('.cards [data-card], .prune-cards [data-prune]')].map(element => ({
+    id: element.dataset.card ?? element.dataset.prune,
+    hidden: element.getAttribute('aria-label') === 'Carte retournée',
+    element, rect: element.getBoundingClientRect(),
+  }));
+}
+
+function showRunTransition(previous, before) {
   if (!previous || previous === state) return;
   const reduced = reduceMotion();
-  const packPhases = ['pack','joker-pack','planet-pack','astral-pack','eclipse'];
-  if (!reduced && packPhases.includes(state.phase) && previous.phase !== state.phase) {
+  const enteredPack = packPhases.includes(state.phase) && !packPhases.includes(previous.phase);
+  const victory = previous.phase === 'play' && state.phase === 'shop';
+  const discarded = previous.phase === 'play' && state.phase === 'play' && state.discards < previous.discards;
+  const destroyed = new Set((state.removed ?? []).filter(id => !(previous.removed ?? []).includes(id)));
+  const copied = new Set((state.bonusCards ?? []).filter(card =>
+    !(previous.bonusCards ?? []).some(old => old.id === card.id)).map(card => card.id));
+  if (victory) gameFeedback('victory');
+  else if (enteredPack) gameFeedback('pack');
+  else if (destroyed.size) gameFeedback('destroy');
+  else if (copied.size) gameFeedback('duplicate');
+  else if (discarded) gameFeedback('discard');
+  else if (previous.phase !== 'play' && state.phase === 'play') gameFeedback('draw');
+  else if (previous.phase === 'shop' && state.phase === 'shop' && state.credits < previous.credits) gameFeedback('purchase');
+
+  if (!reduced && enteredPack) {
     for (const [index, entry] of [...game.querySelectorAll('.offers > li')].entries())
       entry.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],
         {duration:180/animationSpeed,delay:index*45/animationSpeed,fill:'backwards'});
   }
-  if (!reduced && state.phase === 'play') {
-    const previousCards = previous.phase === 'play' ? new Set(previous.hand.map(card => card.id)) : new Set();
-    for (const [index, card] of [...game.querySelectorAll('.cards [data-card]')]
-      .filter(card => !previousCards.has(card.dataset.card)).entries())
-      card.animate([{opacity:0},{opacity:1}], {duration:160/animationSpeed,delay:index*32/animationSpeed,fill:'backwards'});
+  if (!reduced) {
+    const after = [...game.querySelectorAll('.cards [data-card]')];
+    const oldCards = new Map(before.map(card => [card.id,card]));
+    for (const [index, card] of after.entries()) {
+      const id = card.dataset.card;
+      const old = oldCards.get(id);
+      const hidden = card.getAttribute('aria-label') === 'Carte retournée';
+      const duration = 165 / animationSpeed;
+      if (!old) {
+        const kind = copied.has(id) ? 'duplicate' : hidden ? 'turn' : 'deal';
+        animateCard(card,kind,[{opacity:0,translate:'0 9px',scale:hidden ? '.12 1' : '.94'},
+          {opacity:1,translate:'none',scale:'none'}],{duration,delay:index*22/animationSpeed,fill:'backwards'});
+      } else if (hidden !== old.hidden) {
+        animateCard(card,'turn',[{scale:'.12 1'},{scale:'none'}],{duration});
+      } else {
+        const rect = card.getBoundingClientRect();
+        const x = old.rect.left - rect.left;
+        const y = old.rect.top - rect.top;
+        if (Math.abs(x) + Math.abs(y) > 2)
+          animateCard(card,'move',[{translate:x + 'px ' + y + 'px'},{translate:'none'}],{duration});
+      }
+    }
+    const remaining = new Set(after.map(card => card.dataset.card));
+    for (const {id, element, rect} of before) {
+      const kind = destroyed.has(id) ? 'destroy' : discarded && !remaining.has(id) ? 'discard' : null;
+      if (!kind) continue;
+      const ghost = element.cloneNode(true);
+      ghost.classList.add('card-motion-ghost');
+      ghost.removeAttribute('data-card');
+      ghost.removeAttribute('data-prune');
+      ghost.setAttribute('aria-hidden','true');
+      ghost.disabled = true;
+      Object.assign(ghost.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});
+      document.body.append(ghost);
+      animateCard(ghost,kind,[{opacity:.9},{opacity:0,
+        transform:kind === 'destroy' ? 'scale(.25) rotate(12deg)' : 'translate(28px, 12px)'}],
+        {duration:175/animationSpeed,fill:'forwards'}).finished.catch(() => {}).then(() => ghost.remove());
+    }
   }
   if (previous.phase === 'play' && state.phase === 'shop' && state.rewardBreakdown) {
     const p = state.rewardBreakdown;
@@ -222,6 +346,7 @@ function showRunTransition(previous) {
 }
 
 function render(focus, scored = false) {
+  const previousCards = captureCards(lastRenderedState);
   if (state.phase !== 'shop' || !state.offers?.includes(selectedOfferId)) selectedOfferId = null;
   const casinoChoices = state.phase === 'casino' ? casinoOffers(state) : [];
   const casinoTiles = state.phase === 'casino' ? casinoBoard(state) : [];
@@ -611,7 +736,7 @@ function render(focus, scored = false) {
   fitJokerFan();
 
   if (focus) game.querySelector(focus)?.focus();
-  showRunTransition(lastRenderedState);
+  showRunTransition(lastRenderedState, previousCards);
   lastRenderedState = state;
 
 }
@@ -962,7 +1087,7 @@ function animateHandScore(result) {
   skip.addEventListener('click', finish, { once:true });
   const tick = () => {
     if (!panel.isConnected) return;
-    if (index === frames.length - 1) { finish(); return; }
+    if (reduceMotion() || index === frames.length - 1) { finish(); return; }
     show(frames[index++]);
     timer = setTimeout(tick, Math.min(130, 3200 / frames.length) / animationSpeed);
   };
@@ -978,6 +1103,7 @@ function resolveHandAction(action, ids) {
   persist();
   render(state.phase === 'play' ? '#blind-name' : 'h3[tabindex="-1"]', action === 'play');
   if (action === 'play') {
+    if (state.phase !== 'shop') gameFeedback('play');
     animateHandScore(state.last);
     announcement.textContent = state.last.name + ', +' + state.last.total + ' points.';
   } else announcement.textContent = 'Cartes remplacées.';

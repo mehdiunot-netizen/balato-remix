@@ -10,3 +10,5 @@ Le lot d'intégration couvre ces deux demandes : source et bouton du score, cont
 ## Casino, boutique et inventaire
 
 Les classes `.casino-choice-token`, `.casino-drop-target`, `.pack-drop-zone` et `.consumable-action-drop` sont les points d'ancrage des nouveaux gestes. Le panneau de score émet `contrepli:score-stage` avec la source et les compteurs pour des retours futurs. Les animations utilisent aussi le réglage de vitesse et la préférence système.
+
+Les mouvements de cartes exposent `[data-card-motion]` avec `deal`, `turn`, `move`, `discard`, `duplicate` ou `destroy`. L'événement `contrepli:feedback` indique le type de retour sonore ou haptique. Les tons actuels sont synthétisés par Web Audio et les réglages sont dans Options.
