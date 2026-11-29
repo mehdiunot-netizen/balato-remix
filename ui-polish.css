@@ -1077,3 +1077,36 @@ body { background:radial-gradient(ellipse at 48% 24%,#655036 0%,#342c29 48%,#191
 #game .loadout .joker-collection .joker-fan > .joker-stack-card.drag-source {
   transform: translateY(var(--fan-drop, 0px)) rotate(var(--fan-angle, 0deg)) !important;
 }
+
+/* v74 — éventail Joker fixe, comme les cartes de la main.
+   La marge de chevauchement est mesurée à partir de la vraie largeur
+   disponible. Même avec 18 Jokers : pas de défilement, pas de flèches. */
+#game .loadout .joker-collection .joker-fan,
+#game .loadout .joker-collection .joker-fan.joker-fan-dense {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  gap: 0 !important;
+  padding: 5px 17px 10px 17px !important;
+  align-items: flex-start;
+  justify-content: center !important;
+  overflow: hidden !important;
+  touch-action: manipulation;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card,
+#game .loadout .joker-collection .joker-fan.joker-fan-dense > .joker-stack-card {
+  flex-shrink: 0;
+  margin-left: calc(-1 * var(--joker-overlap, 12px)) !important;
+  transform-origin: 50% 88%;
+  transform: translateY(var(--fan-drop,0px)) rotate(var(--fan-angle,0deg)) !important;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card:first-child,
+#game .loadout .joker-collection .joker-fan.joker-fan-dense > .joker-stack-card:first-child {
+  margin-left: 0 !important;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card:is(:hover,:focus-within,.joker-reorder-target) {
+  transform: translateY(-3px) rotate(0deg) !important;
+}
+#game .loadout .joker-fan-nav { display: none !important; }
