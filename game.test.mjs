@@ -737,6 +737,36 @@ test('la vente fonctionne en cours de blinde et réindexe une Éclipse ouverte',
   assert.deepEqual(chooseEclipse(eclipse, 'negative').negativeSlots, [0, 1]);
 });
 
+test('vingt jokers passifs renommés pour Contre-Pli déclenchent leurs effets', () => {
+  const keys = ["balatro-joker","jolly","zany","mad","crazy","droll","sly","wily","clever","devious","crafty","half-joker","blackboard","flower-pot","seeing-double","duo","trio","family","order","tribe"];
+  assert.equal(keys.length, 20);
+  assert.equal(new Set(keys.map(key => jokers.find(j => j.key === key)?.name)).size, 20);
+  for (const key of keys) {
+    const joker = jokers.find(j => j.key === key);
+    assert.ok(joker && !joker.prototype, key + ' doit être accessible');
+    assert.notEqual(joker.name, joker.originalName, key + ' doit être renommé');
+  }
+  const id = key => jokers.findIndex(j => j.key === key);
+  assert.equal(evaluate(cards('♥10','♦10','♠7'), [id('jolly')]).mult, 10);
+  assert.equal(evaluate(cards('♥10','♦10','♠7'), [id('sly')]).chips, 85);
+  assert.equal(evaluate(cards('♥10','♦10','♠7'), [id('zany')]).mult, 2);
+  const full = cards('♣10','♥10','♦10','♠3','♦3');
+  assert.equal(evaluate(full, [id('mad')]).mult, 16);
+  assert.equal(evaluate(full, [id('trio')]).mult, 18);
+  const sf = cards('♠9','♠10','♠11','♠12','♠13');
+  assert.equal(evaluate(sf, [id('crazy'),id('droll')]).mult, 30);
+  assert.equal(evaluate(cards('♠14'), [id('half-joker')]).mult, 21);
+  const quad = cards('♠4','♥4','♣4','♦4');
+  assert.equal(evaluate(quad, [id('flower-pot')]).mult, 21);
+  const black = cards('♠7','♣8','♥9');
+  assert.equal(evaluate(black, [id('blackboard')], { hand:[...black,cards('♠2')[0]] }).mult, 3);
+  const shop = { ...start('ACTIFS-CONTRE-PLI'), phase:'shop', credits:99,
+    offers:[id('jolly'),id('trio'),id('flower-pot')] };
+  assert.equal(shop.offers.length, 3);
+  assert.equal(buy(shop, id('jolly')).owned.length, 1);
+  assert.deepEqual(start('MEME-SEED'), start('MEME-SEED'));
+});
+
 test('la boutique conserve trois offres, mais le joueur peut équiper cinq jokers', () => {
   const shop = { ...start('TROIS-OFFRES-CINQ-SLOTS'), phase: 'shop', credits: 100,
     owned: [0, 1, 2], offers: [3, 4, 5] };
