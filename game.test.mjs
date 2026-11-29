@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, start, useCards, useConsumable } from './game.mjs';
+import { advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
 
 const cards = (...ids) => ids.map(id => deck.find(c => c.id === id));
 
@@ -331,6 +331,31 @@ test('consommables : deux emplacements, achat, activation et sauvegarde', () => 
   assert.equal(useConsumable(finished, slot), finished);
 });
 
+
+test('consommables : vendre la carte sélectionnée sans activer son effet', () => {
+  const original = { ...start('REVENTE-CONSOMMABLES'), phase: 'play',
+    credits: 11, plays: 3, discards: 2,
+    consumables: ['bourse', 'souffle', 'bourse', 'relance'] };
+  const after = sellConsumable(original, 2);
+  assert.deepEqual(after.consumables, ['bourse', 'souffle', 'relance']);
+  assert.deepEqual(original.consumables, ['bourse', 'souffle', 'bourse', 'relance']);
+  assert.equal(after.credits, 13); // Bourse costs 4, resale 2.
+  assert.equal(after.plays, 3);
+  assert.equal(after.discards, 2);
+  assert.equal(after.phase, 'play');
+  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(after))).consumables,
+    after.consumables);
+  const legacy = sellConsumable({ ...original, phase: 'shop' }, 3);
+  assert.deepEqual(legacy.consumables, ['bourse', 'souffle', 'bourse']);
+  assert.equal(legacy.credits, 13); // Historic Défausse bonus also resells.
+  const strong = sellConsumable({ ...original, phase: 'casino' }, 1);
+  assert.equal(strong.credits, 13); // Souffle costs 5, resale 2.
+  assert.deepEqual(strong.consumables, ['bourse', 'bourse', 'relance']);
+  assert.equal(sellConsumable(original, -1), original);
+  assert.equal(sellConsumable(original, 4), original);
+  assert.equal(sellConsumable(original, 0.5), original);
+  assert.equal(sellConsumable({ ...original, consumables: ['unrecognized'] }, 0).credits, original.credits);
+});
 
 test('consommables : glisser change l’ordre, sans consommer ni perdre la sauvegarde', () => {
   const run = { ...start('GLISSER-CARTES'), phase: 'play',
