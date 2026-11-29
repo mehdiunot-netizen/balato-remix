@@ -11,6 +11,7 @@ let state = restore();
 const selected = new Set();
 let saleNotice = null;
 let selectedOfferId = null; // Shop selection is UI-only; never stored in a save.
+let jokerFanScrollLeft = 0; // UI-only: preserve the visible Joker range across redraws.
 const table = document.querySelector('.table');
 const lobby = document.querySelector('.lobby');
 const enter = document.querySelector('#enter');
@@ -458,10 +459,7 @@ function render(focus, scored = false) {
       </section>`;
   }
 
-  const tokenLabels = [
-    ...(state.casinoTags ?? []).map(tag => tag.label + (tag.remaining !== null && tag.remaining !== undefined ? ' · ' + tag.remaining + ' blinde(s)' : '')),
-    ...Array.from({ length: state.freeCasinoPacks ?? 0 }, () => 'Pochette offerte · à ouvrir au choix de blinde'),
-  ];
+  const pendingBonusCount = (state.casinoTags ?? []).length + (state.freeCasinoPacks ?? 0);
   game.innerHTML = `
     <section class="blind" aria-labelledby="blind-name">
       <span class="eyebrow">${state.legacy ? 'Blinde ' + (state.round + 1) + ' / 6' : state.endless ? 'Infini · Mise ' + blind.ante : 'Mise ' + blind.ante + ' / 8' }</span>
@@ -500,12 +498,21 @@ function render(focus, scored = false) {
     </section>
     ${content}
     <section class="loadout ${state.character === 'magicien' ? 'character-magicien' : ''}" aria-label="Inventaire">
-      <div class="joker-collection"><h3>Jokers <span>${state.character === 'negatif' ? state.owned.length + ' · ∞' : jokerSlotsUsed(state) + '/' + JOKER_SLOT_LIMIT}</span></h3>
-        ${loadout ? '<ul class="joker-fan" aria-label="Jokers équipés, toucher pour voir les détails">' + loadout + '</ul>' : '<p>Aucun joker équipé.</p>'}
-        ${tokenLabels.length ? `<div class="casino-tokens" aria-label="Bonus de Skip en attente">${tokenLabels.map(label => `<span class="casino-token" title="${label}">✦ ${label}</span>`).join('')}</div>` : ''}</div>
+      <div class="joker-collection"><h3>Jokers
+        ${state.owned.length > 5 ? `<span class="joker-fan-nav" aria-label="Parcourir les jokers">
+          <button type="button" data-action="joker-scroll-left" aria-label="Voir les premiers jokers">‹</button>
+          <button type="button" data-action="joker-scroll-right" aria-label="Voir les derniers jokers">›</button>
+        </span>` : ''}
+        <span class="joker-count">${state.character === 'negatif' ? state.owned.length + ' · ∞' : jokerSlotsUsed(state) + '/' + JOKER_SLOT_LIMIT}</span></h3>
+        ${loadout ? '<ul class="joker-fan" aria-label="Jokers équipés, flèches pour parcourir la rangée, toucher pour voir les détails">' + loadout + '</ul>' : '<p>Aucun joker équipé.</p>'}
+        ${pendingBonusCount ? `<div class="casino-tokens"><button type="button" class="casino-token-summary"
+          data-action="bonus-detail" aria-label="Voir les ${pendingBonusCount} bonus différés et leur durée">
+          ✦ Bonus en attente <strong>${pendingBonusCount}</strong></button></div>` : ''}</div>
       <div class="consumables"><h3>Consommables <span>${inventory.length}/${capacity}</span></h3>
         <div class="consumable-slots">${consumableSlots}</div></div>
     </section>`;
+  const jokerFan = game.querySelector('.joker-fan');
+  if (jokerFan) jokerFan.scrollLeft = jokerFanScrollLeft;
   if (focus) game.querySelector(focus)?.focus();
 }
 
@@ -748,6 +755,8 @@ document.addEventListener('touchcancel', event => {
 }, { passive: false });
 // The fixed tooltip must not stay behind if the shop shelf scrolls under it.
 game.addEventListener('scroll', event => {
+  if (event.target.classList?.contains('joker-fan'))
+    jokerFanScrollLeft = event.target.scrollLeft;
   if (event.target.closest?.('.shop-card-shelf')) game.querySelector('.shop-inspect')?.setAttribute('hidden', '');
 }, true);
 
@@ -1114,6 +1123,34 @@ game.addEventListener('click', event => {
     return;
   }
 
+  if (action === 'joker-scroll-left' || action === 'joker-scroll-right') {
+    const fan = game.querySelector('.joker-fan');
+    if (fan) {
+      const direction = action === 'joker-scroll-left' ? -1 : 1;
+      const amount = Math.max(90, Math.round(fan.clientWidth * .65));
+      jokerFanScrollLeft = Math.max(0, Math.min(fan.scrollWidth - fan.clientWidth,
+        fan.scrollLeft + direction * amount));
+      fan.scrollTo({ left: jokerFanScrollLeft, behavior: 'smooth' });
+    }
+    return;
+  }
+  if (action === 'bonus-detail') {
+    const dialog = document.querySelector('#bonus-dialog');
+    const list = dialog?.querySelector('#bonus-list');
+    if (!dialog || !list) return;
+    const entries = (state.casinoTags ?? []).map(tag =>
+      tag.label + (tag.remaining == null ? '' :
+        ' · ' + tag.remaining + (tag.remaining === 1 ? ' blinde restante' : ' blindes restantes')));
+    for (let i = 0; i < (state.freeCasinoPacks ?? 0); i++)
+      entries.push('Pack Tarot gratuit · à ouvrir sur la carte des blindes');
+    list.replaceChildren(...entries.map(label => {
+      const li = document.createElement('li');
+      li.textContent = label;
+      return li;
+    }));
+    dialog.showModal();
+    return;
+  }
   if (action === 'game-info') {
     const history = state.handHistory ?? [];
     const dialog = document.querySelector('#game-info-dialog');
