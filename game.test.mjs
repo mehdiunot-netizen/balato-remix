@@ -1433,3 +1433,29 @@ test('Anaglyphe double le premier tag de la prochaine colonne, sans changer les 
  const s={...startInCasino('DOUBLE','classique','anaglyph'),doubleTags:1};
  const next=skipCasinoRow(s);assert.equal(next.doubleTags,0);assert.equal(next.casinoPath.length,1);
 });
+
+test('une Planète dans le rayon consommable ne permet pas des achats illimités ni ne bloque le rayon Planète',()=>{
+  let distinct, identical;
+  for(let i=0;i<1000 && (!distinct||!identical);i++){
+    const s={...start('double-rayon-'+i,'classique','zodiac'),phase:'shop',credits:100,consumables:[]};
+    const regular=consumableOffer(s), dedicated=planetOffer(s);
+    if(regular?.category!=='planet')continue;
+    if(regular.id===dedicated.id)identical=s;else distinct=s;
+  }
+  assert.ok(distinct);assert.ok(identical);
+  const regular=consumableOffer(distinct), dedicated=planetOffer(distinct);
+  const first=buyConsumable(distinct,regular.id);
+  assert.equal(first.credits,distinct.credits-shopPrice(distinct,regular.price));
+  assert.equal(consumableOffer(first),undefined);
+  assert.equal(planetOffer(first).id,dedicated.id);
+  const used=useConsumable(first,0);
+  assert.equal(buyConsumable(used,regular.id),used);
+  const second=buyConsumable(used,dedicated.id);
+  assert.equal(planetOffer(second),undefined);
+  const shared=planetOffer(identical).id;
+  const a=buyConsumable(identical,shared),b=buyConsumable(a,shared);
+  assert.equal(planetOffer(a),undefined);assert.equal(consumableOffer(a).id,shared);
+  assert.equal(consumableOffer(b),undefined);assert.deepEqual(b.consumables,[shared,shared]);
+  const afterUse=useConsumable(b,0);
+  assert.equal(buyConsumable(afterUse,shared),afterUse);
+});
