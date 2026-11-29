@@ -491,6 +491,9 @@ function deal(carry) {
   return { ...carry, target, phase: 'play', score: 0, plays: plays + (carry.casinoExtraHands ?? 0),
     discards: (blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0),
     firstHandPlayed: false,
+    // A booster belongs to a single shop, not to the entire Casino run.
+    // Entering a new blind clears the previous shop's purchase markers.
+    packBought: false, jokerPackBought: false, eclipseBought: false,
     consumableBought: false, hand, pile, offers: [], last: null, reward: 0 };
 }
 
