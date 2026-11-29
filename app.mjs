@@ -1,4 +1,4 @@
-import { advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=36';
+import { advance, applyAugure, applyAstralEffect, astralEffects, astralPacks, augures, blindFor, buy, buyConsumable, buyVoucher, cancelAstralTarget, chooseAstralEffect, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredAstralPack, offeredPack, openAstralPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, sellConsumable, shopPrice, voucherOffer, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=37';
 import { jokerArtwork } from './joker-art.mjs?v=5';
 
 const game = document.querySelector('#game');
@@ -21,6 +21,7 @@ const jokerDialog = document.querySelector('#joker-dialog');
 const jokerDialogSell = document.querySelector('#joker-dialog-sell');
 const consumableDialog = document.querySelector('#consumable-dialog');
 const consumableDialogUse = document.querySelector('#consumable-dialog-use');
+const consumableDialogSell = document.querySelector('#consumable-dialog-sell');
 const seedDialog = document.querySelector('#seed-dialog');
 const seedInput = document.querySelector('#seed input');
 const characterSelect = document.querySelector('#character-select');
@@ -988,6 +989,7 @@ game.addEventListener('click', event => {
     consumableDialog.querySelector('#consumable-dialog-art').innerHTML = consumablePortrait(item.id);
     consumableDialogUse.disabled = !allowed;
     consumableDialogUse.textContent = allowed ? 'Utiliser cette carte' : 'Disponible pendant une blinde';
+    consumableDialogSell.textContent = 'Vendre · +' + Math.max(1, Math.floor(item.price / 2)) + ' cr.';
     consumableDialog.showModal();
     return;
   }
@@ -1258,6 +1260,26 @@ consumableDialogUse.addEventListener('click', () => {
   consumableDialog.close();
   render('h3[tabindex="-1"]');
   announcement.textContent = (item?.name ?? 'Consommable') + ' utilisé.';
+});
+
+consumableDialogSell.addEventListener('click', () => {
+  const slot = Number(consumableDialog.dataset.slot);
+  if (!state || !Number.isInteger(slot) ||
+      state.consumables?.[slot] !== consumableDialog.dataset.consumableId) {
+    consumableDialog.close();
+    return;
+  }
+  const previous = state;
+  const next = sellConsumable(previous, slot);
+  if (next === previous) return;
+  const earned = next.credits - previous.credits;
+  const name = consumables.find(item => item.id === previous.consumables[slot])?.name ?? 'Consommable';
+  state = next;
+  saleNotice = '+' + earned + ' crédits';
+  persist();
+  consumableDialog.close();
+  render(state.phase === 'play' ? '#blind-name' : 'h3[tabindex="-1"]');
+  announcement.textContent = name + ' vendu pour ' + earned + ' crédits.';
 });
 
 jokerDialogSell.addEventListener('click', () => {
