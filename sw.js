@@ -1,5 +1,5 @@
-const CACHE = 'contre-pli-48';
-const assets = ['./', './index.html', './style.css?v=41', './ui-polish.css?v=2', './app.mjs?v=43', './game.mjs?v=31',
+const CACHE = 'contre-pli-50';
+const assets = ['./', './index.html', './style.css?v=42', './ui-polish.css?v=2', './app.mjs?v=44', './game.mjs?v=31',
   './jokers.mjs?v=25', './art/joker-passive-20.css?v=1', './joker-art.mjs?v=5', './art/joker-signatures.mjs?v=1', './art/joker-blank.svg', './manifest.webmanifest', './emblem.svg', './touch.png', './art/observatoire.jpg', './art/figures.jpg', './art/emblemes.jpg', './art/augures.jpg', './art/joker-originals-v1.webp', './art/joker-originals-v2.webp', './art/chambre-echo.webp'];
 
 self.addEventListener('install', event => {
