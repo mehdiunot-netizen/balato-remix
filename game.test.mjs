@@ -1560,3 +1560,19 @@ test('Sortilège conserve la neutralisation du Cœur uniquement si le joker surv
   assert.deepEqual(survivorEnabled.owned, [1]);
   assert.equal(survivorEnabled.bossDisabledSlot, null);
 });
+
+test('ADN après une défausse conserve l’amélioration dans la main et après reprise', () => {
+  let run = start('ADN-AUGURE', 'as-copieur');
+  const discarded = run.hand[0];
+  const source = run.hand[1];
+  run = useCards({ ...run, enhancements: { [source.id]: 'prism' } }, [discarded.id], 'discard');
+  const played = useCards(run, [source.id], 'play');
+  const copy = played.bonusCards[0];
+  assert.equal(played.hand.find(card => card.id === copy.id)?.augure, 'prism');
+  assert.equal(played.enhancements[copy.id], 'prism');
+  const restored = restoreRun(JSON.parse(JSON.stringify(played)));
+  assert.equal(restored.enhancements[copy.id], 'prism');
+  const next = advance({ ...restored, phase: 'shop' });
+  const redealt = [...next.hand, ...next.pile].find(card => card.id === copy.id);
+  assert.equal(redealt?.augure, 'prism');
+});

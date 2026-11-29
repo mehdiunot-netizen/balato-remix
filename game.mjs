@@ -1098,7 +1098,17 @@ export function useCards(state, ids, action) {
       for (let i = 0; i < dnaActivations(state); i++) {
         dnaCopies.push({ ...source, id: 'adn-' + state.round + '-' + (existing.length + i) });
       }
-      if (dnaCopies.length) next.bonusCards = [...existing, ...dnaCopies];
+      if (dnaCopies.length) {
+        next.bonusCards = [...existing, ...dnaCopies];
+        const improvement = state.enhancements?.[source.id] ?? source.augure;
+        if (improvement) {
+          next.enhancements = { ...state.enhancements };
+          for (const copy of dnaCopies) {
+            copy.augure = improvement;
+            next.enhancements[copy.id] = improvement;
+          }
+        }
+      }
     }
     if(allowed) next=prepareJokerPlay(next,cards);
     if(allowed&&hasEquippedJoker(state,'space-joker')&&seededRandom(state.seed,'space',state.round*10000+(state.handHistory??[]).length)()<.25) next=levelUp(next,name);
@@ -1110,7 +1120,7 @@ export function useCards(state, ids, action) {
  const events=next.last.scoredEvents??[];next=raiseJokerProgress(next,'ice-cream',1);next=raiseJokerProgress(next,'seltzer',1);
  next=raiseJokerProgress(next,'wee-joker',8*events.filter(id=>cards.some(c=>c.id===id&&c.rank===2)).length);
  if(hasEquippedJoker(state,'hiker')){const bonuses={...(state.cardBonuses??{})};for(const id of events)bonuses[id]=(bonuses[id]??0)+5;next.cardBonuses=bonuses;}
- if(hasEquippedJoker(state,'midas-mask')){const e={...(state.enhancements??{})};for(const c of cards)if(events.includes(c.id)&&(hasEquippedJoker(state,'pareidolia')||c.rank>=11&&c.rank<=13))e[c.id]='gold';next.enhancements=e;}
+ if(hasEquippedJoker(state,'midas-mask')){const e={...(next.enhancements??{})};for(const c of cards)if(events.includes(c.id)&&(hasEquippedJoker(state,'pareidolia')||c.rank>=11&&c.rank<=13))e[c.id]='gold';next.enhancements=e;}
  if(hasEquippedJoker(state,'to-do-list')&&name===planets[Math.floor(seededRandom(state.seed,'todo',state.round)()*9)].hand)next.credits+=4;
  if((next.jokerProgress?.seltzer??0)>=10&&hasEquippedJoker(next,'seltzer'))next=destroyJoker(next,next.owned.findIndex(id=>jokers[id]?.key==='seltzer'));
  }

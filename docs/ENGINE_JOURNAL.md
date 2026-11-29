@@ -41,3 +41,9 @@ Validation locale : 93 tests Node réussis. Chromium tactile en 896 × 414 : ach
 - PWA : import Joker art v6 et cache 89. Le lot graphique `93b364c` est ainsi chargé par une installation existante après mise à jour.
 
 Validation : 96 tests Node réussis, syntaxe des modules vérifiée. Chromium tactile, paysage 896 × 414 : aucun remplissage à la reprise hors ligne, module artistique v6 présent dans le nouveau cache. Safari sur appareil physique reste à vérifier.
+
+## ADN et sauvegarde des améliorations
+
+Le premier jeu d'une seule carte, y compris après une défausse, conserve désormais l'amélioration sur la copie immédiate et dans le registre permanent du paquet. Une modification du registre par Masque de Midas pendant la même main conserve l'entrée d'ADN. Les IDs des Jokers, la seed et la clé de sauvegarde restent compatibles.
+
+Validation locale : 97 tests Node réussis, dont copie après une défausse, sérialisation et distribution à la blinde suivante. Syntaxe JS vérifiée. Safari sur iPhone physique reste à vérifier.
