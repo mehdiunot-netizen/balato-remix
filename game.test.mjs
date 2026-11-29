@@ -796,3 +796,28 @@ test('la boutique conserve trois offres, mais le joueur peut équiper cinq joker
   assert.equal(sixth.owned.length, 6, 'une sixième carte peut être possédée avec un négatif');
   assert.equal(jokerSlotsUsed(sixth), 5);
 });
+
+test('un nouveau magasin Casino repropose Tarot et Joker après des achats dans le précédent', () => {
+  const initial = startInCasino('PACK-REAPPARITION', 'negatif');
+  const firstRound = chooseCasinoRoom(initial, 0);
+  const shop = { ...firstRound, phase: 'shop', credits: 100 };
+  const tarotId = offeredPack(shop);
+  const jokerId = offeredJokerPack(shop);
+  assert.ok(Number.isInteger(tarotId));
+  assert.ok(Number.isInteger(jokerId));
+  const tarotOpen = openPack(shop, tarotId);
+  const jokerOpen = openJokerPack({ ...tarotOpen, phase: 'shop', choices: [] }, jokerId);
+  const soldOut = chooseJokerPack(jokerOpen, null);
+  assert.equal(offeredPack(soldOut), undefined, 'un Tarot par boutique');
+  assert.equal(offeredJokerPack(soldOut), undefined, 'un Joker par boutique');
+  const secondBlind = chooseCasinoRoom(openCasino(soldOut), 0);
+  assert.equal(secondBlind.phase, 'play');
+  assert.equal(secondBlind.packBought, false);
+  assert.equal(secondBlind.jokerPackBought, false);
+  assert.equal(secondBlind.eclipseBought, false);
+  const secondShop = { ...secondBlind, phase: 'shop', credits: 100 };
+  assert.ok(Number.isInteger(offeredPack(secondShop)), 'Tarot proposé à nouveau');
+  assert.ok(Number.isInteger(offeredJokerPack(secondShop)), 'Joker proposé à nouveau');
+  assert.equal(secondShop.seed, shop.seed);
+  assert.deepEqual(restoreRun(JSON.parse(JSON.stringify(secondShop))), secondShop);
+});
