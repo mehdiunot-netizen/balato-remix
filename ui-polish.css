@@ -909,3 +909,26 @@ body { background:radial-gradient(ellipse at 48% 24%,#655036 0%,#342c29 48%,#191
     max-height: min(56px, calc(28dvh - 44px));
   }
 }
+
+/* v70 — All equipped Jokers share the same overlapping card fan.
+   Older rules explicitly separated the first five, and only overlapped
+   cards 6+. Keep the 2:3 portrait proportions, touch targets, reorder,
+   and the arrow-based scrolling for larger/negative collections. */
+#game .loadout .joker-collection .joker-fan {
+  gap: 0 !important;
+  justify-content: flex-start !important;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card {
+  --joker-uniform-overlap: clamp(15px, 2.2vw, 23px);
+  margin-left: calc(-1 * var(--joker-uniform-overlap)) !important;
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card:first-child {
+  margin-left: 0 !important;
+}
+/* No single fifth card should cover the sixth, seventh, etc. */
+#game .loadout .joker-collection .joker-fan > .joker-stack-card:nth-child(5) {
+  z-index: calc(1 + var(--joker-order));
+}
+#game .loadout .joker-collection .joker-fan > .joker-stack-card:is(:hover, :focus-within, .joker-reorder-target) {
+  z-index: 110;
+}
