@@ -21,7 +21,8 @@ const bosses = [
 ];
 
 const CLASSIC_ROUNDS = 24;
-// The shop can show three offers independently of five equipped joker slots.
+// Shop stock and equipped Joker capacity are distinct limits.
+export const SHOP_OFFER_LIMIT = 5;
 export const JOKER_SLOT_LIMIT = 5;
 
 export const characters = [
@@ -86,8 +87,19 @@ export function createSeed() {
 export function restoreRun(state) {
   // Older saved runs were restricted to seven launch jokers. Preserve the save
   // itself, but make today's full tested shop pool available on continuation.
-  return { ...state, seed: state.seed ?? createSeed(), legacy: state.legacy ?? !state.seed,
+  const next = { ...state, seed: state.seed ?? createSeed(), legacy: state.legacy ?? !state.seed,
     catalogSize: jokers.length };
+  // Existing saved shops with three offers keep those same cards and receive
+  // the two additional seeded offers when opened after this update.
+  if (next.phase === 'shop' && Array.isArray(next.offers) &&
+      next.offers.length > 0 && next.offers.length < SHOP_OFFER_LIMIT) {
+    const missing = SHOP_OFFER_LIMIT - next.offers.length;
+    const additions = drawShopJokers(next, 'shop-five-migration', next.round).offers
+      .filter(id => !next.offers.includes(id)).slice(0, missing);
+    return { ...next, offers: [...next.offers, ...additions],
+      shopSeen: [...new Set([...(next.shopSeen ?? []), ...additions])] };
+  }
+  return next;
 }
 
 export const augures = {
@@ -419,7 +431,7 @@ function drawShopJokers(state, purpose = 'shop', round = state.round) {
   const fresh = shuffle(pool.filter(id => !seen.has(id) && !previous.has(id)), random);
   const repeated = shuffle(pool.filter(id => seen.has(id) && !previous.has(id)), random);
   const lastResort = shuffle(pool.filter(id => previous.has(id)), random);
-  const offers = [...fresh, ...repeated, ...lastResort].slice(0, 3);
+  const offers = [...fresh, ...repeated, ...lastResort].slice(0, SHOP_OFFER_LIMIT);
   const visited = [...new Set([...(state.shopSeen ?? []), ...offers])];
   // All eligible jokers have appeared: start another cycle next shop.
   const shopSeen = pool.length && pool.every(id => visited.includes(id)) ? offers : visited;
