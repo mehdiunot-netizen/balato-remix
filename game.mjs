@@ -344,6 +344,21 @@ export function reorderConsumable(state, from, to) {
   return { ...state, consumables: reordered };
 }
 
+
+// Sell one card by its exact inventory slot, without applying its power.
+// Match Joker resale: half the base price, rounded down, at least 1 credit.
+// Removing by slot (not id) also handles duplicate and legacy consumables.
+export function sellConsumable(state, slot) {
+  const inventory = state?.consumables;
+  if (!Array.isArray(inventory) || !Number.isInteger(slot) ||
+      slot < 0 || slot >= inventory.length) return state;
+  const card = consumables.find(item => item.id === inventory[slot]);
+  if (!card) return state;
+  const value = Math.max(1, Math.floor(card.price / 2));
+  return { ...state, credits: state.credits + value,
+    consumables: inventory.filter((_, index) => index !== slot) };
+}
+
 export function useConsumable(state, slot) {
   if (!['play', 'shop'].includes(state.phase) || !Number.isInteger(slot)) return state;
   const inventory = state.consumables ?? [];
