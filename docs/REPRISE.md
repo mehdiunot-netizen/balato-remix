@@ -154,3 +154,6 @@ Le propriétaire a validé ces grandes orientations : **ne pas redemander une va
 
 ## 29 novembre 2026 — v84 : extension des Jokers
 - 25 nouvelles entrées et 16 effets antérieurs ouverts (dont Perkeo et copies négatives de consommables). Nouveaux tirages sur les parties à catalogue boss récent ; anciennes offres préservées dans le pool historique. 85 scénarios JS avec adaptateur d'assertions ; CI Node et iPhone à vérifier. Effets complexes et parité des retriggers restant à auditer. Aucune difficulté ajoutée.
+
+## 29 novembre 2026 — v85 : decks de départ
+- 15 decks sélectionnables, plus le classique conservé. Effets de main, défausse, économie, emplacements, paquet et seed, Plasma, Anaglyphe et bons initiaux. Pas de difficulté ajoutée. Anaglyphe double le premier des trois tags Remix ; Vert sépare le bonus de deck de la récompense directe plafonnée. Zodiaque augmente les offres de 5 à 6, uniquement avec Surstock. 7 Tarots et 4 Spectrales commencent à être utilisables ; leurs catalogues et les bons restent incomplets. 90 scénarios avec adaptateur JS, syntaxe UI vérifiée ; CI Node et iPhone à contrôler. Référence mécanique : https://balatrogame.fandom.com/wiki/Decks .

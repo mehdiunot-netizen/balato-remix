@@ -62,6 +62,35 @@ const CLASSIC_ROUNDS = 24;
 // Shop stock and equipped Joker capacity are distinct limits.
 export const SHOP_OFFER_LIMIT = 5;
 export const JOKER_SLOT_LIMIT = 5;
+export const decks = [
+ {id:'red',name:'Rouge',text:'+1 défausse par blinde.',discards:1},
+ {id:'blue',name:'Bleu',text:'+1 main à jouer par blinde.',plays:1},
+ {id:'yellow',name:'Jaune',text:'+10 crédits au départ.',credits:10},
+ {id:'green',name:'Vert',text:'2 crédits par main et 1 par défausse restantes, sans intérêts.',green:true},
+ {id:'black',name:'Noir',text:'+1 emplacement Joker ; −1 main à jouer.',slots:1,plays:-1},
+ {id:'magic',name:'Magique',text:'Commence avec deux Fous et la Boule de cristal.',vouchers:['crystal-ball'],inventory:['tarot-fool','tarot-fool']},
+ {id:'nebula',name:'Nébuleuse',text:'Commence avec le Télescope ; −1 emplacement consommable.',vouchers:['telescope'],consumables:-1},
+ {id:'ghost',name:'Fantôme',text:'Commence avec un Sortilège ; des Spectrales apparaissent en boutique.',inventory:['spectral-hex'],spectral:true},
+ {id:'abandoned',name:'Abandonné',text:'40 cartes, sans Valets, Dames ni Rois.',variant:'abandoned'},
+ {id:'checkered',name:'Damier',text:'26 cœurs et 26 piques.',variant:'checkered'},
+ {id:'zodiac',name:'Zodiaque',text:'Commence avec Marchand Tarot, Marchand Planète et Surstock.',vouchers:['tarot-merchant','planet-merchant','overstock']},
+ {id:'painted',name:'Peint',text:'+2 cartes en main ; −1 emplacement Joker.',size:2,slots:-1},
+ {id:'anaglyph',name:'Anaglyphe',text:'Gagne un tag double à chaque boss vaincu.',doubleTag:true},
+ {id:'plasma',name:'Plasma',text:'Équilibre jetons et multiplicateur avant le score ; objectifs doublés.',plasma:true},
+ {id:'erratic',name:'Erratique',text:'52 cartes aux rangs et enseignes aléatoires, fixés par la seed.',variant:'erratic'}
+];
+export const deckRule=state=>decks.find(d=>d.id===state?.deckId)??{};
+const hasVoucher=(state,id)=>(state?.vouchers??[]).includes(id);
+export const jokerSlotLimit=state=>JOKER_SLOT_LIMIT+(deckRule(state).slots??0);
+export const shopOfferLimit=state=>SHOP_OFFER_LIMIT+Number(hasVoucher(state,'overstock'));
+export const handSizeFor=state=>Math.max(1,(blindFor(state)?.size??8)+(deckRule(state).size??0)+jokerRuleTotal(state,'extraHandSize'));
+function initialDeck(state){
+ const variant=deckRule(state).variant;
+ if(variant==='abandoned')return deck.filter(c=>c.rank<11||c.rank===14);
+ if(variant==='checkered')return deck.map(c=>({...c,suit:c.suit==='♦'?'♥':c.suit==='♣'?'♠':c.suit}));
+ if(variant==='erratic'){const random=seededRandom(state.seed,'erratic-deck',0);return deck.map((_,i)=>({id:'erratic-'+i,suit:suits[Math.floor(random()*4)],rank:2+Math.floor(random()*13)}));}
+ return deck;
+}
 
 export const characters = [
   { id: 'classique', name: 'Sans personnage', mark: '♠', text: 'Règles classiques, sans bonus.' },
@@ -88,6 +117,11 @@ export const vouchers = [
     text: '+1 main à chaque nouvelle blinde.' },
   { id: 'poche', name: 'Bon de poche', mark: '✧', price: 8,
     text: '+1 emplacement permanent de consommable.' },
+  {id:'crystal-ball',name:'Boule de cristal',mark:'◉',price:10,text:'+1 emplacement consommable.',deckVoucher:true},
+  {id:'telescope',name:'Télescope',mark:'◉',price:10,text:'Les packs Planète contiennent la Planète de la main la plus jouée.',deckVoucher:true},
+  {id:'tarot-merchant',name:'Marchand Tarot',mark:'✦',price:10,text:'Les Tarots apparaissent plus souvent en boutique.',deckVoucher:true},
+  {id:'planet-merchant',name:'Marchand Planète',mark:'◉',price:10,text:'Une seconde offre Planète remplace parfois l’offre de consommable.',deckVoucher:true},
+  {id:'overstock',name:'Surstock',mark:'▣',price:10,text:'+1 offre de Joker en boutique.',deckVoucher:true},
 ];
 
 function hasEquippedJoker(state,key) {
@@ -194,8 +228,8 @@ export function restoreRun(state) {
   // Existing saved shops with three offers keep those same cards and receive
   // the two additional seeded offers when opened after this update.
   if (next.phase === 'shop' && Array.isArray(next.offers) &&
-      next.offers.length > 0 && next.offers.length < SHOP_OFFER_LIMIT) {
-    const missing = SHOP_OFFER_LIMIT - next.offers.length;
+      next.offers.length > 0 && next.offers.length < shopOfferLimit(next)) {
+    const missing = shopOfferLimit(next) - next.offers.length;
     const additions = drawShopJokers(next, 'shop-five-migration', next.round).offers
       .filter(id => !next.offers.includes(id)).slice(0, missing);
     return { ...next, offers: [...next.offers, ...additions],
@@ -270,7 +304,7 @@ export function casinoBoard(state) {
       ...(state.bossRulesVersion&&boss?{ante:base.ante,kind:base.kind,target:base.target}:base), ...(boss ?? {}),
       name: column === 0 ? 'Petite blinde ' + (lane + 1) :
         column === 1 ? 'Grosse blinde ' + (lane + 1) : boss.name,
-      target: Math.round(base.target * (boss?.scale ?? 1) * (1 + lane * .12) / 5) * 5,
+      target: Math.round(base.target * (boss?.scale ?? 1) * (deckRule(state).plasma?2:1) * (1 + lane * .12) / 5) * 5,
     };
     const visit = visits.find(entry => entry.round === anteIndex * 3 + column);
     return { column, lane, blind, reward: column === 2 ? null : rewardsByColumn[column][lane],
@@ -286,8 +320,8 @@ export function openCasino(state) {
   if (state.phase !== 'shop' || !casinoAvailable(state)) return state;
   return { ...copyShopConsumable(state), phase: 'casino', casinoSkipSummary: [] };
 }
-export function startInCasino(seed = createSeed(), character = 'classique') {
-  const initial = start(seed, character);
+export function startInCasino(seed = createSeed(), character = 'classique',deckId) {
+  const initial = start(seed, character,deckId);
   const { target, selectedBlind, ...withoutBlind } = initial;
   return { ...withoutBlind, bossRulesVersion:1, phase: 'casino', round: -1,
     casinoPath: [], casinoTags: [],
@@ -322,6 +356,7 @@ export function skipCasinoRow(state) {
   // Atomic skip: all three tags from the visible blind cards, with no selection.
   for (const option of offers)
     next = addCasinoTag(next, option.reward, option.lane, nextRound);
+  if((next.doubleTags??0)>0){next=addCasinoTag(next,offers[0].reward,'double-'+offers[0].lane,nextRound);next.doubleTags--;}
   const { target, selectedBlind, ...withoutBlind } = next;
   next = { ...withoutBlind, round: nextRound, phase: 'casino',
     casinoSkipSummary: offers.map(option => option.reward.info),
@@ -434,6 +469,12 @@ export function openPlanetPack(state, id) {
     (state.handHistory ?? []).some(h => h.name === p.hand));
   const choices = shuffle(eligible, seededRandom(state.seed, 'planet-pack-content', state.round))
     .slice(0, pack.count).map(p=>p.id);
+  if(hasVoucher(state,'telescope')){
+    const counts=new Map();for(const h of state.handHistory??[])counts.set(h.name,(counts.get(h.name)??0)+1);
+    const most=[...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]??'Carte haute';
+    const guaranteed=eligible.find(p=>p.hand===most)?.id;
+    if(guaranteed&&!choices.includes(guaranteed))choices[0]=guaranteed;
+  }
   return { ...state, phase:'planet-pack', credits:state.credits-(hasEquippedJoker(state,'astronomer')?0:shopPrice(state,pack.price)),
     planetPackBoughtRound:state.round, planetPackChoices:choices, planetPackPicks:pack.picks,
     planetPackUsed:0 };
@@ -449,26 +490,44 @@ export function choosePlanetPack(state, id) {
   const picks = state.planetPackPicks - 1;
   return raiseJokerProgress({ ...state, phase:picks ? 'planet-pack':'shop',
     planetPackChoices:picks ? state.planetPackChoices.filter(p=>p!==id):[],
-    planetPackPicks:picks, planetPackUsed:(state.planetPackUsed??0)+1,usedPlanets:[...new Set([...(state.usedPlanets??[]),id])],
+    planetPackPicks:picks, planetPackUsed:(state.planetPackUsed??0)+1,lastConsumable:id,usedPlanets:[...new Set([...(state.usedPlanets??[]),id])],
     handLevels:{ ...(state.handLevels??{}), [planet.hand]:handLevelFor(state,planet.hand)+1 } },'constellation',1);
 }
 
+export const tarots=[
+ {id:'tarot-fool',name:'Le Fou',mark:'✦',category:'tarot',price:3,text:'Crée une copie de la dernière carte Tarot ou Planète utilisée, sauf Le Fou.'},
+ {id:'tarot-hermit',name:'L’Ermite',mark:'¤',category:'tarot',price:3,text:'Double les crédits, gain maximum 20.'},
+ {id:'tarot-temperance',name:'Tempérance',mark:'¤',category:'tarot',price:3,text:'Gagne la valeur de vente des Jokers, maximum 50.'},
+ {id:'tarot-high-priestess',name:'La Papesse',mark:'◉',category:'tarot',price:3,text:'Crée jusqu’à deux Planètes.'},
+ {id:'tarot-emperor',name:'L’Empereur',mark:'✦',category:'tarot',price:3,text:'Crée jusqu’à deux Tarots.'},
+ {id:'tarot-wheel',name:'La Roue de fortune',mark:'◈',category:'tarot',price:3,text:'Une chance sur quatre de rendre un Joker sans édition polychrome, brillant ou holographique.'},
+ {id:'tarot-judgement',name:'Le Jugement',mark:'★',category:'tarot',price:3,text:'Crée un Joker aléatoire si une place est libre.'}
+];
+export const spectrals=[
+ {id:'spectral-hex',name:'Sortilège',mark:'✺',category:'spectral',price:4,text:'Rend polychrome un Joker sans édition et détruit les autres Jokers.'},
+ {id:'spectral-black-hole',name:'Trou noir',mark:'●',category:'spectral',price:4,text:'Augmente toutes les combinaisons d’un niveau.'},
+ {id:'spectral-soul',name:'Âme',mark:'★',category:'spectral',price:4,text:'Crée un Joker légendaire si une place est libre.'},
+ {id:'spectral-wraith',name:'Spectre',mark:'☾',category:'spectral',price:4,text:'Crée un Joker rare et ramène les crédits à zéro.'}
+];
 export const consumables = [
   { id: 'bourse', name: 'Bourse', mark: '¤', text: 'Double tes crédits (gain maximal : 50 crédits).', price: 4 },
   { id: 'relance', name: 'Défausse bonus', mark: '↺', text: '+1 défausse pour cette blinde (ancienne sauvegarde).', price: 4 },
   { id: 'souffle', name: 'Souffle', mark: '✷', text: '+1 main pour cette blinde.', price: 5 },
   ...planets,
+  ...tarots,
+  ...spectrals,
 ];
 export const CONSUMABLE_SLOTS = 2;
 export const consumableSlotsUsed=state=>(state.consumables??[]).length-(state.negativeConsumableSlots??[]).length;
 const removeConsumableSlot=(state,slot)=>({consumables:state.consumables.filter((_,i)=>i!==slot),...(state.negativeConsumableSlots?{negativeConsumableSlots:state.negativeConsumableSlots.filter(i=>i!==slot).map(i=>i>slot?i-1:i)}:{})});
 function copyShopConsumable(state){if(!state.consumables?.length)return state;const ids=state.owned??[];const resolves=(i,seen=new Set())=>{if(i<0||i>=ids.length||seen.has(i))return false;const j=jokers[ids[i]];seen=new Set([...seen,i]);return j?.copyNext?resolves(i+1,seen):j?.copyLeftmost?resolves(0,seen):j?.key==='perkeo';};let next=state;for(let i=0;i<ids.length;i++)if(resolves(i)){const r=seededRandom(state.seed,'perkeo',state.round*1000+i),index=Math.floor(r()*next.consumables.length);next={...next,negativeConsumableSlots:[...(next.negativeConsumableSlots??[]),next.consumables.length],consumables:[...next.consumables,next.consumables[index]]};}return next;}
 export const consumableSlotsFor = state => CONSUMABLE_SLOTS +
-  (state?.character === 'magicien' ? 2 : 0) + Number((state?.vouchers ?? []).includes('poche'));
+  (state?.character === 'magicien' ? 2 : 0) + Number(hasVoucher(state,'poche'))+Number(hasVoucher(state,'crystal-ball'))+(deckRule(state).consumables??0);
 
 export function consumableOffer(state) {
   if (state.phase !== 'shop' || state.consumableBought) return undefined;
-  const available = consumables.filter(item => item.id !== 'relance' && item.category !== 'planet');
+  const available = consumables.filter(item => item.id !== 'relance' && !item.category);
+  if(state.deckId){available.push(...tarots);if(hasVoucher(state,'tarot-merchant'))available.push(...tarots);if(deckRule(state).spectral)available.push(...spectrals,...spectrals);if(hasVoucher(state,'planet-merchant'))available.push(...planets.filter(p=>!p.secret));}
   // Alternate the available items with a seed-defined starting point.
   // A given seed is still reproducible, but neighbouring shops differ.
   const random = seededRandom(state.seed, 'consumable-offer-cycle', 0);
@@ -477,7 +536,7 @@ export function consumableOffer(state) {
 
 export function buyConsumable(state, id) {
   const planet = planets.some(p => p.id === id);
-  const offer = planet ? planetOffer(state) : consumableOffer(state);
+  const offer = planet ? (planetOffer(state)?.id===id?planetOffer(state):consumableOffer(state)) : consumableOffer(state);
   if (!offer || id !== offer.id ||
       consumableSlotsUsed(state) >= consumableSlotsFor(state) ||
       state.credits < (planet&&hasEquippedJoker(state,'astronomer')?0:shopPrice(state, offer.price))) return state;
@@ -520,9 +579,11 @@ export function useConsumable(state, slot) {
   if (slot < 0 || slot >= inventory.length) return state;
   const id = inventory[slot];
   const planet = planets.find(p => p.id === id);
-  if (!planet && id !== 'bourse' && state.phase !== 'play') return state;
+  const special=tarots.find(c=>c.id===id)??spectrals.find(c=>c.id===id);
+  if (!planet && !special && id !== 'bourse' && state.phase !== 'play') return state;
   const next = {...state,...removeConsumableSlot(state,slot)};
-  if (planet) return raiseJokerProgress({ ...next, usedPlanets:[...new Set([...(state.usedPlanets??[]),id])], handLevels: { ...(state.handLevels ?? {}),
+  if(special)return useSpecialConsumable(state,next,special);
+  if (planet) return raiseJokerProgress({ ...next,lastConsumable:id, usedPlanets:[...new Set([...(state.usedPlanets??[]),id])], handLevels: { ...(state.handLevels ?? {}),
     [planet.hand]: handLevelFor(state, planet.hand) + 1 } },'constellation',1);
   if (id === 'bourse') return { ...next, credits: state.credits + Math.min(50, state.credits) };
   if (id === 'relance') return { ...next, discards: state.discards + 1 };
@@ -530,6 +591,30 @@ export function useConsumable(state, slot) {
   return state;
 }
 
+
+function useSpecialConsumable(state,next,item){
+ const rng=seededRandom(state.seed,item.id,state.round*100000+(state.specialUsed??0));
+ const pick=pool=>pool.length?pool[Math.floor(rng()*pool.length)]:undefined;
+ const free=()=>Math.max(0,consumableSlotsFor(next)-consumableSlotsUsed(next));
+ const create=(pool,count)=>{const ids=[];let candidates=pool.filter(c=>!(next.consumables??[]).includes(c.id));for(let i=0;i<Math.min(count,free())&&candidates.length;i++){const c=pick(candidates);ids.push(c.id);candidates=candidates.filter(x=>x.id!==c.id);}return ids;};
+ const addJoker=(rarity)=>{if(state.character!=='negatif'&&jokerSlotsUsed(next)>=jokerSlotLimit(next))return null;
+  const eligible=jokers.map((j,id)=>({j,id})).filter(({j,id})=>!j.prototype&&!next.owned.includes(id)&&(rarity==='legendary'?j.legendary:rarity?j.rarity===rarity&&!j.legendary:!j.legendary));
+  const entry=pick(eligible);if(!entry)return null;return {...next,owned:[...next.owned,entry.id],...(state.character==='negatif'?{negativeSlots:[...(next.negativeSlots??[]),next.owned.length]}:{})};};
+ let result=next;
+ switch(item.id){
+ case 'tarot-fool':{const last=state.lastConsumable;if(!last||last===item.id||!consumables.some(c=>c.id===last&&['tarot','planet'].includes(c.category))||!free())return state;result={...next,consumables:[...next.consumables,last]};break;}
+ case 'tarot-hermit':result={...next,credits:next.credits+Math.min(20,Math.max(0,next.credits))};break;
+ case 'tarot-temperance':result={...next,credits:next.credits+Math.min(50,next.owned.reduce((v,id)=>v+Math.max(1,Math.floor(jokers[id].price/2)),0))};break;
+ case 'tarot-high-priestess':case 'tarot-emperor':{const pool=item.id==='tarot-emperor'?tarots.filter(c=>c.id!==item.id):planets.filter(c=>!c.secret||(state.handHistory??[]).some(h=>h.name===c.hand));const ids=create(pool,2);if(!ids.length)return state;result={...next,consumables:[...next.consumables,...ids]};break;}
+ case 'tarot-wheel':{const eligible=next.owned.map((_,i)=>i).filter(i=>![...(next.negativeSlots??[]),...(next.polychromeSlots??[]),...(next.foilSlots??[]),...(next.holoSlots??[])].includes(i));if(!eligible.length)return state;if(rng()<.25){const slot=pick(eligible),field=pick(['foilSlots','holoSlots','polychromeSlots']);result={...next,[field]:[...(next[field]??[]),slot]};}break;}
+ case 'tarot-judgement':case 'spectral-soul':case 'spectral-wraith':{result=addJoker(item.id==='spectral-soul'?'legendary':item.id==='spectral-wraith'?'rare':null);if(!result)return state;if(item.id==='spectral-wraith')result={...result,credits:0};break;}
+ case 'spectral-black-hole':for(const p of planets)result=levelUp(result,p.hand);break;
+ case 'spectral-hex':{const eligible=next.owned.map((_,i)=>i).filter(i=>![...(next.negativeSlots??[]),...(next.polychromeSlots??[]),...(next.foilSlots??[]),...(next.holoSlots??[])].includes(i));if(!eligible.length)return state;const slot=pick(eligible);result={...next,owned:[next.owned[slot]],negativeSlots:[],polychromeSlots:[0],foilSlots:[],holoSlots:[]};break;}
+ default:return state;
+ }
+ return {...result,specialUsed:(state.specialUsed??0)+1,...(item.category==='tarot'?{tarotsUsed:(state.tarotsUsed??0)+1,...(item.id==='tarot-fool'?{}:{lastConsumable:item.id})}:{})};
+}
+export const planetPrice=(state,price)=>hasEquippedJoker(state,'astronomer')?0:shopPrice(state,price);
 
 export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, trace = false, polychromeSlots = [], jokerState = {} } = {}) {
   if (!cards.length || cards.length > 5) throw new RangeError('Choisir de 1 à 5 cartes.');
@@ -599,7 +684,7 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
     owned, ownedCount: owned.length,
     plays: jokerState.plays, discards: jokerState.discards,
     credits: jokerState.credits ?? 0, pileCount: jokerState.pileCount ?? 0,
-    jokerSlots: JOKER_SLOT_LIMIT,
+    jokerSlots: jokerState.jokerSlots??JOKER_SLOT_LIMIT,
     occupiedSlots: jokerState.occupiedSlots ?? owned.length,
     stencilCount: owned.filter(id => jokers[id]?.key === 'stencil').length,
     handCountBefore: history.filter(h => h.round === jokerState.round && h.name === name).length,
@@ -708,6 +793,9 @@ export function evaluate(cards, owned = [], { hand = cards, firstPlay = false, t
     applied([0,0,1.5],{name:'Polychrome',slot});
   }
   mult *= factor;
+  for(const slot of jokerState.foilSlots??[])if(slot>=0&&slot<owned.length&&slot!==jokerState.disabledSlot)chips+=50;
+  for(const slot of jokerState.holoSlots??[])if(slot>=0&&slot<owned.length&&slot!==jokerState.disabledSlot)mult+=10;
+  if(jokerState.plasma){const balanced=Math.floor((chips+mult)/2);chips=balanced;mult=balanced;}
   const resultScore = { name, chips, mult, total: Math.floor(chips * mult) };
   if (creditsEarned) resultScore.creditsEarned = creditsEarned;
   if (steps) {resultScore.steps = steps.concat(factors);if(owned.some(id=>['hiker','midas-mask','wee-joker'].includes(jokers[id]?.key)))resultScore.scoredEvents=scoredEvents;}
@@ -740,7 +828,7 @@ function drawShopJokers(state, purpose = 'shop', round = state.round) {
   const fresh = shuffle(pool.filter(id => !seen.has(id) && !previous.has(id)), random);
   const repeated = shuffle(pool.filter(id => seen.has(id) && !previous.has(id)), random);
   const lastResort = shuffle(pool.filter(id => previous.has(id)), random);
-  const offers = [...fresh, ...repeated, ...lastResort].slice(0, SHOP_OFFER_LIMIT);
+  const offers = [...fresh, ...repeated, ...lastResort].slice(0, shopOfferLimit(state));
   const visited = [...new Set([...(state.shopSeen ?? []), ...offers])];
   // All eligible jokers have appeared: start another cycle next shop.
   const shopSeen = pool.length && pool.every(id => visited.includes(id)) ? offers : visited;
@@ -762,7 +850,7 @@ function bossHandAllowed(state,cards,name){
  return !(key==='psychic'&&cards.length!==5 || key==='eye'&&history.some(h=>h.name===name) || key==='mouth'&&history.length&&history[0].name!==name);
 }
 export function previewHand(state, cards, trace = false) {
-  const opening = Math.max(1,(blindFor(state).plays ?? 4)+jokerRuleTotal(state,'extraPlays'));
+  const opening = Math.max(1,(blindFor(state).plays ?? 4)+jokerRuleTotal(state,'extraPlays')+(deckRule(state).plays??0));
   const blind=blindFor(state);
   const name=evaluate(cards,state.owned,{jokerState:{disabledSlot:bossDisabledJoker(state)}}).name;
   const levels=blind?.key==='arm'?{...(state.handLevels??{}),[name]:Math.max(1,handLevelFor(state,name)-1)}:state.handLevels;
@@ -781,7 +869,7 @@ export function previewHand(state, cards, trace = false) {
       steelCount:Object.values(state.enhancements ?? {}).filter(x=>x==='steel').length,
       stoneCount:Object.values(state.enhancements ?? {}).filter(x=>x==='stone').length,
       progress:state.jokerProgress ?? {},
-      handLevels:levels,cardBonuses:state.cardBonuses,skipped:(state.casinoPath??[]).filter(x=>x.lane===null).length,ancientSuit:roundSuit(state,'ancient'),disabledSlot:bossDisabledJoker(state),halfBase:blind?.key==='flint',debuffedIds:state.hand.filter(c=>bossDebuffsCard(state,c)).map(c=>c.id),
+      handLevels:levels,jokerSlots:jokerSlotLimit(state),plasma:deckRule(state).plasma,foilSlots:state.foilSlots,holoSlots:state.holoSlots,cardBonuses:state.cardBonuses,skipped:(state.casinoPath??[]).filter(x=>x.lane===null).length,ancientSuit:roundSuit(state,'ancient'),disabledSlot:bossDisabledJoker(state),halfBase:blind?.key==='flint',debuffedIds:state.hand.filter(c=>bossDebuffsCard(state,c)).map(c=>c.id),
       tarotsUsed:state.tarotsUsed ?? 0, seed:state.seed,
       misprintRoll:Math.floor(seededRandom(state.seed,'joker-misprint',
         state.round*100000+(state.handHistory?.length??0))()*24),
@@ -790,14 +878,17 @@ export function previewHand(state, cards, trace = false) {
   return bossHandAllowed(state,cards,result.name)?result:{name:result.name,chips:0,mult:0,total:0,bossRejected:true,...(trace?{steps:[]}: {})};
 }
 
-export function start(seed = createSeed(), character = 'classique') {
+export function start(seed = createSeed(), character = 'classique',deckId) {
   const chosen = characters.some(c => c.id === character) ? character : 'classique';
-  const state = { seed, character: chosen, round: 0,
-    credits: chosen === 'riche' ? 13 : 3,
+  const selectedDeck=decks.find(d=>d.id===deckId);
+  const state = { seed, character: chosen, round: 0,...(selectedDeck?{deckId:selectedDeck.id}:{}),
+    credits: (chosen === 'riche' ? 13 : 3)+(selectedDeck?.credits??0),
     owned: [], handHistory: [], consumables: [], catalogSize: jokers.length, shopSeen: [] };
+  if(selectedDeck?.inventory)state.consumables=[...selectedDeck.inventory];
+  if(selectedDeck?.vouchers)state.vouchers=[...selectedDeck.vouchers];
   const random = seededRandom(seed, 'character-start', 0);
   if (chosen === 'chanceux') {
-    const card = deck[Math.floor(random() * deck.length)];
+    const initial=initialDeck(state);const card = initial[Math.floor(random() * initial.length)];
     const kinds = Object.keys(augures).filter(id => id !== 'prune');
     state.enhancements = { [card.id]: kinds[Math.floor(random() * kinds.length)] };
   }
@@ -859,7 +950,7 @@ function deal(carry) {
   if(blind.key==='acorn'){
     const order=shuffle(carry.owned.map((id,oldSlot)=>({id,oldSlot})),seededRandom(carry.seed,'boss-acorn',carry.round));
     const remap=slots=>(slots??[]).map(s=>order.findIndex(x=>x.oldSlot===s)).filter(s=>s>=0);
-    carry={...carry,owned:order.map(x=>x.id),negativeSlots:remap(carry.negativeSlots),polychromeSlots:remap(carry.polychromeSlots)};
+    carry={...carry,owned:order.map(x=>x.id),negativeSlots:remap(carry.negativeSlots),polychromeSlots:remap(carry.polychromeSlots),...(carry.foilSlots?{foilSlots:remap(carry.foilSlots)}:{}),...(carry.holoSlots?{holoSlots:remap(carry.holoSlots)}:{})};
   }
   if(blind.key==='heart')carry={...carry,bossDisabledSlot:disabledFor(carry)};
   if(hasEquippedJoker(carry,'hit-the-road'))carry={...carry,jokerProgress:{...(carry.jokerProgress??{}),'hit-the-road':0}};
@@ -867,11 +958,12 @@ function deal(carry) {
     const augure = carry.enhancements?.[card.id];
     return augure ? { ...card, augure } : card;
   });
-  const handSize = Math.max(1,(blind.size ?? 8) + jokerRuleTotal(carry,'extraHandSize'));
+  const handSize = handSizeFor(carry);
   const hand = pile.splice(0, handSize);
-  const plays = Math.max(1,(blind.plays ?? 4)+jokerRuleTotal(carry,'extraPlays'));
-  const target = carry.legacy || blind.key ? blind.target : Math.min(
-    blind.target, reachableScore(hand, pile, plays, carry.owned, carry),
+  const plays = Math.max(1,(blind.plays ?? 4)+jokerRuleTotal(carry,'extraPlays')+(deckRule(carry).plays??0));
+  const rawTarget=blind.target*(deckRule(carry).plasma&&!carry.selectedBlind?2:1);
+  const target = carry.legacy || blind.key || deckRule(carry).plasma ? rawTarget : Math.min(
+    rawTarget, reachableScore(hand, pile, plays, carry.owned, carry),
   );
   return { ...carry,
     ...(previousShopOffers ? { previousShopOffers } : {}),
@@ -879,7 +971,7 @@ function deal(carry) {
     plays: plays + (carry.casinoExtraHands ?? 0) + pendingAstralHands +
       Number((carry.vouchers ?? []).includes('main')),
     discards: blind.key==='water'||hasEquippedJoker(carry,'burglar')?0:(blind.discards ?? 3) + (carry.character === 'stratege' ? 2 : 0) + pendingAstralDiscards
-      + jokerRuleTotal(carry,'extraDiscards'),
+      + jokerRuleTotal(carry,'extraDiscards')+(deckRule(carry).discards??0),
     firstHandPlayed: false,
     consumableBought: false, hand, pile, offers: [], last: null, reward: 0,
     ...(blind.key?{bossActionCount:0,bossHiddenIds:hiddenDraws(carry,blind.key,hand,null,true)}:{}),
@@ -937,9 +1029,10 @@ export function blindPayout(state, remainingHands=state.plays ?? 0) {
   const kind=blindFor(state)?.kind;
   const base=state.legacy ? 4 : kind==='Boss' ? 5 : kind==='Grosse blinde' ? 4 : 3;
   const hands=Math.max(0,remainingHands);
-  const handBonus=state.legacy ? hands : Math.min(hands,6-base);
-  const interest=state.legacy ? 0 : Math.min(5,Math.floor(Math.max(0,state.credits)/5));
-  return { base, handBonus, direct:base+handBonus, interest };
+  const green=deckRule(state).green;
+  const handBonus=green?0:state.legacy ? hands : Math.min(hands,6-base);
+  const interest=state.legacy||green ? 0 : Math.min(5,Math.floor(Math.max(0,state.credits)/5));
+  return { base, handBonus, direct:base+handBonus, interest,...(green?{deckBonus:2*hands+Math.max(0,state.discards??0)}:{}) };
 }
 export function useCards(state, ids, action) {
   const counter = { play: 'plays', discard: 'discards' }[action];
@@ -1015,7 +1108,8 @@ export function useCards(state, ids, action) {
       next.rewardBreakdown={...payout,gold:next.goldReward,bossBonus};
       const extraJokerCredits=jokerRuleTotal(next,'roundCredits')+jokerRuleTotal(next,'ninePayout')*remainingDeck(next).filter(c=>c.rank===9).length+(hasEquippedJoker(next,'rocket')?1+2*(next.jokerProgress?.rocket??0):0)+(hasEquippedJoker(next,'satellite')?(next.usedPlanets??[]).length:0)+(hasEquippedJoker(next,'delayed-gratification')&&!next.discardUsed?2*next.discards:0)+(hasEquippedJoker(next,'to-the-moon')?payout.interest:0);
       if(extraJokerCredits) next.rewardBreakdown.jokers=extraJokerCredits;
-      next.reward=payout.direct+payout.interest+next.goldReward+bossBonus+extraJokerCredits;
+      next.reward=payout.direct+payout.interest+next.goldReward+bossBonus+extraJokerCredits+(payout.deckBonus??0);
+      if(deckRule(next).doubleTag&&blindFor(state).kind==='Boss')next.doubleTags=(next.doubleTags??0)+1;
       next.credits += next.reward;
       next=raiseJokerProgress(next,'popcorn',1);next=raiseJokerProgress(next,'invisible-joker',1);
  if(blindFor(state).kind==='Boss')next=raiseJokerProgress(next,'rocket',1);
@@ -1043,7 +1137,7 @@ export function useCards(state, ids, action) {
     const removed=shuffle(remainingHand,seededRandom(state.seed,'boss-hook',state.round*100+(state.handHistory?.length??0))).slice(0,2);
     remainingHand=remainingHand.filter(c=>!removed.includes(c));
   }
-  const handLimit = Math.max(1,(blindFor(state).size ?? 8) + jokerRuleTotal(state,'extraHandSize'));
+  const handLimit = handSizeFor(state);
   // Ordinary draws refill only to the hand limit; DNA copies are independent
   // and are never discarded or denied when the hand is already full.
   const drawCount = Math.min(state.pile.length,
@@ -1072,7 +1166,7 @@ export function reorderJoker(state, from, to) {
     ordered.findIndex(item => item.oldSlot === oldSlot)).filter(slot => slot >= 0);
   return { ...state, owned: ordered.map(item => item.id),
     negativeSlots: follow(state.negativeSlots),
-    polychromeSlots: follow(state.polychromeSlots),...(state.bossDisabledSlot!=null?{bossDisabledSlot:follow([state.bossDisabledSlot])[0]}:{}) };
+    polychromeSlots: follow(state.polychromeSlots),...(state.foilSlots?{foilSlots:follow(state.foilSlots)}:{}),...(state.holoSlots?{holoSlots:follow(state.holoSlots)}:{}),...(state.bossDisabledSlot!=null?{bossDisabledSlot:follow([state.bossDisabledSlot])[0]}:{}) };
 }
 
 // Keep editions and any open Eclipse pointed at the same cards after a sale.
@@ -1094,16 +1188,16 @@ export function sellJoker(state, slot) {
     ...(state.phase==='play'&&blindFor(state)?.key==='leaf'?{bossJokerSold:true}:{}),
     owned: state.owned.filter((_, index) => index !== slot),
     jokerProgress:progress, ...(state.bossDisabledSlot!=null?{bossDisabledSlot:follow(state.bossDisabledSlot)}:{}), negativeSlots: remap(state.negativeSlots),
-    polychromeSlots: remap(state.polychromeSlots) };
+    polychromeSlots: remap(state.polychromeSlots),...(state.foilSlots?{foilSlots:remap(state.foilSlots)}:{}),...(state.holoSlots?{holoSlots:remap(state.holoSlots)}:{}) };
  if(joker.key==='luchador'&&state.phase==='play'&&blindFor(state)?.kind==='Boss')next.bossNeutralized=true;
- if(joker.key==='invisible-joker'&&(state.jokerProgress?.['invisible-joker']??0)>=2&&next.owned.length&&jokerSlotsUsed(next)<JOKER_SLOT_LIMIT){const chosen=Math.floor(seededRandom(state.seed,'invisible-sale',state.round)()*next.owned.length);const slot=next.owned.length;next.owned=[...next.owned,next.owned[chosen]];if(next.polychromeSlots?.includes(chosen))next.polychromeSlots=[...next.polychromeSlots,slot];}
+ if(joker.key==='invisible-joker'&&(state.jokerProgress?.['invisible-joker']??0)>=2&&next.owned.length&&jokerSlotsUsed(next)<jokerSlotLimit(next)){const chosen=Math.floor(seededRandom(state.seed,'invisible-sale',state.round)()*next.owned.length);const slot=next.owned.length;next.owned=[...next.owned,next.owned[chosen]];if(next.polychromeSlots?.includes(chosen))next.polychromeSlots=[...next.polychromeSlots,slot];}
  return next;
 }
-function destroyJoker(state,slot){if(slot<0)return state;const owned=state.owned.filter((_,i)=>i!==slot),remap=arr=>(arr??[]).filter(i=>i!==slot).map(i=>i>slot?i-1:i);const progress={...(state.jokerProgress??{})};const key=jokerProgressKey(jokers[state.owned[slot]]?.key);if(!owned.includes(state.owned[slot]))delete progress[key];return {...state,owned,jokerProgress:progress,negativeSlots:remap(state.negativeSlots),polychromeSlots:remap(state.polychromeSlots)};}
+function destroyJoker(state,slot){if(slot<0)return state;const owned=state.owned.filter((_,i)=>i!==slot),remap=arr=>(arr??[]).filter(i=>i!==slot).map(i=>i>slot?i-1:i);const progress={...(state.jokerProgress??{})};const key=jokerProgressKey(jokers[state.owned[slot]]?.key);if(!owned.includes(state.owned[slot]))delete progress[key];return {...state,owned,jokerProgress:progress,negativeSlots:remap(state.negativeSlots),polychromeSlots:remap(state.polychromeSlots),...(state.foilSlots?{foilSlots:remap(state.foilSlots)}:{}),...(state.holoSlots?{holoSlots:remap(state.holoSlots)}:{})};}
 
 export function buy(state, id) {
   if (state.phase !== 'shop' || !state.offers.includes(id) || (state.owned.includes(id)&&!hasEquippedJoker(state,'showman')) ||
-      !jokers[id] || (state.character !== 'negatif' && jokerSlotsUsed(state) >= JOKER_SLOT_LIMIT) ||
+      !jokers[id] || (state.character !== 'negatif' && jokerSlotsUsed(state) >= jokerSlotLimit(state)) ||
       state.credits < shopPrice(state, jokers[id].price)) return state;
   return { ...state, credits: state.credits - shopPrice(state, jokers[id].price),
     owned: [...state.owned, id],
@@ -1132,7 +1226,7 @@ export function rerollShop(state) {
 }
 
 function remainingDeck(state) {
-  return [...deck, ...(state.bonusCards ?? [])]
+  return [...initialDeck(state), ...(state.bonusCards ?? [])]
     .filter(card => !state.removed?.includes(card.id));
 }
 
@@ -1169,7 +1263,7 @@ function jokerPackCandidates(state) {
 
 export function offeredJokerPack(state) {
   if (state.phase !== 'shop' || state.jokerPackBought ||
-      (state.character !== 'negatif' && jokerSlotsUsed(state) >= JOKER_SLOT_LIMIT)) return undefined;
+      (state.character !== 'negatif' && jokerSlotsUsed(state) >= jokerSlotLimit(state))) return undefined;
   const count = jokerPackCandidates(state).length;
   if (count < jokerPacks[0].count) return undefined;
   const available = jokerPacks.map((pack, id) => ({ pack, id }))
@@ -1182,7 +1276,7 @@ export function offeredJokerPack(state) {
 // be purchased per shop and owning a Bon removes it from future offer pools.
 export function voucherOffer(state) {
   if (state.phase !== 'shop' || state.voucherBoughtRound === state.round) return undefined;
-  const eligible = vouchers.filter(voucher => !(state.vouchers ?? []).includes(voucher.id));
+  const eligible = vouchers.filter(voucher => !(state.vouchers ?? []).includes(voucher.id)&&(!voucher.deckVoucher||state.deckId));
   if (!eligible.length) return undefined;
   const random = seededRandom(state.seed, 'voucher-offer', state.round);
   return eligible[Math.floor(random() * eligible.length)];
@@ -1289,7 +1383,7 @@ export function chooseJokerPack(state, id) {
     { ...state, phase: 'shop', jokerPackChoices: [] },'red-card',3);
   if (!Number.isInteger(id) || !state.jokerPackChoices?.includes(id) ||
       (state.owned.includes(id)&&!hasEquippedJoker(state,'showman')) || !jokers[id] ||
-      (state.character !== 'negatif' && jokerSlotsUsed(state) >= JOKER_SLOT_LIMIT)) return state;
+      (state.character !== 'negatif' && jokerSlotsUsed(state) >= jokerSlotLimit(state))) return state;
   return { ...state, phase: 'shop', jokerPackChoices: [],
     owned: [...state.owned, id],
     negativeSlots: state.character === 'negatif'
@@ -1363,7 +1457,7 @@ export function jokerSlotsUsed(state) {
 export function eclipseOffer(state) {
   if (state.phase !== 'shop' || state.eclipseBought || !state.owned.length) return false;
   const random = seededRandom(state.seed, 'eclipse-offer', state.round);
-  return random() < 0.4 && (jokerSlotsUsed(state) < JOKER_SLOT_LIMIT ||
+  return random() < 0.4 && (jokerSlotsUsed(state) < jokerSlotLimit(state) ||
     state.owned.some((_, index) => !state.negativeSlots?.includes(index)));
 }
 
@@ -1373,7 +1467,7 @@ export function openEclipse(state) {
   const normal = state.owned.map((_, index) => index).filter(index => !state.negativeSlots?.includes(index));
   const eclipse = {
     negative: normal.length ? normal[Math.floor(random() * normal.length)] : null,
-    copy: jokerSlotsUsed(state) < JOKER_SLOT_LIMIT ? Math.floor(random() * state.owned.length) : null,
+    copy: jokerSlotsUsed(state) < jokerSlotLimit(state) ? Math.floor(random() * state.owned.length) : null,
   };
   return { ...state, phase: 'eclipse', eclipse, eclipseBought: true, credits: state.credits - shopPrice(state, ECLIPSE_PRICE) };
 }
@@ -1398,7 +1492,7 @@ export function continueRun(state) {
 export function advance(state) {
   if (state.phase !== 'shop') return state;
   state=copyShopConsumable(state);
-  return deal({ seed: state.seed, ...(state.bossRulesVersion?{bossRulesVersion:state.bossRulesVersion}:{}), legacy: state.legacy ?? false, endless: state.endless ?? false, round: state.round + 1,
+  return deal({ seed: state.seed,...(state.deckId?{deckId:state.deckId}:{}),...(state.lastConsumable?{lastConsumable:state.lastConsumable}:{}),...(state.specialUsed?{specialUsed:state.specialUsed}:{}),...(state.doubleTags?{doubleTags:state.doubleTags}:{}),foilSlots:state.foilSlots,holoSlots:state.holoSlots, ...(state.bossRulesVersion?{bossRulesVersion:state.bossRulesVersion}:{}), legacy: state.legacy ?? false, endless: state.endless ?? false, round: state.round + 1,
     credits: state.credits, owned: state.owned, catalogSize: jokers.length,
     shopSeen: state.shopSeen ?? [],
     previousShopOffers: state.offers?.length ? [...state.offers] : [...(state.previousShopOffers ?? [])],

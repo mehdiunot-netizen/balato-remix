@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossCatalogue, bossDebuffsCard, advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, blindPayout, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
+import { decks,deckRule,jokerSlotLimit,handSizeFor,shopOfferLimit,tarots,spectrals,consumableSlotsUsed,bossHiddenCard,bossForcedCard,bossDisabledJoker,bossHiddenJokers,bossCatalogue, bossDebuffsCard, advance, applyAstralEffect, applyAugure, astralEffects, astralPacks, buyVoucher, blindPayout, cancelAstralTarget, chooseAstralEffect, offeredAstralPack, openAstralPack, voucherOffer, vouchers, casinoBoard, casinoOffers, chooseCasinoRoom, skipCasinoRow, openCasino, openCasinoBonusPack, startInCasino, characterFor, characters, consumableSlotsFor, shopPrice, blindFor, blinds, buy, buyConsumable, cancelAugureTarget, chooseAugure, chooseEclipse, consumableOffer, planetOffer, planets, planetPacks, offeredPlanetPack, openPlanetPack, choosePlanetPack, handLevelFor, consumables, continueRun, deckFor, eclipseOffer, deck, evaluate, jokers, jokerSlotsUsed, offeredPack, offeredJokerPack, openEclipse, openPack, openJokerPack, chooseJokerPack, jokerPacks, packs, previewHand, pruneDeck, restoreRun, rerollPrice, rerollShop, reorderConsumable, reorderJoker, sellJoker, sellConsumable, start, useCards, useConsumable } from './game.mjs';
 
 const cards = (...ids) => ids.map(id => deck.find(c => c.id === id));
 
@@ -990,7 +990,7 @@ test('les Bons de boutique sont déterministes, uniques et conservés', () => {
   const shop = { ...start(seed), phase: 'shop', credits: 80 };
   const offered = voucherOffer(shop);
   assert.ok(offered);
-  assert.equal(vouchers.length, 4);
+  assert.equal(vouchers.filter(v=>!v.deckVoucher).length, 4);
   assert.deepEqual(voucherOffer(shop), offered);
   const next = buyVoucher(shop, offered.id);
   assert.deepEqual(next.vouchers, [offered.id]);
@@ -1396,4 +1396,40 @@ test('brûlé et carte échange déclenchent une seule fois à la première déf
 test('relance gratuite puis tarif normal',()=>{
  const id=k=>jokers.findIndex(j=>j.key===k);
  const shop={...start('SHOP'),phase:'shop',credits:0,owned:[id('chaos')]};assert.equal(rerollPrice(shop),0);assert.equal(rerollShop(shop).credits,0);assert.ok(rerollPrice(rerollShop(shop))>0);
+});
+
+test('15 decks accessibles, règles du paquet et seed déterministe',()=>{
+ assert.equal(decks.length,15);
+ const red=start('DECK','classique','red'),blue=start('DECK','classique','blue');
+ assert.equal(red.discards,4);assert.equal(blue.plays,5);
+ assert.equal(start('DECK','classique','yellow').credits,13);
+ const black=start('DECK','classique','black'),painted=start('DECK','classique','painted');
+ assert.equal(jokerSlotLimit(black),6);assert.equal(black.plays,3);
+ assert.equal(jokerSlotLimit(painted),4);assert.equal(painted.hand.length,10);
+ const abandoned=start('DECK','classique','abandoned');assert.equal(deckFor(abandoned).length,40);
+ assert.ok(deckFor(abandoned).every(c=>c.rank<11||c.rank===14));
+ const checkered=start('DECK','classique','checkered');assert.equal(deckFor(checkered).filter(c=>c.suit==='♥').length,26);assert.equal(deckFor(checkered).filter(c=>c.suit==='♠').length,26);
+ const erratic=start('DECK','classique','erratic');assert.deepEqual(deckFor(erratic),deckFor(start('DECK','classique','erratic')));assert.equal(new Set(deckFor(erratic).map(c=>c.id)).size,52);
+ assert.equal(restoreRun(JSON.parse(JSON.stringify(erratic))).deckId,'erratic');
+});
+test('Magic, Ghost, Nébuleuse et Zodiac donnent leurs cartes et bons initiaux',()=>{
+ let magic=start('DECK','classique','magic');assert.deepEqual(magic.consumables,['tarot-fool','tarot-fool']);assert.equal(consumableSlotsFor(magic),3);
+ let ghost=start('DECK','classique','ghost');assert.equal(ghost.consumables[0],'spectral-hex');
+ let nebula=start('DECK','classique','nebula');assert.equal(consumableSlotsFor(nebula),1);assert.ok(nebula.vouchers.includes('telescope'));
+ let zodiac=start('DECK','classique','zodiac');assert.equal(shopOfferLimit(zodiac),6);assert.equal(zodiac.vouchers.length,3);
+});
+test('Plasma équilibre le score et double les objectifs ; Vert conserve le plafond Remix',()=>{
+ const s=startInCasino('PLASMA','classique','plasma'), normal=startInCasino('PLASMA');
+ assert.equal(casinoBoard(s)[0].blind.target,casinoBoard(normal)[0].blind.target*2);
+ const hand=cards('♥2');const score=evaluate(hand,[],{jokerState:{plasma:true}});assert.equal(score.chips,score.mult);assert.equal(score.total,25);
+ const green=blindPayout({...start('G','classique','green'),credits:25,discards:2},3);assert.equal(green.interest,0);assert.equal(green.deckBonus,8);assert.ok(green.direct<=6);
+});
+test('Fou recopie une Planète ; Spectral Hex conserve seulement le Joker choisi',()=>{
+ const p=planets[0].id;
+ let s={...start('FOU','classique','magic'),consumables:[p,'tarot-fool']};s=useConsumable(s,0);s=useConsumable(s,0);assert.deepEqual(s.consumables,[p]);
+ let ghost={...start('HEX','classique','ghost'),owned:[0,1,2]};ghost=useConsumable(ghost,0);assert.equal(ghost.owned.length,1);assert.deepEqual(ghost.polychromeSlots,[0]);
+});
+test('Anaglyphe double le premier tag de la prochaine colonne, sans changer les trois chemins',()=>{
+ const s={...startInCasino('DOUBLE','classique','anaglyph'),doubleTags:1};
+ const next=skipCasinoRow(s);assert.equal(next.doubleTags,0);assert.equal(next.casinoPath.length,1);
 });
