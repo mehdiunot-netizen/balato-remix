@@ -343,6 +343,7 @@ function render(focus, scored = false) {
         <header class="shop-header ${scored ? 'blind-cleared' : ''}">
           <div><h3 tabindex="-1">Boutique <small class="shop-swipe-hint">⇆ Glisser</small></h3><p>Blinde franchie · +${state.reward} crédits${state.goldReward ? ' (dont ' + state.goldReward + ' Ducat)' : ''}</p></div>
         </header>
+        <aside class="shop-inspect" aria-live="polite" hidden><strong></strong><small></small></aside>
         <div class="shop-counter">
           <nav class="shop-controls" aria-label="Navigation boutique">
             <button class="shop-next" data-action="advance">Manche suivante</button>
@@ -528,6 +529,14 @@ function selectShopOffer(id) {
     zone.querySelector('small').textContent = shopOfferCanBuy(id) ? 'Déposer ici' : 'Indisponible';
   }
 }
+function inspectShopOffer(id) {
+  const joker = jokers[id];
+  const panel = game.querySelector('.shop-inspect');
+  if (!joker || !panel) return;
+  panel.querySelector('strong').textContent = joker.name;
+  panel.querySelector('small').textContent = joker.text;
+  panel.hidden = false;
+}
 
 function inBuyZone(zone, x, y) {
   if (!zone) return false;
@@ -541,7 +550,7 @@ function cleanupOfferDrag(pointerId, x, y, cancelled = false) {
   offerDrag = null;
   const zone = game.querySelector('.shop-buy-zone');
   const dropped = !cancelled && drag.started && inBuyZone(zone, x, y);
-  if (drag.card.hasPointerCapture?.(pointerId)) {
+  if (!drag.touchId && drag.card.hasPointerCapture?.(pointerId)) {
     try { drag.card.releasePointerCapture(pointerId); } catch { /* capture already released */ }
   }
   drag.card.classList.remove('shop-offer-drag-source');
@@ -565,24 +574,24 @@ function cleanupOfferDrag(pointerId, x, y, cancelled = false) {
   announcement.textContent = name + ' acheté et équipé.';
 }
 
-game.addEventListener('pointerdown', event => {
-  if (state?.phase !== 'shop' || offerDrag || jokerDrag || cardDrag || consumableDrag ||
-      (event.pointerType === 'mouse' && event.button !== 0)) return;
-  const card = event.target.closest('.shop-offers .joker-offer-preview');
-  if (!card) return;
+// Pointer events cover mouse/pen. Native touch handlers handle iOS Safari
+// independently: Safari can cancel a pointer gesture while still sending touchmove.
+function beginOfferDrag(card, pointerId, x, y, touchId = null) {
+  if (state?.phase !== 'shop' || offerDrag || jokerDrag || cardDrag || consumableDrag || !card) return;
   const id = Number(card.dataset.offerInfo);
-  if (!state.offers.includes(id)) return;
+  if (!Number.isInteger(id) || !state.offers.includes(id)) return;
   selectShopOffer(id);
-  offerDrag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
-    id, card, started: false, ghost: null };
-  try { card.setPointerCapture(event.pointerId); } catch { /* Pointer capture unsupported. */ }
-});
+  game.querySelector('.shop-inspect')?.setAttribute('hidden', '');
+  offerDrag = { pointerId, x, y, id, card, touchId, started: false, ghost: null };
+  if (touchId === null) {
+    try { card.setPointerCapture(pointerId); } catch { /* Capture unsupported. */ }
+  }
+}
 
-document.addEventListener('pointermove', event => {
+function moveOfferDrag(pointerId, x, y) {
   const drag = offerDrag;
-  if (!drag || event.pointerId !== drag.pointerId) return;
-  const { clientX: x, clientY: y } = event;
-  if (!drag.started && Math.hypot(x - drag.x, y - drag.y) > 9) {
+  if (!drag || drag.pointerId !== pointerId) return;
+  if (!drag.started && Math.hypot(x - drag.x, y - drag.y) > 8) {
     drag.started = true;
     const ghost = document.createElement('div');
     ghost.className = 'shop-buy-ghost';
@@ -594,11 +603,46 @@ document.addEventListener('pointermove', event => {
     drag.card.classList.add('shop-offer-drag-source');
   }
   if (!drag.started) return;
-  if (event.cancelable) event.preventDefault();
   drag.ghost.style.left = x + 'px';
   drag.ghost.style.top = y + 'px';
   const zone = game.querySelector('.shop-buy-zone');
   zone?.classList.toggle('is-drop-target', inBuyZone(zone, x, y) && shopOfferCanBuy(drag.id));
+}
+game.addEventListener('pointerdown', event => {
+  if (event.pointerType === 'touch' || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  const card = event.target.closest('.shop-offers .joker-offer-preview');
+  beginOfferDrag(card, event.pointerId, event.clientX, event.clientY);
+});
+document.addEventListener('pointermove', event => {
+  if (!offerDrag || offerDrag.touchId || offerDrag.pointerId !== event.pointerId) return;
+  if (event.cancelable && Math.hypot(event.clientX - offerDrag.x, event.clientY - offerDrag.y) > 8) event.preventDefault();
+  moveOfferDrag(event.pointerId, event.clientX, event.clientY);
+}, { passive: false });
+game.addEventListener('touchstart', event => {
+  if (event.touches.length !== 1) return;
+  const card = event.target.closest('.shop-offers .joker-offer-preview');
+  if (!card) return;
+  const t = event.changedTouches[0];
+  beginOfferDrag(card, 'touch:' + t.identifier, t.clientX, t.clientY, 'touch:' + t.identifier);
+}, { passive: true });
+document.addEventListener('touchmove', event => {
+  if (!offerDrag?.touchId) return;
+  const t = Array.from(event.changedTouches).find(t => 'touch:' + t.identifier === offerDrag.pointerId);
+  if (!t) return;
+  if (event.cancelable) event.preventDefault();
+  moveOfferDrag(offerDrag.pointerId, t.clientX, t.clientY);
+}, { passive: false });
+document.addEventListener('touchend', event => {
+  if (!offerDrag?.touchId) return;
+  const t = Array.from(event.changedTouches).find(t => 'touch:' + t.identifier === offerDrag.pointerId);
+  if (!t) return;
+  cleanupOfferDrag(offerDrag.pointerId, t.clientX, t.clientY);
+}, { passive: false });
+document.addEventListener('touchcancel', event => {
+  if (!offerDrag?.touchId) return;
+  const t = Array.from(event.changedTouches).find(t => 'touch:' + t.identifier === offerDrag.pointerId);
+  if (!t) return;
+  cleanupOfferDrag(offerDrag.pointerId, t.clientX, t.clientY, true);
 }, { passive: false });
 
 game.addEventListener('click', event => {
@@ -791,13 +835,13 @@ document.addEventListener('pointermove', event => {
 }, { passive: false });
 
 document.addEventListener('pointerup', event => {
-  cleanupOfferDrag(event.pointerId, event.clientX, event.clientY);
+  if (offerDrag && !offerDrag.touchId) cleanupOfferDrag(event.pointerId, event.clientX, event.clientY);
   cleanupJokerDrag(event.pointerId, event.clientX, event.clientY);
   cleanupCardDrag(event.pointerId, event.clientX, event.clientY);
   cleanupConsumableDrag(event.pointerId, event.clientX, event.clientY);
 });
 document.addEventListener('pointercancel', event => {
-  cleanupOfferDrag(event.pointerId, event.clientX, event.clientY, true);
+  if (offerDrag && !offerDrag.touchId) cleanupOfferDrag(event.pointerId, event.clientX, event.clientY, true);
   cleanupJokerDrag(event.pointerId, event.clientX, event.clientY, true);
   cleanupCardDrag(event.pointerId, event.clientX, event.clientY, true);
   cleanupConsumableDrag(event.pointerId, event.clientX, event.clientY, true);
@@ -827,7 +871,11 @@ game.addEventListener('click', event => {
     const id = Number(target.dataset.offerInfo);
     const joker = jokers[id];
     if (!joker || !['shop', 'joker-pack'].includes(state.phase)) return;
-    if (state.phase === 'shop') selectShopOffer(id);
+    if (state.phase === 'shop') {
+      selectShopOffer(id);
+      inspectShopOffer(id); // Non-modal: the card remains draggable and ACHETER stays reachable.
+      return;
+    }
     document.querySelector('#joker-dialog-art').innerHTML = jokerPortrait(id, joker.mark);
     document.querySelector('#joker-dialog-title').textContent = joker.name;
     document.querySelector('#joker-dialog-text').textContent = joker.text;
