@@ -1,4 +1,4 @@
-import { advance, applyAugure, augures, blindFor, buy, buyConsumable, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, shopPrice, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=31';
+import { advance, applyAugure, augures, blindFor, buy, buyConsumable, cancelAugureTarget, casinoBoard, casinoOffers, characterFor, characters, chooseAugure, chooseCasinoRoom, chooseEclipse, consumableOffer, consumables, consumableSlotsFor, continueRun, deckFor, ECLIPSE_PRICE, JOKER_SLOT_LIMIT, eclipseOffer, jokers, jokerSlotsUsed, offeredPack, openCasino, openCasinoBonusPack, openEclipse, openJokerPack, openPack, jokerPacks, offeredJokerPack, chooseJokerPack, packs, previewHand, pruneDeck, removableCount, restoreRun, reorderConsumable, reorderJoker, sellJoker, shopPrice, rerollPrice, rerollShop, skipCasinoRow, start, startInCasino, useCards, useConsumable } from './game.mjs?v=31';
 import { jokerArtwork } from './joker-art.mjs?v=5';
 
 const game = document.querySelector('#game');
@@ -337,21 +337,14 @@ function render(focus, scored = false) {
       <section class="shop shop-store">
         <header class="shop-header ${scored ? 'blind-cleared' : ''}">
           <div><h3 tabindex="-1">Boutique <small class="shop-swipe-hint">⇆ Glisser</small></h3><p>Blinde franchie · +${state.reward} crédits${state.goldReward ? ' (dont ' + state.goldReward + ' Ducat)' : ''}</p></div>
-          <button class="primary" data-action="advance">Blinde suivante</button>
         </header>
-        <div class="shop-carousel" role="region" aria-label="Offres de la boutique : balayer horizontalement" tabindex="0">
-        ${pack || jokerPack || eclipse || consumable ? `<div class="pack-shelf" aria-label="Pochettes et consommables">
-          ${pack ? `<button data-pack="${packId}" ${state.credits < shopPrice(state, pack.price) ? 'disabled' : ''}>
-            ${pack.name} · ${shopPrice(state, pack.price)} cr.</button>` : ''}
-          ${jokerPack ? `<button data-joker-pack="${jokerPackId}"
-            ${state.credits < shopPrice(state, jokerPack.price) ? 'disabled' : ''}
-            aria-label="Ouvrir ${jokerPack.name}, choisir un joker sur ${jokerPack.count} pour ${shopPrice(state, jokerPack.price)} crédits">
-            ${jokerPack.name} · ${shopPrice(state, jokerPack.price)} cr.</button>` : ''}
-          ${eclipse ? `<button data-action="open-eclipse" ${state.credits < shopPrice(state, ECLIPSE_PRICE) ? 'disabled' : ''}>
-            Pack des Éclipses · ${shopPrice(state, ECLIPSE_PRICE)} cr.</button>` : ''}
-          ${consumable ? `<button data-buy-consumable="${consumable.id}"
-            ${state.credits < shopPrice(state, consumable.price) || (state.consumables ?? []).length >= capacity ? 'disabled' : ''}
-            aria-label="Acheter ${consumable.name} pour ${shopPrice(state, consumable.price)} crédits">${consumable.mark} ${consumable.name} · ${shopPrice(state, consumable.price)} cr.</button>` : ''}</div>` : ''}
+        <div class="shop-counter">
+          <nav class="shop-controls" aria-label="Navigation boutique">
+            <button class="shop-next" data-action="advance">Manche suivante</button>
+            <button class="shop-reroll" data-action="reroll" ${state.credits < rerollPrice(state) ? 'disabled' : ''}>Relancer · ${rerollPrice(state)} cr.</button>
+          </nav>
+          <div class="shop-shelves">
+            <div class="shop-card-shelf" role="region" aria-label="Jokers à vendre, balayer horizontalement" tabindex="0">
         <ul class="offers shop-offers">${state.offers.map(id => {
           const joker = jokers[id];
           const full = state.character !== 'negatif' && jokerSlotsUsed(state) >= JOKER_SLOT_LIMIT;
@@ -359,6 +352,28 @@ function render(focus, scored = false) {
           <button data-buy="${id}" aria-label="Acheter ${joker.name} pour ${joker.price} crédits"
           ${full || state.credits < shopPrice(state, joker.price) ? 'disabled' : ''}>${shopPrice(state, joker.price)} cr.</button></li>`;
         }).join('')}</ul>
+            </div>
+            <div class="shop-lower-shelves">
+              <div class="shop-voucher-bay" aria-label="Emplacement des bons">
+                <span class="shop-bay-label">BON</span>
+                <span class="shop-voucher-pending">Bons à venir</span>
+              </div>
+              <div class="shop-pack-bay" role="region" aria-label="Packs et consommables, balayer horizontalement" tabindex="0">
+        ${pack || jokerPack || eclipse || consumable ? `<div class="pack-shelf shop-pack-items" aria-label="Pochettes et consommables">
+          ${pack ? `<button data-pack="${packId}" ${state.credits < shopPrice(state, pack.price) ? 'disabled' : ''}>
+            <span class="shop-cost">${shopPrice(state, pack.price)} cr.</span><span class="shop-pack-label">${pack.name}</span><span class="shop-pack-footer">PACK</span></button>` : ''}
+          ${jokerPack ? `<button data-joker-pack="${jokerPackId}"
+            ${state.credits < shopPrice(state, jokerPack.price) ? 'disabled' : ''}
+            aria-label="Ouvrir ${jokerPack.name}, choisir un joker sur ${jokerPack.count} pour ${shopPrice(state, jokerPack.price)} crédits">
+            <span class="shop-cost">${shopPrice(state, jokerPack.price)} cr.</span><span class="shop-pack-label">${jokerPack.name}</span><span class="shop-pack-footer">PACK</span></button>` : ''}
+          ${eclipse ? `<button data-action="open-eclipse" ${state.credits < shopPrice(state, ECLIPSE_PRICE) ? 'disabled' : ''}>
+            <span class="shop-cost">${shopPrice(state, ECLIPSE_PRICE)} cr.</span><span class="shop-pack-label">Pack des Éclipses</span><span class="shop-pack-footer">PACK</span></button>` : ''}
+          ${consumable ? `<button data-buy-consumable="${consumable.id}"
+            ${state.credits < shopPrice(state, consumable.price) || (state.consumables ?? []).length >= capacity ? 'disabled' : ''}
+            aria-label="Acheter ${consumable.name} pour ${shopPrice(state, consumable.price)} crédits"><span class="shop-cost">${shopPrice(state, consumable.price)} cr.</span><span class="shop-consumable-visual">${consumablePortrait(consumable.id)}</span><span class="shop-pack-footer">CONSOM.</span></button>` : ''}</div>` : ''}
+              </div>
+            </div>
+          </div>
         </div>
         ${jokerSlotsUsed(state) >= JOKER_SLOT_LIMIT ? '<p>Vos cinq emplacements sont occupés.</p>' : ''}
       </section>`;
@@ -872,6 +887,7 @@ game.addEventListener('click', event => {
   else if (target.dataset.casinoLane !== undefined) next = chooseCasinoRoom(state, Number(target.dataset.casinoLane));
   else if (action === 'casino-skip') next = skipCasinoRow(state);
   else if (action === 'casino-bonus-pack') next = openCasinoBonusPack(state);
+  else if (action === 'reroll') next = rerollShop(state);
   else if (action === 'advance') next = state.legacy ? advance(state) : openCasino(state);
   else if (action === 'endless') next = continueRun(state);
   else if (action === 'restart') {
