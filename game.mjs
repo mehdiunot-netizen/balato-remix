@@ -977,6 +977,8 @@ export function advance(state) {
     shopSeen: state.shopSeen ?? [],
     previousShopOffers: state.offers?.length ? [...state.offers] : [...(state.previousShopOffers ?? [])],
     vouchers: state.vouchers ?? [],
+    ...(state.nextAstralHands ? { nextAstralHands: state.nextAstralHands } : {}),
+    ...(state.nextAstralDiscards ? { nextAstralDiscards: state.nextAstralDiscards } : {}),
     consumables: state.consumables ?? [], character: state.character,
     handHistory: state.handHistory ?? [],
     bonusCards: state.bonusCards, polychromeSlots: state.polychromeSlots,
