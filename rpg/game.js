@@ -184,7 +184,40 @@ function creerPortail(x, z, actif = true) {
     color: actif ? 0x7955fc : 0x4b5064,
     transparent: true, opacity: actif ? .67 : .21, side: THREE.DoubleSide
   });
-  mesh(new THREE.TorusGeometry(1.5, .05, 6, 24), materiaux.cristal, groupe, 0, 2.2, 0);
+  mesh(new THREE.TorusGeometry(1.5, .05, 6, 48), materiaux.cristal, groupe, 0, 2.2, 0);
+  // Vortex animé : turbulence, anneaux et halo, sans image externe.
+  const vortexMat=new THREE.ShaderMaterial({
+    uniforms:{uTime:{value:0},uActive:{value:actif?1:0}},
+    vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+    fragmentShader:String.raw`precision mediump float;
+    varying vec2 vUv; uniform float uTime; uniform float uActive;
+    void main(){
+      vec2 uv=vUv*2.0-1.0;
+      float r=length(uv);
+      float a=atan(uv.y,uv.x);
+      float vortex=sin(a*8.0-r*19.0+uTime*2.0)*.5+.5;
+      float eclat=sin(r*25.0+uTime*2.8-a*4.0)*.5+.5;
+      float spirale=sin(a*3.0-r*9.0-uTime*1.6)*.5+.5;
+      vec3 violet=vec3(.30,.13,.69), bleu=vec3(.10,.62,.97);
+      vec3 couleur=mix(violet,bleu,.20+.60*vortex);
+      couleur+=spirale*vec3(.11,.10,.26)+eclat*vec3(.07,.08,.19);
+      float opacite=(1.0-smoothstep(.83,1.0,r))*(.60+.28*vortex)*(.4+.6*uActive);
+      gl_FragColor=vec4(couleur,opacite);
+    }`,
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    blending:THREE.AdditiveBlending
+  });
+  const vortex=mesh(new THREE.CircleGeometry(1.43,64),vortexMat,groupe,0,2.2,.018);
+  groupe.userData.vortex=vortex;
+  const halo=mesh(new THREE.TorusGeometry(1.55,.20,10,48),
+    new THREE.MeshBasicMaterial({color:0x735ae9,transparent:true,opacity:.32,blending:THREE.AdditiveBlending}),
+    groupe,0,2.2,-.08);
+  groupe.userData.halo=halo;
+  for(let i=0;i<8;i++){
+    const a=i/8*Math.PI*2;
+    mesh(new THREE.OctahedronGeometry(.11),materiaux.cristal,groupe,
+      Math.cos(a)*1.69,2.2+Math.sin(a)*1.69,.06);
+  }
   return groupe;
 }
 
@@ -306,15 +339,36 @@ function genererForet() {
   message("La forêt. Approche du portail violet puis touche ENTRER.");
 }
 
-function creerOmbre(x, z) {
-  const groupe = new THREE.Group();
-  groupe.position.set(x, 0, z);
-  monde.add(groupe);
-  mesh(new THREE.ConeGeometry(.62, 1.8, 7), materiaux.ombre, groupe, 0, .92, 0);
-  mesh(new THREE.SphereGeometry(.42, 9, 8), materiaux.ombre, groupe, 0, 1.8, 0);
-  mesh(new THREE.SphereGeometry(.09, 8, 8), materiaux.yeux, groupe, -.16, 1.87, -.36);
-  mesh(new THREE.SphereGeometry(.09, 8, 8), materiaux.yeux, groupe, .16, 1.87, -.36);
-  const ennemi = { groupe, vie: 52, vieMax: 52, attaque: 1.2, vitesse: 1.35, puissance: "griffeOmbre" };
+function creerOmbre(x,z) {
+  const groupe=new THREE.Group();
+  groupe.position.set(x,0,z);monde.add(groupe);
+  const chair=mat(0x272339,0x0b061e);
+  const armure=mat(0x3c3850,0x110e25);
+  const griffes=mat(0x74718c);
+  const voile=mesh(new THREE.ConeGeometry(.54,1.75,9),chair,groupe,0,.92,0);
+  voile.rotation.y=Math.PI/9;
+  mesh(new THREE.SphereGeometry(.48,12,10),armure,groupe,0,1.3,-.03).scale.set(.8,1.22,.7);
+  const tete=mesh(new THREE.IcosahedronGeometry(.46,1),armure,groupe,0,1.96,-.16);
+  tete.scale.set(1,1.22,.85);
+  for(const cote of [-1,1]){
+    const oeil=mesh(new THREE.SphereGeometry(.1,10,9),
+      new THREE.MeshBasicMaterial({color:0xff365c}),groupe,cote*.17,1.99,-.51);
+    oeil.scale.set(1,.56,.45);
+    const bras=mesh(new THREE.CylinderGeometry(.15,.09,.95,9),chair,groupe,cote*.56,1.31,-.08);
+    bras.rotation.z=cote*.35;
+    for(let i=0;i<3;i++){
+      const griffe=mesh(new THREE.ConeGeometry(.055,.34,7),griffes,groupe,
+        cote*.82+(i-1)*.09,.77,-.27);
+      griffe.rotation.x=-.3;
+    }
+    const corne=mesh(new THREE.ConeGeometry(.16,.68,9),armure,groupe,cote*.26,2.53,.03);
+    corne.rotation.z=-cote*.4;
+  }
+  const fil=mesh(new THREE.CircleGeometry(.7,24),
+    new THREE.MeshBasicMaterial({color:0x110d21,opacity:.4,transparent:true,depthWrite:false,side:THREE.DoubleSide}),
+    groupe,0,.05,0);
+  fil.rotation.x=-Math.PI/2;
+  const ennemi={groupe,vie:52,vieMax:52,attaque:1.2,vitesse:1.35,puissance:"griffeOmbre"};
   ennemis.push(ennemi);
 }
 
@@ -327,11 +381,32 @@ function genererDonjon() {
   scene.fog.density = .023;
   decorSol(0x242637);
   chemin(0,9,16);
+  const vieuxRoc=mat(0x474958),marbre=mat(0x656578),feu=mat(0xfdb45c,0xec6b18);
+  for(let i=0;i<15;i++){
+    const x=Math.sin(i*12.7)*15,z=Math.cos(i*6.83)*15;
+    if(Math.abs(x)<3 && z>-14 && z<14)continue;
+    const pierre=mesh(new THREE.DodecahedronGeometry(.3+(i%4)*.14),vieuxRoc,monde,x,.22,z);
+    pierre.rotation.set(i*.3,i*.6,0);
+  }
+  for(const x of [-9,9]){
+    for(const z of [-12,0,12]){
+      boite(.65,3,.65,marbre,monde,x,1.5,z);
+      boite(.95,.25,.95,vieuxRoc,monde,x,2.95,z);
+      boite(.95,.2,.95,vieuxRoc,monde,x,.16,z);
+    }
+  }
+  for(const [x,z] of [[-8,1],[8,-9]]){
+    boite(.22,1.1,.22,vieuxRoc,monde,x,.78,z);
+    mesh(new THREE.SphereGeometry(.21,12,8),feu,monde,x,1.45,z);
+    const lumiere=new THREE.PointLight(0xff9557,5.5,11,2);
+    lumiere.position.set(x,1.7,z);monde.add(lumiere);
+  }
   for (let i = 0; i < 14; i++) {
     const x = i % 2 ? -13 : 13;
     const z = -16 + Math.floor(i / 2) * 5;
-    boite(1.4, 3.6, 1.4, materiaux.pierre, monde, x, 1.8, z);
-    mesh(new THREE.DodecahedronGeometry(.37), materiaux.cristal, monde, x, 3.8, z);
+    mesh(new THREE.CylinderGeometry(.59,.68,3.8,10),vieuxRoc,monde,x,1.9,z);
+    boite(1.5,.34,1.5,marbre,monde,x,3.86,z);
+    mesh(new THREE.OctahedronGeometry(.3),materiaux.cristal,monde,x,4.22,z);
   }
   portail = creerPortail(0, 14, false);
   heros.position.set(0, 0, 9);
@@ -666,7 +741,13 @@ function afficher(dt) {
   );
   camera.position.lerp(cible, 1 - Math.exp(-7 * dt));
   camera.lookAt(heros.position.x, 1.3, heros.position.z);
-  if (portail) portail.children[1].rotation.z += dt * .16;
+  if(portail){
+    portail.children[1].rotation.z+=dt*.16;
+    portail.userData.vortex.material.uniforms.uTime.value=temps;
+    portail.userData.halo.scale.setScalar(1+Math.sin(temps*1.6)*.028);
+    portail.userData.vortex.material.uniforms.uActive.value =
+      region==="foret" || mortsDonjon>=3 ? 1 : 0;
+  }
   renderer.render(scene, camera);
 }
 
