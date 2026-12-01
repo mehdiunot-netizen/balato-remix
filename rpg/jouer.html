@@ -80,7 +80,44 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
 .sousTitre{color:#d7b783}
 @media (max-width:660px){.identite strong{font-size:12px}#objectif{max-width:60vw}}
 
+
+/* Mode jeu immersif : aucune barre de site ni panneau permanent.
+   Seuls les contrôles tactiles et des jauges compactes restent visibles. */
+#objectif,#aide,#zone,#run,#niveau{display:none!important}
+#hud{top:max(env(safe-area-inset-top),8px);left:max(env(safe-area-inset-left),10px);right:max(env(safe-area-inset-right),10px);justify-content:flex-start;align-items:flex-start;gap:8px}
+.identite{min-width:0;order:2}
+#statutBouton{margin:0;padding:0;width:38px;height:38px;display:grid;place-items:center;font-size:28px;line-height:1;background:#0b141f4d;color:#e5ecee;border:1px solid #d5dac66d;border-radius:50%;box-shadow:0 2px 6px #0006;backdrop-filter:blur(2px)}
+.jauges{min-width:0;width:140px;flex:none;order:1;border:0;background:#06131b5c;border-radius:9px;padding:7px 8px;box-shadow:none;backdrop-filter:blur(4px)}
+.jauge{height:8px;background:#0006;border:0;margin-bottom:5px}
+.jauges small{display:none}
+#alerte{order:3;max-width:180px;background:#41112188;border:1px solid #ed8f9c66;font-size:10px;padding:7px;box-shadow:none;border-radius:7px;backdrop-filter:blur(3px)}
+#notification{top:22%;background:transparent;box-shadow:none;border:0;border-radius:0;color:#e4e6d9;padding:0;font:600 13px system-ui;letter-spacing:.025em;text-shadow:0 2px 6px #000,0 0 10px #000;max-width:68vw}
+#pad{width:125px;height:125px;background:#09151f24;border:1px solid #dce5e748;box-shadow:none}
+#pad:before,#pad:after{display:none}
+#stick{width:52px;height:52px;background:#a6bac450;border:1px solid #f1f8f977;box-shadow:none}
+#actions{grid-template-columns:repeat(2,62px);gap:10px}
+.boutonAction{height:62px;width:62px;border-radius:50%;font-size:27px;font-weight:600;letter-spacing:0;border:1.5px solid #f2f5ef66;background:#0b101a55;box-shadow:none;backdrop-filter:blur(3px)}
+#attaque,#pouvoir,#esquive,#saut{background:#121c285c!important}
+#attaque{border-color:#f1d8be83}
+#pouvoir{border-color:#a9b5fa9c}
+#esquive{border-color:#a4e9dcb5;grid-column:2}
+#saut{border-color:#d6d3ad93;grid-column:1;grid-row:3}
+.boutonEntree{grid-column:1/3;justify-self:center;width:58px;height:58px;padding:0;border-radius:50%;font-size:36px;border:1.5px solid #bca3ffbe;background:#402b765f;box-shadow:0 0 16px #563dd66b}
+#nomPouvoir[hidden],#pouvoir small[hidden]{display:none!important}
+#panneau{background:#030d16ee}
+#panneau .panneauInterne{border:1px solid #c4c9c363;border-radius:9px;background:#101d29f7;box-shadow:0 12px 30px #0009}
+#panneau .panneauTitre h1{font-size:16px;letter-spacing:.11em}
+#panneau button{touch-action:manipulation}
+@media (max-width:660px){
+  #pad{width:112px;height:112px;left:15px;bottom:max(20px,env(safe-area-inset-bottom))}
+  #actions{grid-template-columns:repeat(2,55px);gap:9px;right:max(12px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom))}
+  .boutonAction{height:55px;width:55px;font-size:26px}
+  .boutonEntree{width:53px;height:53px}
+  .jauges{width:116px}
+}
+
 </style>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
 </head>
 <body>
   <canvas id="scene" aria-label="Scène 3D du RPG"></canvas>
@@ -90,7 +127,7 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
       <strong id="zone">Forêt des premiers pas</strong>
       <span id="run">RUN 2 · 10 ans</span>
       <span id="niveau">Niv. 1</span>
-      <button id="statutBouton" aria-label="Ouvrir la fenêtre de statut">STATUT</button>
+      <button id="statutBouton" aria-label="Ouvrir la fenêtre de statut">◇</button>
     </div>
     <div class="jauges">
       <div class="jauge"><span class="jaugeValeur vie" id="vie"></span></div>
@@ -108,11 +145,11 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
       <div id="stick"></div>
     </div>
     <div id="actions">
-      <button id="entrer" class="boutonEntree" hidden>ENTRER</button>
-      <button id="attaque" class="boutonAction">ATTAQUER</button>
-      <button id="pouvoir" class="boutonAction pouvoir"><span id="nomPouvoir">Frappe concentrée</span><small>Rang <span id="rang">E</span></small></button>
-      <button id="esquive" class="boutonAction esquive">ESQUIVE</button>
-      <button id="saut" class="boutonAction saut">SAUTER</button>
+      <button id="entrer" class="boutonEntree" aria-label="Entrer dans le portail" hidden>◈</button>
+      <button id="attaque" class="boutonAction" aria-label="Attaquer">⚔</button>
+      <button id="pouvoir" class="boutonAction pouvoir" aria-label="Utiliser le pouvoir"><span class="actionSymbole">✦</span><span id="nomPouvoir" hidden>Frappe concentrée</span><small hidden>Rang <span id="rang">E</span></small></button>
+      <button id="esquive" class="boutonAction esquive" aria-label="Esquive">↝</button>
+      <button id="saut" class="boutonAction saut" aria-label="Sauter">↑</button>
     </div>
   </div>
 
@@ -423,6 +460,91 @@ const ombreSol=mesh(new THREE.CircleGeometry(.55,24),new THREE.MeshBasicMaterial
 ombreSol.rotation.x=-Math.PI/2;
 scene.add(heros);
 
+// Les géométries primitives ci-dessus servent uniquement de secours si les modèles libres ne chargent pas.
+let modeleChevalier=null, modeleSquelette=null, copierRig=null;
+let animationHero=null, actionsHero={}, actionHeroActive=null, tempsCourse=0;
+function preparerAnimation(objet,animations,estHero){
+  if(!animations?.length)return null;
+  const mixer=new THREE.AnimationMixer(objet);
+  const chercher=(expressions)=>animations.find(c=>expressions.some(re=>re.test(c.name)));
+  const idle=chercher([/idle/i,/breathing/i,/stand/i])||animations[0];
+  const walk=chercher([/walk/i,/run/i,/jog/i])||idle;
+  const attack=chercher([/attack/i,/slash/i,/strike/i,/melee/i]);
+  const actions={idle:mixer.clipAction(idle),walk:mixer.clipAction(walk),attack:attack?mixer.clipAction(attack):null};
+  if(actions.attack){actions.attack.setLoop(THREE.LoopOnce,1);actions.attack.clampWhenFinished=true;}
+  actions.idle.play();
+  if(estHero){animationHero=mixer;actionsHero=actions;actionHeroActive=actions.idle;}
+  return {mixer,actions,current:actions.idle};
+}
+function changerAction(next){
+  if(!next||!actionHeroActive||next===actionHeroActive)return;
+  next.reset().play();
+  next.crossFadeFrom(actionHeroActive,.2,false);
+  actionHeroActive=next;
+}
+function installerModele(parent,asset,taille,estHero=false){
+  if(!asset||!copierRig||parent.userData.modeleInstalle)return null;
+  const objet=copierRig(asset.scene);
+  objet.traverse(o=>{
+    if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}
+    if(o.geometry)o.userData.geometryPartagee=true;
+  });
+  const boite=new THREE.Box3().setFromObject(objet);
+  const hauteur=Math.max(.2,boite.max.y-boite.min.y);
+  objet.scale.multiplyScalar(taille/hauteur);
+  const mesure=new THREE.Box3().setFromObject(objet);
+  objet.position.x-= (mesure.min.x+mesure.max.x)*.5;
+  objet.position.y-= mesure.min.y;
+  objet.position.z-= (mesure.min.z+mesure.max.z)*.5;
+  objet.rotation.y=Math.PI;
+  for(const ancien of [...parent.children])ancien.visible=false;
+  parent.add(objet);
+  parent.userData.modeleInstalle=true;
+  return preparerAnimation(objet,asset.animations,estHero);
+}
+function installerSquelette(ennemi){
+  if(!modeleSquelette||!ennemi||ennemi.groupe.userData.modeleInstalle)return;
+  ennemi.animation=installerModele(ennemi.groupe,modeleSquelette,2.4);
+}
+async function chargerModelesLibres(){
+  // CC0 : KayKit Adventurers/Skeletons, source citée dans le README du projet.
+  try{
+    const [{GLTFLoader},{clone}]=await Promise.all([
+      import("three/addons/loaders/GLTFLoader.js"),
+      import("three/addons/utils/SkeletonUtils.js")
+    ]);
+    copierRig=clone;
+    const chargeur=new GLTFLoader();
+    function charger(filename){
+      const chemins=[
+        "https://cdn.jsdelivr.net/gh/euuuuuuan/hollowmere-public@main/public/models/char/"+filename,
+        "https://raw.githubusercontent.com/euuuuuuan/hollowmere-public/main/public/models/char/"+filename
+      ];
+      const essayer=(index)=>new Promise((resolve,reject)=>{
+        chargeur.load(chemins[index],resolve,undefined,err=>{
+          if(index+1<chemins.length)essayer(index+1).then(resolve,reject);
+          else reject(err);
+        });
+      });
+      return essayer(0);
+    }
+    const results=await Promise.allSettled([
+      charger("Knight.glb"),charger("Skeleton_Minion.glb")
+    ]);
+    if(results[0].status==="fulfilled"){
+      modeleChevalier=results[0].value;
+      installerModele(heros,modeleChevalier,2.35,true);
+    }
+    if(results[1].status==="fulfilled"){
+      modeleSquelette=results[1].value;
+      for(const ennemi of ennemis)installerSquelette(ennemi);
+    }
+    if(results.some(res=>res.status==="rejected")){
+      console.warn("Certains modèles n'ont pas chargé : personnages simplifiés conservés.");
+    }
+  }catch(err){console.warn("Modèles GLB indisponibles : secours procédural",err);}
+}
+
 // Une animation de saut simple, sans vol.
 let vitesseVerticale = 0;
 let mouvementCourse = 0;
@@ -444,7 +566,7 @@ function effacerMonde() {
     const objet = monde.children[0];
     monde.remove(objet);
     objet.traverse(element => {
-      if (element.geometry) element.geometry.dispose();
+      if (element.geometry && !element.userData.geometryPartagee) element.geometry.dispose();
     });
   }
   ennemis = [];
@@ -686,6 +808,7 @@ function creerOmbre(x,z) {
   fil.rotation.x=-Math.PI/2;
   const ennemi={groupe,vie:52,vieMax:52,attaque:1.2,vitesse:1.35,puissance:"griffeOmbre"};
   ennemis.push(ennemi);
+  installerSquelette(ennemi);
 }
 
 function genererDonjon() {
@@ -808,6 +931,12 @@ function frapper(special = false) {
   etat.endurance = Math.max(0, etat.endurance - cout);
   dernierCoup = temps;
   animationAttaque = .22;
+  if(actionsHero.attack){
+    const action=actionsHero.attack;
+    action.reset().play();
+    action.crossFadeFrom(actionHeroActive,.1,false);
+    actionHeroActive=action;
+  }
   actionDisponible = temps + (special ? .55 : .32);
   if (special) specialDisponible = temps + 1.9;
   const cible = viserCible(special ? 3.6 : 2.8);
@@ -1009,8 +1138,12 @@ function actualiser(dt) {
   brasDroit.rotation.x = -Math.sin(mouvementCourse)*.22;
   heros.position.x = limite(heros.position.x + dx * vitesse * dt, -16, 16);
   heros.position.z = limite(heros.position.z + dz * vitesse * dt, -18, 19);
-  if (Math.hypot(dx, dz) > .05) {
-    heros.rotation.y = Math.atan2(-dx, -dz);
+  const bouge=Math.hypot(dx,dz)>.05;
+  if(bouge){
+    heros.rotation.y=Math.atan2(-dx,-dz);
+  }
+  if(animationHero && !animationAttaque){
+    changerAction(bouge?actionsHero.walk:actionsHero.idle);
   }
   lame.rotation.z = animationAttaque ? Math.sin(animationAttaque * 23) * 1.3 : 0;
 
@@ -1048,6 +1181,8 @@ function actualiser(dt) {
 }
 
 function afficher(dt) {
+  if(animationHero)animationHero.update(dt);
+  for(const e of ennemis)if(e.animation?.mixer)e.animation.mixer.update(dt);
   const hauteur = 3.6;
   const recul = 8.5;
   const cible = new THREE.Vector3(
@@ -1087,6 +1222,7 @@ window.addEventListener("resize", () => {
 camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 genererForet();
+chargerModelesLibres();
 miseAJourInterface();
 boucle();
 
