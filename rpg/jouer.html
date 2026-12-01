@@ -64,6 +64,22 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
 
 #saut{grid-column:1;grid-row:3;background:linear-gradient(130deg,#6a6147,#9e884c)}
 
+/* Direction artistique : UI de fantasy sobre, lisible sur Safari mobile */
+.identite strong{font-family:Georgia,serif;font-weight:700;color:#e6d3ac;font-size:15px;letter-spacing:.045em}
+#statutBouton{background:linear-gradient(135deg,#293842bb,#4a4b4bbb);border:1px solid #d5bd85a0;color:#f6e8c9;letter-spacing:.13em}
+.jauges{border:1px solid #a68e6d55;backdrop-filter:blur(8px)}
+#objectif{color:#f3e7d0;background:linear-gradient(115deg,#112729dd,#17212fd9);border:1px solid #d0bb855a;box-shadow:0 6px 24px #020d12a0}
+#notification{border:1px solid #dbb8789c;color:#ffefce;background:linear-gradient(140deg,#14252eea,#22213cea);box-shadow:0 10px 24px #03080faa}
+.boutonAction{border-color:#f6dfb04f;box-shadow:inset 0 1px 0 #ffffff22,0 6px 18px #000b}
+#attaque{background:linear-gradient(145deg,#6a2c39,#a94c48)}
+#pouvoir{background:linear-gradient(145deg,#273e63,#555287)}
+#esquive{background:linear-gradient(145deg,#2c5745,#38765f)}
+#saut{background:linear-gradient(145deg,#6d5632,#987246)}
+#panneau .panneauInterne{border-color:#d6b9858c;background:linear-gradient(155deg,#101d28,#1c2431)}
+.panneauTitre h1{font-family:Georgia,serif;color:#e7cca0}
+.sousTitre{color:#d7b783}
+@media (max-width:660px){.identite strong{font-size:12px}#objectif{max-width:60vw}}
+
 </style>
 </head>
 <body>
@@ -125,17 +141,15 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
 
   <div id="erreurChargement" hidden style="position:fixed;z-index:90;top:15%;left:5%;right:5%;padding:20px;border-radius:12px;background:#3c182d;border:1px solid #ef8ca5;color:white;font:16px system-ui;text-align:center;"></div>
 <script type="module">
-const erreur = document.getElementById("erreurChargement");
+const erreur=document.getElementById("erreurChargement");
 let THREE;
-try {
-  THREE = await import("https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js");
-} catch (premiereErreur) {
-  try {
-    THREE = await import("https://unpkg.com/three@0.169.0/build/three.module.js");
-  } catch (secondeErreur) {
-    erreur.hidden = false;
-    erreur.textContent = "Chargement 3D impossible. Vérifie la connexion Internet et recharge la page. " + secondeErreur.message;
-    throw secondeErreur;
+try { THREE=await import("https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"); }
+catch(err) {
+  try { THREE=await import("https://unpkg.com/three@0.169.0/build/three.module.js"); }
+  catch(err2){
+    erreur.hidden=false;
+    erreur.textContent="Le moteur 3D ne s'est pas chargé. Vérifie la connexion et actualise Safari : "+err2.message;
+    throw err2;
   }
 }
 
@@ -311,13 +325,15 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.23;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101c29);
-scene.fog = new THREE.Fog(0x101c29, 21, 65);
-scene.add(new THREE.HemisphereLight(0x9ccaf1, 0x152219, 2.2));
+scene.fog = new THREE.FogExp2(0x102730, .028);
+scene.add(new THREE.HemisphereLight(0xb9dcec, 0x0b2018, 2.5));
 const soleil = new THREE.DirectionalLight(0xffe6be, 2.0);
-soleil.position.set(6, 15, 8);
+soleil.position.set(-7, 15, -12);
 scene.add(soleil);
 
 const camera = new THREE.PerspectiveCamera(63, 1, .1, 100);
@@ -363,24 +379,48 @@ let selection = "frappeConcentree";
 let messageEffacement = 0;
 let temps = 0;
 
+// Voyageur : silhouette d'apprenti, cape de tissu et équipement de cuir, matériaux doux.
 const heros = new THREE.Group();
-mesh(new THREE.CylinderGeometry(.42, .48, 1.25, 8), materiaux.heros, heros, 0, 1.1, 0);
-mesh(new THREE.SphereGeometry(.31, 10, 8), materiaux.peau, heros, 0, 2.0, 0);
-boite(.85, .95, .15, materiaux.cape, heros, 0, 1.05, .34);
-boite(.12, 1.25, .12, mat(0xc8d7e9), heros, .65, 1.05, -.22);
-const lame = boite(.17, 1.0, .13, mat(0xe8ecf1), heros, .7, 1.38, -.4);
-// Silhouette plus lisible : bras, jambes, épaules, cheveux et fourreau.
-const cuir = mat(0x243b52), bottes = mat(0x161a28), cheveux = mat(0x24212a);
-const brasGauche = mesh(new THREE.CylinderGeometry(.13,.15,.93,8), materiaux.heros, heros, -.52, 1.18, 0);
-brasGauche.rotation.z = -.18;
-const brasDroit = mesh(new THREE.CylinderGeometry(.13,.15,.95,8), materiaux.heros, heros, .53, 1.18, 0);
-brasDroit.rotation.z = .2;
-mesh(new THREE.CylinderGeometry(.19,.2,.77,8), bottes, heros, -.22, .36, 0);
-mesh(new THREE.CylinderGeometry(.19,.2,.77,8), bottes, heros, .22, .36, 0);
-mesh(new THREE.SphereGeometry(.32,12,10), cheveux, heros, 0, 2.19, .13);
-mesh(new THREE.SphereGeometry(.035,8,7), cuir, heros, -.11, 2.02, -.285);
-mesh(new THREE.SphereGeometry(.035,8,7), cuir, heros, .11, 2.02, -.285);
-mesh(new THREE.CylinderGeometry(.09,.1,.5,7), cuir, heros, .7, .82, -.31);
+const tunique = mat(0x2d5a6e), tuniqueClair = mat(0x477d8a),
+  bronze = mat(0xc5a171), acier = mat(0xb7d8df), ombreVisage = mat(0x4d3025),
+  cuir = mat(0x293345), bottes = mat(0x171c26), cheveux = mat(0x222029),
+  capeTissu = mat(0x243b59);
+mesh(new THREE.CylinderGeometry(.31, .48, 1.1, 12), tunique, heros, 0, 1.28, 0);
+mesh(new THREE.SphereGeometry(.48, 12, 8), tuniqueClair, heros, 0, 1.69, 0).scale.set(1,.38,.84);
+mesh(new THREE.CylinderGeometry(.42,.43,.12,12), cuir, heros, 0,.91,0);
+for(let i=-1;i<=1;i+=2){
+  mesh(new THREE.CylinderGeometry(.14,.16,.78,9), tunique, heros, i*.25,.45,0);
+  mesh(new THREE.CylinderGeometry(.19,.21,.4,9), bottes, heros,i*.25,.22,-.015);
+  mesh(new THREE.SphereGeometry(.20,10,8), bronze, heros,i*.43,1.67,0).scale.set(1,.7,.9);
+}
+mesh(new THREE.CylinderGeometry(.17,.18,.23,10), materiaux.peau, heros,0,1.83,0);
+mesh(new THREE.SphereGeometry(.32,18,14), materiaux.peau, heros,0,2.13,-.035);
+mesh(new THREE.SphereGeometry(.34,16,12), cheveux, heros,0,2.34,.075).scale.set(1,.45,1.05);
+for(const [x,z] of [[-.12,-.295],[.12,-.295]]){
+  mesh(new THREE.SphereGeometry(.026,8,7), ombreVisage, heros, x,2.16,z);
+}
+const nez=mesh(new THREE.ConeGeometry(.055,.16,8),materiaux.peau,heros,0,2.085,-.33);nez.rotation.x=Math.PI/2;
+const brasGauche=mesh(new THREE.CylinderGeometry(.125,.14,.82,10),tunique,heros,-.52,1.31,0);
+brasGauche.rotation.z=-.12;
+const brasDroit=mesh(new THREE.CylinderGeometry(.125,.14,.82,10),tunique,heros,.52,1.31,0);
+brasDroit.rotation.z=.12;
+mesh(new THREE.SphereGeometry(.13,10,8),cuir,heros,-.56,.86,0);
+mesh(new THREE.SphereGeometry(.13,10,8),cuir,heros,.56,.86,0);
+const capeForme=new THREE.Shape();
+capeForme.moveTo(-.39,0);capeForme.lineTo(.39,0);capeForme.lineTo(.62,-1.45);
+capeForme.quadraticCurveTo(0,-1.64,-.63,-1.44);capeForme.closePath();
+const cape=mesh(new THREE.ShapeGeometry(capeForme), new THREE.MeshStandardMaterial({
+ color:0x274466,side:THREE.DoubleSide,roughness:.93
+}),heros,0,1.72,.34);
+cape.rotation.x=-.07;
+mesh(new THREE.CylinderGeometry(.055,.068,.8,8),cuir,heros,.73,.77,-.32);
+const lame=mesh(new THREE.BoxGeometry(.095,1.06,.045),acier,heros,.76,1.36,-.37);
+mesh(new THREE.ConeGeometry(.14,.27,4),acier,heros,.76,1.97,-.37).rotation.y=Math.PI/4;
+mesh(new THREE.BoxGeometry(.42,.08,.14),bronze,heros,.76,.9,-.37);
+const ombreSol=mesh(new THREE.CircleGeometry(.55,24),new THREE.MeshBasicMaterial({
+ color:0x060d13,transparent:true,opacity:.27,depthWrite:false,side:THREE.DoubleSide
+}),heros,0,.015,0);
+ombreSol.rotation.x=-Math.PI/2;
 scene.add(heros);
 
 // Une animation de saut simple, sans vol.
@@ -411,12 +451,45 @@ function effacerMonde() {
   portail = null;
 }
 
-function decorSol(couleur) {
-  const sol = mesh(new THREE.PlaneGeometry(90, 90), mat(couleur), monde);
-  sol.rotation.x = -Math.PI / 2;
-  sol.position.y = -.05;
+// Textures créées localement : aucun fichier payant ni asset tiers.
+function textureSol(donjon=false) {
+  const toile=document.createElement("canvas");
+  toile.width=256; toile.height=256;
+  const c=toile.getContext("2d");
+  c.fillStyle=donjon?"#444856":"#314f41";
+  c.fillRect(0,0,256,256);
+  let seed=donjon?129:72;
+  const alea=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+  for(let i=0;i<3200;i++){
+    const x=alea()*256,y=alea()*256,r=1+alea()*5;
+    c.fillStyle=donjon
+      ? (alea()>.5?"rgba(150,160,169,.06)":"rgba(9,13,28,.12)")
+      : (alea()>.47?"rgba(128,168,113,.08)":"rgba(4,28,18,.12)");
+    c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  }
+  for(let i=0;i<(donjon?27:90);i++){
+    const x=alea()*256,y=alea()*256;
+    c.strokeStyle=donjon?"#53606c48":"#8ca48355";
+    c.lineWidth=.5;
+    c.beginPath();c.moveTo(x,y);c.lineTo(x+alea()*7,y-alea()*6);c.stroke();
+  }
+  const texture=new THREE.CanvasTexture(toile);
+  texture.wrapS=THREE.RepeatWrapping;texture.wrapT=THREE.RepeatWrapping;
+  texture.repeat.set(13,13);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  return texture;
 }
-
+function decorSol(couleur) {
+  const donjon=region==="donjon";
+  const matiere=new THREE.MeshStandardMaterial({
+    color:donjon?0x8d8ca0:0xc2dcc9,
+    roughness:1,map:textureSol(donjon)
+  });
+  const sol=mesh(new THREE.PlaneGeometry(90,90),matiere,monde);
+  sol.rotation.x=-Math.PI/2;
+  sol.position.y=-.06;
+}
 function creerPortail(x, z, actif = true) {
   const groupe = new THREE.Group();
   groupe.position.set(x, 0, z);
@@ -427,20 +500,76 @@ function creerPortail(x, z, actif = true) {
     color: actif ? 0x7955fc : 0x4b5064,
     transparent: true, opacity: actif ? .67 : .21, side: THREE.DoubleSide
   });
-  mesh(new THREE.TorusGeometry(1.5, .05, 6, 24), materiaux.cristal, groupe, 0, 2.2, 0);
+  mesh(new THREE.TorusGeometry(1.5, .05, 6, 48), materiaux.cristal, groupe, 0, 2.2, 0);
+  // Vortex animé : turbulence, anneaux et halo, sans image externe.
+  const vortexMat=new THREE.ShaderMaterial({
+    uniforms:{uTime:{value:0},uActive:{value:actif?1:0}},
+    vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+    fragmentShader:String.raw`precision mediump float;
+    varying vec2 vUv; uniform float uTime; uniform float uActive;
+    void main(){
+      vec2 uv=vUv*2.0-1.0;
+      float r=length(uv);
+      float a=atan(uv.y,uv.x);
+      float vortex=sin(a*8.0-r*19.0+uTime*2.0)*.5+.5;
+      float eclat=sin(r*25.0+uTime*2.8-a*4.0)*.5+.5;
+      float spirale=sin(a*3.0-r*9.0-uTime*1.6)*.5+.5;
+      vec3 violet=vec3(.30,.13,.69), bleu=vec3(.10,.62,.97);
+      vec3 couleur=mix(violet,bleu,.20+.60*vortex);
+      couleur+=spirale*vec3(.11,.10,.26)+eclat*vec3(.07,.08,.19);
+      float opacite=(1.0-smoothstep(.83,1.0,r))*(.60+.28*vortex)*(.4+.6*uActive);
+      gl_FragColor=vec4(couleur,opacite);
+    }`,
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    blending:THREE.AdditiveBlending
+  });
+  const vortex=mesh(new THREE.CircleGeometry(1.43,64),vortexMat,groupe,0,2.2,.018);
+  groupe.userData.vortex=vortex;
+  const halo=mesh(new THREE.TorusGeometry(1.55,.20,10,48),
+    new THREE.MeshBasicMaterial({color:0x735ae9,transparent:true,opacity:.32,blending:THREE.AdditiveBlending}),
+    groupe,0,2.2,-.08);
+  groupe.userData.halo=halo;
+  for(let i=0;i<8;i++){
+    const a=i/8*Math.PI*2;
+    mesh(new THREE.OctahedronGeometry(.11),materiaux.cristal,groupe,
+      Math.cos(a)*1.69,2.2+Math.sin(a)*1.69,.06);
+  }
   return groupe;
 }
 
-function arbre(x, z, echelle) {
-  const arbreG = new THREE.Group();
-  arbreG.position.set(x, 0, z);
-  arbreG.scale.setScalar(echelle);
-  monde.add(arbreG);
-  mesh(new THREE.CylinderGeometry(.17, .24, 2.7, 6), materiaux.tronc, arbreG, 0, 1.35, 0);
-  mesh(new THREE.ConeGeometry(1.1, 3.2, 7), materiaux.feuillage, arbreG, 0, 3.55, 0);
-  mesh(new THREE.ConeGeometry(.8, 2.2, 7), materiaux.feuillage, arbreG, 0, 5, 0);
+const feuillageClair=mat(0x39765d), feuillageMoyen=mat(0x215b4c),
+  feuillageFonce=mat(0x143e37),mousse=mat(0x315e41);
+function arbre(x,z,echelle){
+  const g=new THREE.Group();
+  g.position.set(x,0,z);g.scale.setScalar(echelle);monde.add(g);
+  const orient=(x+z)*.11;
+  g.rotation.y=orient;
+  const tronc=mesh(new THREE.CylinderGeometry(.25,.37,4.0,9),materiaux.tronc,g,0,2,0);
+  tronc.rotation.z=Math.sin(x*.71)*.05;
+  for(let i=0;i<3;i++){
+    const angle=i*Math.PI*2/3+.5;
+    const branche=mesh(new THREE.CylinderGeometry(.07,.14,2.1,7),materiaux.tronc,g,
+      Math.cos(angle)*.55,3.8,Math.sin(angle)*.55);
+    branche.rotation.z=Math.cos(angle)*.53; branche.rotation.x=-Math.sin(angle)*.53;
+  }
+  const couronne=[
+    [0,5.25,0,1.9,1.45,1.65],
+    [-1.25,4.7,.1,1.36,1.1,1.26],
+    [1.32,4.9,.15,1.35,1.15,1.28],
+    [.15,5.0,-1.2,1.32,1.24,1.3],
+    [0,6.26,.2,1.16,.85,1.15]
+  ];
+  couronne.forEach(([a,b,c,ex,ey,ez],i)=>{
+    const boule=mesh(new THREE.IcosahedronGeometry(1,1),[feuillageFonce,feuillageMoyen,feuillageClair][(i+Math.abs(Math.floor(x)))%3],g,a,b,c);
+    boule.scale.set(ex,ey,ez);
+  });
+  for(let i=0;i<3;i++){
+    const a=i*2.1;
+    const racine=mesh(new THREE.CylinderGeometry(.035,.12,.95,6),materiaux.tronc,g,
+      Math.cos(a)*.3,.23,Math.sin(a)*.3);
+    racine.rotation.z=Math.cos(a)*.83;racine.rotation.x=-Math.sin(a)*.83;
+  }
 }
-
 // Dalles, herbes et ruines procédurales : formes 3D sans ressources externes.
 function chemin(x0, z0, longueur) {
   const marche = mat(0x625f58);
@@ -452,13 +581,39 @@ function chemin(x0, z0, longueur) {
   }
 }
 function herbesMagiques() {
-  const verts = [mat(0x357453),mat(0x477f64),mat(0x2d5947)];
-  for(let i=0;i<100;i++){
-    const x=Math.sin(i*53.7)*25, z=Math.cos(i*31.2)*24;
-    if(Math.abs(x)<2.2 && z>-14 && z<10)continue;
-    const brin=mesh(new THREE.ConeGeometry(.12,.6+(i%5)*.11,4),verts[i%3],monde,x,.27,z);
-    brin.rotation.z = Math.sin(i*2.7)*.4;
+  const verts=[mat(0x4e8668),mat(0x38694f),mat(0x66866b)];
+  const forme=new THREE.BufferGeometry();
+  forme.setAttribute("position",new THREE.Float32BufferAttribute([
+    -.1,0,0, .0,.55,0, .09,0,0,
+    0,0,-.09,0,.42,0,0,0,.09
+  ],3));
+  forme.computeVertexNormals();
+  for(let k=0;k<3;k++){
+    const inst=new THREE.InstancedMesh(forme,new THREE.MeshStandardMaterial({
+      color:[0x426b4c,0x557c56,0x618666][k],side:THREE.DoubleSide,roughness:1
+    }),115);
+    const dummy=new THREE.Object3D();
+    for(let i=0;i<115;i++){
+      const n=k*115+i, x=Math.sin(n*53.7)*26, z=Math.cos(n*31.2)*26;
+      dummy.position.set(x,0,z);
+      dummy.rotation.y=(n*.73)%6.28;
+      dummy.scale.setScalar(.6+(n%7)*.14);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i,dummy.matrix);
+    }
+    monde.add(inst);
   }
+  // Étincelles magiques, discrètes et sans lumière dynamique.
+  const positions=[];
+  for(let i=0;i<65;i++)positions.push(
+    Math.sin(i*17.73)*17,1.5+(i%11)*.4,Math.cos(i*24.11)*17);
+  const geom=new THREE.BufferGeometry();
+  geom.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+  const particles=new THREE.Points(geom,new THREE.PointsMaterial({
+    size:.11,color:0xbfe9b6,transparent:true,opacity:.66,depthWrite:false,
+    blending:THREE.AdditiveBlending,sizeAttenuation:true
+  }));
+  monde.add(particles);
 }
 function ruine(x,z) {
   const g=new THREE.Group(); g.position.set(x,0,z); monde.add(g);
@@ -470,17 +625,18 @@ function ruine(x,z) {
 function genererForet() {
   region = "foret";
   effacerMonde();
-  scene.background.setHex(0x142a37);
-  scene.fog.color.setHex(0x142a37);
+  scene.background.setHex(0x102b32);
+  scene.fog.color.setHex(0x102b32);
+  scene.fog.density = .028;
   decorSol(0x243b30);
   chemin(0,8,14);
   herbesMagiques();
   ruine(0,-11);
-  for (let i = 0; i < 53; i++) {
+  for (let i = 0; i < 35; i++) {
     const x = Math.sin(i * 19.3) * 23;
     const z = Math.cos(i * 13.7) * 24;
     if (Math.abs(x) < 3.5 && z > -16 && z < 12) continue;
-    arbre(x, z, .65 + (i % 7) * .09);
+    arbre(x, z, .70 + (i % 7) * .08);
   }
   for (let i = 0; i < 12; i++) {
     const x = Math.sin(i * 9.8) * 17;
@@ -499,15 +655,36 @@ function genererForet() {
   message("La forêt. Approche du portail violet puis touche ENTRER.");
 }
 
-function creerOmbre(x, z) {
-  const groupe = new THREE.Group();
-  groupe.position.set(x, 0, z);
-  monde.add(groupe);
-  mesh(new THREE.ConeGeometry(.62, 1.8, 7), materiaux.ombre, groupe, 0, .92, 0);
-  mesh(new THREE.SphereGeometry(.42, 9, 8), materiaux.ombre, groupe, 0, 1.8, 0);
-  mesh(new THREE.SphereGeometry(.09, 8, 8), materiaux.yeux, groupe, -.16, 1.87, -.36);
-  mesh(new THREE.SphereGeometry(.09, 8, 8), materiaux.yeux, groupe, .16, 1.87, -.36);
-  const ennemi = { groupe, vie: 52, vieMax: 52, attaque: 1.2, vitesse: 1.35, puissance: "griffeOmbre" };
+function creerOmbre(x,z) {
+  const groupe=new THREE.Group();
+  groupe.position.set(x,0,z);monde.add(groupe);
+  const chair=mat(0x272339,0x0b061e);
+  const armure=mat(0x3c3850,0x110e25);
+  const griffes=mat(0x74718c);
+  const voile=mesh(new THREE.ConeGeometry(.54,1.75,9),chair,groupe,0,.92,0);
+  voile.rotation.y=Math.PI/9;
+  mesh(new THREE.SphereGeometry(.48,12,10),armure,groupe,0,1.3,-.03).scale.set(.8,1.22,.7);
+  const tete=mesh(new THREE.IcosahedronGeometry(.46,1),armure,groupe,0,1.96,-.16);
+  tete.scale.set(1,1.22,.85);
+  for(const cote of [-1,1]){
+    const oeil=mesh(new THREE.SphereGeometry(.1,10,9),
+      new THREE.MeshBasicMaterial({color:0xff365c}),groupe,cote*.17,1.99,-.51);
+    oeil.scale.set(1,.56,.45);
+    const bras=mesh(new THREE.CylinderGeometry(.15,.09,.95,9),chair,groupe,cote*.56,1.31,-.08);
+    bras.rotation.z=cote*.35;
+    for(let i=0;i<3;i++){
+      const griffe=mesh(new THREE.ConeGeometry(.055,.34,7),griffes,groupe,
+        cote*.82+(i-1)*.09,.77,-.27);
+      griffe.rotation.x=-.3;
+    }
+    const corne=mesh(new THREE.ConeGeometry(.16,.68,9),armure,groupe,cote*.26,2.53,.03);
+    corne.rotation.z=-cote*.4;
+  }
+  const fil=mesh(new THREE.CircleGeometry(.7,24),
+    new THREE.MeshBasicMaterial({color:0x110d21,opacity:.4,transparent:true,depthWrite:false,side:THREE.DoubleSide}),
+    groupe,0,.05,0);
+  fil.rotation.x=-Math.PI/2;
+  const ennemi={groupe,vie:52,vieMax:52,attaque:1.2,vitesse:1.35,puissance:"griffeOmbre"};
   ennemis.push(ennemi);
 }
 
@@ -515,15 +692,37 @@ function genererDonjon() {
   region = "donjon";
   mortsDonjon = 0;
   effacerMonde();
-  scene.background.setHex(0x171326);
-  scene.fog.color.setHex(0x171326);
+  scene.background.setHex(0x171625);
+  scene.fog.color.setHex(0x171625);
+  scene.fog.density = .023;
   decorSol(0x242637);
   chemin(0,9,16);
+  const vieuxRoc=mat(0x474958),marbre=mat(0x656578),feu=mat(0xfdb45c,0xec6b18);
+  for(let i=0;i<15;i++){
+    const x=Math.sin(i*12.7)*15,z=Math.cos(i*6.83)*15;
+    if(Math.abs(x)<3 && z>-14 && z<14)continue;
+    const pierre=mesh(new THREE.DodecahedronGeometry(.3+(i%4)*.14),vieuxRoc,monde,x,.22,z);
+    pierre.rotation.set(i*.3,i*.6,0);
+  }
+  for(const x of [-9,9]){
+    for(const z of [-12,0,12]){
+      boite(.65,3,.65,marbre,monde,x,1.5,z);
+      boite(.95,.25,.95,vieuxRoc,monde,x,2.95,z);
+      boite(.95,.2,.95,vieuxRoc,monde,x,.16,z);
+    }
+  }
+  for(const [x,z] of [[-8,1],[8,-9]]){
+    boite(.22,1.1,.22,vieuxRoc,monde,x,.78,z);
+    mesh(new THREE.SphereGeometry(.21,12,8),feu,monde,x,1.45,z);
+    const lumiere=new THREE.PointLight(0xff9557,5.5,11,2);
+    lumiere.position.set(x,1.7,z);monde.add(lumiere);
+  }
   for (let i = 0; i < 14; i++) {
     const x = i % 2 ? -13 : 13;
     const z = -16 + Math.floor(i / 2) * 5;
-    boite(1.4, 3.6, 1.4, materiaux.pierre, monde, x, 1.8, z);
-    mesh(new THREE.DodecahedronGeometry(.37), materiaux.cristal, monde, x, 3.8, z);
+    mesh(new THREE.CylinderGeometry(.59,.68,3.8,10),vieuxRoc,monde,x,1.9,z);
+    boite(1.5,.34,1.5,marbre,monde,x,3.86,z);
+    mesh(new THREE.OctahedronGeometry(.3),materiaux.cristal,monde,x,4.22,z);
   }
   portail = creerPortail(0, 14, false);
   heros.position.set(0, 0, 9);
@@ -858,7 +1057,13 @@ function afficher(dt) {
   );
   camera.position.lerp(cible, 1 - Math.exp(-7 * dt));
   camera.lookAt(heros.position.x, 1.3, heros.position.z);
-  if (portail) portail.children[1].rotation.z += dt * .16;
+  if(portail){
+    portail.children[1].rotation.z+=dt*.16;
+    portail.userData.vortex.material.uniforms.uTime.value=temps;
+    portail.userData.halo.scale.setScalar(1+Math.sin(temps*1.6)*.028);
+    portail.userData.vortex.material.uniforms.uActive.value =
+      region==="foret" || mortsDonjon>=3 ? 1 : 0;
+  }
   renderer.render(scene, camera);
 }
 
