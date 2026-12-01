@@ -1,0 +1,8 @@
+{
+  "name": "rpg-fantasy-vertical-slice",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test systems.test.mjs"
+  }
+}
