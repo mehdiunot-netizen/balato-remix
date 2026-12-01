@@ -1,0 +1,489 @@
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js";
+import {
+  STATS, COMPETENCES, creerEtat, aCompetence, obtenirRang,
+  progresserMaitrise, vaincreEnnemi, terminerDonjon, retourTemporel
+} from "./systems.js";
+
+const canvas = document.querySelector("#scene");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x101c29);
+scene.fog = new THREE.Fog(0x101c29, 21, 65);
+scene.add(new THREE.HemisphereLight(0x9ccaf1, 0x152219, 2.2));
+const soleil = new THREE.DirectionalLight(0xffe6be, 2.0);
+soleil.position.set(6, 15, 8);
+scene.add(soleil);
+
+const camera = new THREE.PerspectiveCamera(63, 1, .1, 100);
+const horloge = new THREE.Clock();
+const monde = new THREE.Group();
+scene.add(monde);
+
+const mat = (couleur, emissive = 0x000000) =>
+  new THREE.MeshStandardMaterial({ color: couleur, roughness: .8, emissive, emissiveIntensity: .4 });
+const materiaux = {
+  herbe: mat(0x203c33), rocher: mat(0x455b67), pierre: mat(0x33394c),
+  tronc: mat(0x59402d), feuillage: mat(0x154d42),
+  heros: mat(0x8fc7d8), cape: mat(0x466395), peau: mat(0xe4c3a0),
+  ombre: mat(0x292039, 0x15091b), yeux: mat(0xff4664, 0xcc1233),
+  cristal: mat(0x5ca7ff, 0x1944cc), portail: mat(0x8963ff, 0x4c18ff)
+};
+const mesh = (geometry, material, parent, x = 0, y = 0, z = 0) => {
+  const objet = new THREE.Mesh(geometry, material);
+  objet.position.set(x, y, z);
+  parent.add(objet);
+  return objet;
+};
+const boite = (w, h, d, material, parent, x, y, z) =>
+  mesh(new THREE.BoxGeometry(w, h, d), material, parent, x, y, z);
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const limite = (n, min, max) => Math.min(max, Math.max(min, n));
+
+let etat = creerEtat();
+let region = "foret";
+let ennemis = [];
+let mortsDonjon = 0;
+let portail = null;
+let cameraAngle = 0;
+let dernierCoup = -9;
+let actionDisponible = 0;
+let specialDisponible = 0;
+let roulade = 0;
+let invulnerabilite = 0;
+let animationAttaque = 0;
+let derniereInterface = 0;
+let panneauOuvert = false;
+let selection = "frappeConcentree";
+let messageEffacement = 0;
+let temps = 0;
+
+const heros = new THREE.Group();
+mesh(new THREE.CylinderGeometry(.42, .48, 1.25, 8), materiaux.heros, heros, 0, 1.1, 0);
+mesh(new THREE.SphereGeometry(.31, 10, 8), materiaux.peau, heros, 0, 2.0, 0);
+boite(.85, .95, .15, materiaux.cape, heros, 0, 1.05, .34);
+boite(.12, 1.25, .12, mat(0xc8d7e9), heros, .65, 1.05, -.22);
+const lame = boite(.17, 1.0, .13, mat(0xe8ecf1), heros, .7, 1.38, -.4);
+scene.add(heros);
+
+function message(texte, secondes = 3.8) {
+  const zone = document.querySelector("#notification");
+  zone.textContent = texte;
+  zone.classList.add("visible");
+  messageEffacement = temps + secondes;
+}
+
+function effacerMonde() {
+  while (monde.children.length) {
+    const objet = monde.children[0];
+    monde.remove(objet);
+    objet.traverse(element => {
+      if (element.geometry) element.geometry.dispose();
+    });
+  }
+  ennemis = [];
+  portail = null;
+}
+
+function decorSol(couleur) {
+  const sol = mesh(new THREE.PlaneGeometry(90, 90), mat(couleur), monde);
+  sol.rotation.x = -Math.PI / 2;
+  sol.position.y = -.05;
+}
+
+function creerPortail(x, z, actif = true) {
+  const groupe = new THREE.Group();
+  groupe.position.set(x, 0, z);
+  monde.add(groupe);
+  mesh(new THREE.TorusGeometry(1.7, .27, 8, 24), materiaux.pierre, groupe, 0, 2.2, 0);
+  const surface = mesh(new THREE.CircleGeometry(1.48, 24), materiaux.portail, groupe, 0, 2.2, 0);
+  surface.material = new THREE.MeshBasicMaterial({
+    color: actif ? 0x7955fc : 0x4b5064,
+    transparent: true, opacity: actif ? .67 : .21, side: THREE.DoubleSide
+  });
+  mesh(new THREE.TorusGeometry(1.5, .05, 6, 24), materiaux.cristal, groupe, 0, 2.2, 0);
+  return groupe;
+}
+
+function arbre(x, z, echelle) {
+  const arbreG = new THREE.Group();
+  arbreG.position.set(x, 0, z);
+  arbreG.scale.setScalar(echelle);
+  monde.add(arbreG);
+  mesh(new THREE.CylinderGeometry(.17, .24, 2.7, 6), materiaux.tronc, arbreG, 0, 1.35, 0);
+  mesh(new THREE.ConeGeometry(1.1, 3.2, 7), materiaux.feuillage, arbreG, 0, 3.55, 0);
+  mesh(new THREE.ConeGeometry(.8, 2.2, 7), materiaux.feuillage, arbreG, 0, 5, 0);
+}
+
+function genererForet() {
+  region = "foret";
+  effacerMonde();
+  scene.background.setHex(0x142a37);
+  scene.fog.color.setHex(0x142a37);
+  decorSol(0x243b30);
+  for (let i = 0; i < 53; i++) {
+    const x = Math.sin(i * 19.3) * 23;
+    const z = Math.cos(i * 13.7) * 24;
+    if (Math.abs(x) < 3.5 && z > -16 && z < 12) continue;
+    arbre(x, z, .65 + (i % 7) * .09);
+  }
+  for (let i = 0; i < 12; i++) {
+    const x = Math.sin(i * 9.8) * 17;
+    const z = Math.cos(i * 7.3) * 17;
+    if (Math.abs(x) < 3.5 && z > -15) continue;
+    mesh(new THREE.DodecahedronGeometry(.4 + .11 * (i % 3)), materiaux.rocher, monde, x, .26, z);
+  }
+  portail = creerPortail(0, -11);
+  heros.position.set(0, 0, 6);
+  heros.rotation.y = 0;
+  message("La forêt. Approche du portail violet puis touche ENTRER.");
+}
+
+function creerOmbre(x, z) {
+  const groupe = new THREE.Group();
+  groupe.position.set(x, 0, z);
+  monde.add(groupe);
+  mesh(new THREE.ConeGeometry(.62, 1.8, 7), materiaux.ombre, groupe, 0, .92, 0);
+  mesh(new THREE.SphereGeometry(.42, 9, 8), materiaux.ombre, groupe, 0, 1.8, 0);
+  mesh(new THREE.SphereGeometry(.09, 8, 8), materiaux.yeux, groupe, -.16, 1.87, -.36);
+  mesh(new THREE.SphereGeometry(.09, 8, 8), materiaux.yeux, groupe, .16, 1.87, -.36);
+  const ennemi = { groupe, vie: 52, vieMax: 52, attaque: 1.2, vitesse: 1.35, puissance: "griffeOmbre" };
+  ennemis.push(ennemi);
+}
+
+function genererDonjon() {
+  region = "donjon";
+  mortsDonjon = 0;
+  effacerMonde();
+  scene.background.setHex(0x171326);
+  scene.fog.color.setHex(0x171326);
+  decorSol(0x242637);
+  for (let i = 0; i < 14; i++) {
+    const x = i % 2 ? -13 : 13;
+    const z = -16 + Math.floor(i / 2) * 5;
+    boite(1.4, 3.6, 1.4, materiaux.pierre, monde, x, 1.8, z);
+    mesh(new THREE.DodecahedronGeometry(.37), materiaux.cristal, monde, x, 3.8, z);
+  }
+  portail = creerPortail(0, 14, false);
+  heros.position.set(0, 0, 9);
+  heros.rotation.y = 0;
+  creerOmbre(-5, -4);
+  creerOmbre(4, -7);
+  creerOmbre(0, -12);
+  message("Donjon E — Épreuve : vaincre 3 Ombres pour ouvrir la sortie.", 5);
+}
+
+function interagir() {
+  if (panneauOuvert) return;
+  if (region === "foret" && distance(heros.position, { x: 0, z: -11 }) < 4.2) {
+    genererDonjon();
+  } else if (region === "donjon" && mortsDonjon >= 3 &&
+             distance(heros.position, { x: 0, z: 14 }) < 4.2) {
+    const recompense = terminerDonjon(etat);
+    genererForet();
+    message(recompense, 7);
+  } else {
+    message(region === "donjon" ? "Il faut vaincre les trois Ombres avant de sortir." :
+      "Approche du portail dans la clairière.");
+  }
+}
+
+function viserCible(distanceMax) {
+  let cible = null;
+  let meilleure = distanceMax;
+  for (const ennemi of ennemis) {
+    const d = distance(heros.position, ennemi.groupe.position);
+    if (d < meilleure) { cible = ennemi; meilleure = d; }
+  }
+  if (cible) {
+    const dx = cible.groupe.position.x - heros.position.x;
+    const dz = cible.groupe.position.z - heros.position.z;
+    heros.rotation.y = Math.atan2(-dx, -dz);
+  }
+  return cible;
+}
+
+function degatsEndurance() {
+  return .5 + .5 * etat.endurance / 100;
+}
+
+function frapper(special = false) {
+  if (panneauOuvert || region !== "donjon") return;
+  if (special && temps < specialDisponible) return;
+  if (!special && temps < actionDisponible) return;
+  const cout = special ? 24 : 9;
+  const rang = etat.competences[selection]?.rang ?? 0;
+  const rangAlerte = rang + (etat.alerte ? 1 : 0);
+  const base = special ? (selection === "griffeOmbre" ? 37 : 30) : 18;
+  const degats = Math.round((base + rangAlerte * 4 + etat.statistiques.force * .8) * degatsEndurance());
+  etat.endurance = Math.max(0, etat.endurance - cout);
+  dernierCoup = temps;
+  animationAttaque = .22;
+  actionDisponible = temps + (special ? .55 : .32);
+  if (special) specialDisponible = temps + 1.9;
+  const cible = viserCible(special ? 3.6 : 2.8);
+  if (cible) {
+    cible.vie -= degats;
+    cible.groupe.position.x -= Math.sin(heros.rotation.y) * .33;
+    cible.groupe.position.z -= Math.cos(heros.rotation.y) * .33;
+    if (special) progresserMaitrise(etat, selection, 24);
+    else progresserMaitrise(etat, "frappeConcentree", 7);
+    message("-" + degats + " PV" + (special ? " · " + COMPETENCES[selection].nom : ""), 1.1);
+    if (cible.vie <= 0) {
+      monde.remove(cible.groupe);
+      ennemis = ennemis.filter(e => e !== cible);
+      mortsDonjon++;
+      const texte = vaincreEnnemi(etat);
+      if (texte) message(texte, 5);
+      if (mortsDonjon === 3) {
+        portail.children[1].material.opacity = .7;
+        portail.children[1].material.color.setHex(0x7955fc);
+        message("Épreuve accomplie ! Retourne au portail pour récupérer un pouvoir.", 5);
+      }
+    }
+  } else if (special) {
+    message("Aucune cible à portée.", 1.2);
+  }
+}
+
+function esquiver() {
+  if (panneauOuvert || roulade > 0) return;
+  roulade = .22;
+  invulnerabilite = .28;
+  if (aCompetence(etat, "pasVif")) progresserMaitrise(etat, "pasVif", 4);
+}
+
+function mourir() {
+  etat = retourTemporel(etat);
+  selection = "frappeConcentree";
+  genererForet();
+  message("ANOMALIE — Retour temporel : RUN " + etat.run +
+    ". Pouvoirs à récupérer par des épreuves.", 8);
+}
+
+const touches = { avant: false, arriere: false, gauche: false, droite: false };
+const joystick = { x: 0, y: 0 };
+let pointeJoystick = null;
+const pad = document.querySelector("#pad");
+const stick = document.querySelector("#stick");
+function bougerJoystick(event) {
+  const rect = pad.getBoundingClientRect();
+  const x = event.clientX - (rect.left + rect.width / 2);
+  const y = event.clientY - (rect.top + rect.height / 2);
+  const d = Math.max(1, Math.hypot(x, y));
+  const longueur = Math.min(d, rect.width * .34);
+  joystick.x = x / d * Math.min(1, d / (rect.width * .34));
+  joystick.y = -y / d * Math.min(1, d / (rect.width * .34));
+  stick.style.transform = "translate(" + (x / d * longueur) + "px," +
+    (y / d * longueur) + "px)";
+}
+pad.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  pointeJoystick = e.pointerId;
+  pad.setPointerCapture(e.pointerId);
+  bougerJoystick(e);
+});
+pad.addEventListener("pointermove", e => {
+  if (e.pointerId === pointeJoystick) bougerJoystick(e);
+});
+function relacherJoystick(e) {
+  if (e.pointerId !== pointeJoystick) return;
+  pointeJoystick = null;
+  joystick.x = 0; joystick.y = 0;
+  stick.style.transform = "translate(0,0)";
+}
+pad.addEventListener("pointerup", relacherJoystick);
+pad.addEventListener("pointercancel", relacherJoystick);
+pad.addEventListener("lostpointercapture", relacherJoystick);
+
+let cameraPointer = null, ancienX = 0;
+canvas.addEventListener("pointerdown", e => {
+  if (e.clientX < window.innerWidth * .32) return;
+  cameraPointer = e.pointerId;
+  ancienX = e.clientX;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", e => {
+  if (e.pointerId !== cameraPointer) return;
+  cameraAngle -= (e.clientX - ancienX) * .007;
+  ancienX = e.clientX;
+});
+const relacherCamera = e => { if (e.pointerId === cameraPointer) cameraPointer = null; };
+canvas.addEventListener("pointerup", relacherCamera);
+canvas.addEventListener("pointercancel", relacherCamera);
+
+const assoc = {
+  KeyW: "avant", ArrowUp: "avant", KeyS: "arriere", ArrowDown: "arriere",
+  KeyA: "gauche", ArrowLeft: "gauche", KeyD: "droite", ArrowRight: "droite"
+};
+window.addEventListener("keydown", e => {
+  if (assoc[e.code]) { touches[assoc[e.code]] = true; e.preventDefault(); }
+  if (e.repeat) return;
+  if (e.code === "KeyJ") frapper();
+  if (e.code === "KeyK") frapper(true);
+  if (e.code === "Space") { e.preventDefault(); esquiver(); }
+  if (e.code === "KeyE") interagir();
+  if (e.code === "Tab") { e.preventDefault(); afficherStatut(!panneauOuvert); }
+});
+window.addEventListener("keyup", e => {
+  if (assoc[e.code]) touches[assoc[e.code]] = false;
+});
+
+document.querySelector("#attaque").addEventListener("pointerdown", e => { e.preventDefault(); frapper(); });
+document.querySelector("#pouvoir").addEventListener("pointerdown", e => { e.preventDefault(); frapper(true); });
+document.querySelector("#esquive").addEventListener("pointerdown", e => { e.preventDefault(); esquiver(); });
+document.querySelector("#entrer").addEventListener("pointerdown", e => { e.preventDefault(); interagir(); });
+document.querySelector("#statutBouton").addEventListener("click", () => afficherStatut(!panneauOuvert));
+document.querySelector("#fermer").addEventListener("click", () => afficherStatut(false));
+
+function afficherStatut(ouvert) {
+  panneauOuvert = ouvert;
+  document.querySelector("#panneau").hidden = !ouvert;
+  if (!ouvert) return;
+  const liste = document.querySelector("#listeStats");
+  liste.replaceChildren();
+  for (const [id, nom] of STATS) {
+    const div = document.createElement("div");
+    div.className = "ligne";
+    const label = document.createElement("span");
+    label.textContent = nom;
+    const valeur = document.createElement("b");
+    valeur.textContent = String(etat.statistiques[id]);
+    div.append(label, valeur);
+    liste.append(div);
+  }
+  const capacites = document.querySelector("#listePouvoirs");
+  capacites.replaceChildren();
+  for (const [id, entree] of Object.entries(etat.competences)) {
+    const bouton = document.createElement("button");
+    const selectionnable = COMPETENCES[id]?.type === "active";
+    bouton.className = "competence" + (id === selection ? " choisi" : "");
+    bouton.textContent = COMPETENCES[id].nom + " — " + obtenirRang(etat, id) +
+      " · maîtrise " + entree.maitrise + "/100";
+    if (selectionnable) {
+      bouton.addEventListener("click", () => {
+        selection = id;
+        afficherStatut(true);
+      });
+    } else {
+      bouton.disabled = true;
+    }
+    capacites.append(bouton);
+  }
+  document.querySelector("#identite").textContent =
+    "RUN " + etat.run + " · " + etat.age + " ans · Niveau " + etat.niveau;
+  document.querySelector("#regle").textContent =
+    etat.alerte ? "ALERTE : toutes les compétences +1 rang." :
+      "En cas d'alerte : toutes les compétences gagnent +1 rang.";
+}
+
+function miseAJourInterface() {
+  document.querySelector("#vie").style.width = (100 * etat.vie / etat.vieMax) + "%";
+  document.querySelector("#endurance").style.width = etat.endurance + "%";
+  document.querySelector("#santeTexte").textContent = Math.ceil(etat.vie) + "/" + etat.vieMax;
+  document.querySelector("#niveau").textContent = "Niv. " + etat.niveau;
+  document.querySelector("#run").textContent = "RUN " + etat.run + " · " + etat.age + " ans";
+  document.querySelector("#zone").textContent = region === "foret" ? "Forêt des premiers pas" : "Donjon E";
+  document.querySelector("#rang").textContent = obtenirRang(etat, selection);
+  document.querySelector("#nomPouvoir").textContent = COMPETENCES[selection].nom;
+  document.querySelector("#alerte").hidden = !etat.alerte;
+  document.querySelector("#objectif").textContent = region === "donjon" ?
+    "Épreuve : Ombres " + mortsDonjon + "/3 — " +
+      (mortsDonjon >= 3 ? "sortie ouverte" : "vaincre les ennemis") :
+    "Rejoindre le portail · Donjons terminés : " + etat.donjons +
+      " · Ombres vaincues : " + etat.victoires;
+  const pres = portail && distance(heros.position,
+    region === "foret" ? { x: 0, z: -11 } : { x: 0, z: 14 }) < 4.2;
+  document.querySelector("#entrer").hidden = !pres || (region === "donjon" && mortsDonjon < 3);
+  if (panneauOuvert) afficherStatut(true);
+}
+
+function actualiser(dt) {
+  if (panneauOuvert) return;
+  roulade = Math.max(0, roulade - dt);
+  invulnerabilite = Math.max(0, invulnerabilite - dt);
+  animationAttaque = Math.max(0, animationAttaque - dt);
+  const x = joystick.x + (touches.droite ? 1 : 0) - (touches.gauche ? 1 : 0);
+  const y = joystick.y + (touches.avant ? 1 : 0) - (touches.arriere ? 1 : 0);
+  const l = Math.max(1, Math.hypot(x, y));
+  const dx = (x * Math.cos(cameraAngle) - y * Math.sin(cameraAngle)) / l;
+  const dz = (-x * Math.sin(cameraAngle) - y * Math.cos(cameraAngle)) / l;
+  const vitesse = roulade ? 13 : 5;
+  heros.position.x = limite(heros.position.x + dx * vitesse * dt, -16, 16);
+  heros.position.z = limite(heros.position.z + dz * vitesse * dt, -18, 19);
+  if (Math.hypot(dx, dz) > .05) {
+    heros.rotation.y = Math.atan2(-dx, -dz);
+  }
+  lame.rotation.z = animationAttaque ? Math.sin(animationAttaque * 23) * 1.3 : 0;
+
+  // L'endurance réduit les dégâts, jamais la vitesse ni la disponibilité des attaques.
+  if (temps - dernierCoup >= 1.5) {
+    const bonus = aCompetence(etat, "souffleStable") ? 1.5 : 1;
+    etat.endurance = Math.min(100, etat.endurance + dt * 10 * bonus);
+  }
+  if (region === "donjon") {
+    for (const ennemi of ennemis) {
+      const d = distance(heros.position, ennemi.groupe.position);
+      if (d < 12 && d > 1.6) {
+        const vx = (heros.position.x - ennemi.groupe.position.x) / d;
+        const vz = (heros.position.z - ennemi.groupe.position.z) / d;
+        ennemi.groupe.position.x += vx * ennemi.vitesse * dt;
+        ennemi.groupe.position.z += vz * ennemi.vitesse * dt;
+        ennemi.groupe.rotation.y = Math.atan2(-vx, -vz);
+      }
+      ennemi.attaque -= dt;
+      if (d < 2 && ennemi.attaque <= 0) {
+        ennemi.attaque = 1.8;
+        if (!invulnerabilite) {
+          etat.vie = Math.max(0, etat.vie - 11);
+          message("Griffe d'ombre : -11 PV", 1.15);
+        }
+      }
+      ennemi.groupe.position.y = Math.sin(temps * 3 + ennemi.groupe.position.x) * .1;
+    }
+    etat.alerte = ennemis.some(e => distance(heros.position, e.groupe.position) < 10);
+  } else {
+    etat.alerte = false;
+  }
+  if (etat.vie <= 0) mourir();
+}
+
+function afficher(dt) {
+  const hauteur = 3.6;
+  const recul = 8.5;
+  const cible = new THREE.Vector3(
+    heros.position.x + Math.sin(cameraAngle) * recul,
+    hauteur + 2.5,
+    heros.position.z + Math.cos(cameraAngle) * recul
+  );
+  camera.position.lerp(cible, 1 - Math.exp(-7 * dt));
+  camera.lookAt(heros.position.x, 1.3, heros.position.z);
+  if (portail) portail.children[1].rotation.z += dt * .16;
+  renderer.render(scene, camera);
+}
+
+function boucle() {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(horloge.getDelta(), .045);
+  temps += dt;
+  actualiser(dt);
+  afficher(dt);
+  if (temps > messageEffacement) document.querySelector("#notification").classList.remove("visible");
+  if (temps - derniereInterface > .13) {
+    derniereInterface = temps;
+    miseAJourInterface();
+  }
+}
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+camera.aspect = window.innerWidth / window.innerHeight;
+camera.updateProjectionMatrix();
+genererForet();
+miseAJourInterface();
+boucle();
