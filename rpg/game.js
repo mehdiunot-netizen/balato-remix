@@ -9,13 +9,15 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.23;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101c29);
-scene.fog = new THREE.Fog(0x101c29, 21, 65);
-scene.add(new THREE.HemisphereLight(0x9ccaf1, 0x152219, 2.2));
+scene.fog = new THREE.FogExp2(0x102730, .028);
+scene.add(new THREE.HemisphereLight(0xb9dcec, 0x0b2018, 2.5));
 const soleil = new THREE.DirectionalLight(0xffe6be, 2.0);
-soleil.position.set(6, 15, 8);
+soleil.position.set(-7, 15, -12);
 scene.add(soleil);
 
 const camera = new THREE.PerspectiveCamera(63, 1, .1, 100);
@@ -61,24 +63,48 @@ let selection = "frappeConcentree";
 let messageEffacement = 0;
 let temps = 0;
 
+// Voyageur : silhouette d'apprenti, cape de tissu et équipement de cuir, matériaux doux.
 const heros = new THREE.Group();
-mesh(new THREE.CylinderGeometry(.42, .48, 1.25, 8), materiaux.heros, heros, 0, 1.1, 0);
-mesh(new THREE.SphereGeometry(.31, 10, 8), materiaux.peau, heros, 0, 2.0, 0);
-boite(.85, .95, .15, materiaux.cape, heros, 0, 1.05, .34);
-boite(.12, 1.25, .12, mat(0xc8d7e9), heros, .65, 1.05, -.22);
-const lame = boite(.17, 1.0, .13, mat(0xe8ecf1), heros, .7, 1.38, -.4);
-// Silhouette plus lisible : bras, jambes, épaules, cheveux et fourreau.
-const cuir = mat(0x243b52), bottes = mat(0x161a28), cheveux = mat(0x24212a);
-const brasGauche = mesh(new THREE.CylinderGeometry(.13,.15,.93,8), materiaux.heros, heros, -.52, 1.18, 0);
-brasGauche.rotation.z = -.18;
-const brasDroit = mesh(new THREE.CylinderGeometry(.13,.15,.95,8), materiaux.heros, heros, .53, 1.18, 0);
-brasDroit.rotation.z = .2;
-mesh(new THREE.CylinderGeometry(.19,.2,.77,8), bottes, heros, -.22, .36, 0);
-mesh(new THREE.CylinderGeometry(.19,.2,.77,8), bottes, heros, .22, .36, 0);
-mesh(new THREE.SphereGeometry(.32,12,10), cheveux, heros, 0, 2.19, .13);
-mesh(new THREE.SphereGeometry(.035,8,7), cuir, heros, -.11, 2.02, -.285);
-mesh(new THREE.SphereGeometry(.035,8,7), cuir, heros, .11, 2.02, -.285);
-mesh(new THREE.CylinderGeometry(.09,.1,.5,7), cuir, heros, .7, .82, -.31);
+const tunique = mat(0x2d5a6e), tuniqueClair = mat(0x477d8a),
+  bronze = mat(0xc5a171), acier = mat(0xb7d8df), ombreVisage = mat(0x4d3025),
+  cuir = mat(0x293345), bottes = mat(0x171c26), cheveux = mat(0x222029),
+  capeTissu = mat(0x243b59);
+mesh(new THREE.CylinderGeometry(.31, .48, 1.1, 12), tunique, heros, 0, 1.28, 0);
+mesh(new THREE.SphereGeometry(.48, 12, 8), tuniqueClair, heros, 0, 1.69, 0).scale.set(1,.38,.84);
+mesh(new THREE.CylinderGeometry(.42,.43,.12,12), cuir, heros, 0,.91,0);
+for(let i=-1;i<=1;i+=2){
+  mesh(new THREE.CylinderGeometry(.14,.16,.78,9), tunique, heros, i*.25,.45,0);
+  mesh(new THREE.CylinderGeometry(.19,.21,.4,9), bottes, heros,i*.25,.22,-.015);
+  mesh(new THREE.SphereGeometry(.20,10,8), bronze, heros,i*.43,1.67,0).scale.set(1,.7,.9);
+}
+mesh(new THREE.CylinderGeometry(.17,.18,.23,10), materiaux.peau, heros,0,1.83,0);
+mesh(new THREE.SphereGeometry(.32,18,14), materiaux.peau, heros,0,2.13,-.035);
+mesh(new THREE.SphereGeometry(.34,16,12), cheveux, heros,0,2.34,.075).scale.set(1,.45,1.05);
+for(const [x,z] of [[-.12,-.295],[.12,-.295]]){
+  mesh(new THREE.SphereGeometry(.026,8,7), ombreVisage, heros, x,2.16,z);
+}
+const nez=mesh(new THREE.ConeGeometry(.055,.16,8),materiaux.peau,heros,0,2.085,-.33);nez.rotation.x=Math.PI/2;
+const brasGauche=mesh(new THREE.CylinderGeometry(.125,.14,.82,10),tunique,heros,-.52,1.31,0);
+brasGauche.rotation.z=-.12;
+const brasDroit=mesh(new THREE.CylinderGeometry(.125,.14,.82,10),tunique,heros,.52,1.31,0);
+brasDroit.rotation.z=.12;
+mesh(new THREE.SphereGeometry(.13,10,8),cuir,heros,-.56,.86,0);
+mesh(new THREE.SphereGeometry(.13,10,8),cuir,heros,.56,.86,0);
+const capeForme=new THREE.Shape();
+capeForme.moveTo(-.39,0);capeForme.lineTo(.39,0);capeForme.lineTo(.62,-1.45);
+capeForme.quadraticCurveTo(0,-1.64,-.63,-1.44);capeForme.closePath();
+const cape=mesh(new THREE.ShapeGeometry(capeForme), new THREE.MeshStandardMaterial({
+ color:0x274466,side:THREE.DoubleSide,roughness:.93
+}),heros,0,1.72,.34);
+cape.rotation.x=-.07;
+mesh(new THREE.CylinderGeometry(.055,.068,.8,8),cuir,heros,.73,.77,-.32);
+const lame=mesh(new THREE.BoxGeometry(.095,1.06,.045),acier,heros,.76,1.36,-.37);
+mesh(new THREE.ConeGeometry(.14,.27,4),acier,heros,.76,1.97,-.37).rotation.y=Math.PI/4;
+mesh(new THREE.BoxGeometry(.42,.08,.14),bronze,heros,.76,.9,-.37);
+const ombreSol=mesh(new THREE.CircleGeometry(.55,24),new THREE.MeshBasicMaterial({
+ color:0x060d13,transparent:true,opacity:.27,depthWrite:false,side:THREE.DoubleSide
+}),heros,0,.015,0);
+ombreSol.rotation.x=-Math.PI/2;
 scene.add(heros);
 
 // Une animation de saut simple, sans vol.
@@ -168,8 +194,9 @@ function ruine(x,z) {
 function genererForet() {
   region = "foret";
   effacerMonde();
-  scene.background.setHex(0x142a37);
-  scene.fog.color.setHex(0x142a37);
+  scene.background.setHex(0x102b32);
+  scene.fog.color.setHex(0x102b32);
+  scene.fog.density = .028;
   decorSol(0x243b30);
   chemin(0,8,14);
   herbesMagiques();
@@ -213,8 +240,9 @@ function genererDonjon() {
   region = "donjon";
   mortsDonjon = 0;
   effacerMonde();
-  scene.background.setHex(0x171326);
-  scene.fog.color.setHex(0x171326);
+  scene.background.setHex(0x171625);
+  scene.fog.color.setHex(0x171625);
+  scene.fog.density = .023;
   decorSol(0x242637);
   chemin(0,9,16);
   for (let i = 0; i < 14; i++) {
