@@ -214,6 +214,35 @@ function frapper(special = false) {
   if (panneauOuvert || region !== "donjon") return;
   if (special && temps < specialDisponible) return;
   if (!special && temps < actionDisponible) return;
+  if (special && selection === "pasVif") {
+    specialDisponible = temps + 1.3;
+    esquiver();
+    progresserMaitrise(etat, "pasVif", 12);
+    message("Pas vif : esquive améliorée !", 1.2);
+    return;
+  }
+  if (special && selection === "voileProtecteur") {
+    if (etat.magie < 22) { message("Énergie magique insuffisante."); return; }
+    etat.magie -= 22;
+    const rangVoile = etat.competences.voileProtecteur.rang + (etat.alerte ? 1 : 0);
+    invulnerabilite = Math.max(invulnerabilite, 1 + .2 * rangVoile);
+    specialDisponible = temps + 5;
+    progresserMaitrise(etat, "voileProtecteur", 18);
+    message("Voile protecteur activé : barrière temporaire.", 2);
+    return;
+  }
+  if (special && selection === "analyse") {
+    const cibleAnalyse = viserCible(13);
+    specialDisponible = temps + 1.6;
+    if (cibleAnalyse) {
+      progresserMaitrise(etat, "analyse", 15);
+      message("Analyse : Ombre · " + Math.ceil(cibleAnalyse.vie) + "/" +
+        cibleAnalyse.vieMax + " PV · attaque : Griffe d'ombre.", 3.5);
+    } else {
+      message("Analyse : aucune créature à portée.", 1.5);
+    }
+    return;
+  }
   const cout = special ? 24 : 9;
   const rang = etat.competences[selection]?.rang ?? 0;
   const rangAlerte = rang + (etat.alerte ? 1 : 0);
@@ -424,6 +453,7 @@ function actualiser(dt) {
     const bonus = aCompetence(etat, "souffleStable") ? 1.5 : 1;
     etat.endurance = Math.min(100, etat.endurance + dt * 10 * bonus);
   }
+  etat.magie = Math.min(100, etat.magie + dt * 5);
   if (region === "donjon") {
     for (const ennemi of ennemis) {
       const d = distance(heros.position, ennemi.groupe.position);
