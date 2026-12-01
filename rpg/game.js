@@ -135,12 +135,45 @@ function effacerMonde() {
   portail = null;
 }
 
-function decorSol(couleur) {
-  const sol = mesh(new THREE.PlaneGeometry(90, 90), mat(couleur), monde);
-  sol.rotation.x = -Math.PI / 2;
-  sol.position.y = -.05;
+// Textures créées localement : aucun fichier payant ni asset tiers.
+function textureSol(donjon=false) {
+  const toile=document.createElement("canvas");
+  toile.width=256; toile.height=256;
+  const c=toile.getContext("2d");
+  c.fillStyle=donjon?"#444856":"#314f41";
+  c.fillRect(0,0,256,256);
+  let seed=donjon?129:72;
+  const alea=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+  for(let i=0;i<3200;i++){
+    const x=alea()*256,y=alea()*256,r=1+alea()*5;
+    c.fillStyle=donjon
+      ? (alea()>.5?"rgba(150,160,169,.06)":"rgba(9,13,28,.12)")
+      : (alea()>.47?"rgba(128,168,113,.08)":"rgba(4,28,18,.12)");
+    c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  }
+  for(let i=0;i<(donjon?27:90);i++){
+    const x=alea()*256,y=alea()*256;
+    c.strokeStyle=donjon?"#53606c48":"#8ca48355";
+    c.lineWidth=.5;
+    c.beginPath();c.moveTo(x,y);c.lineTo(x+alea()*7,y-alea()*6);c.stroke();
+  }
+  const texture=new THREE.CanvasTexture(toile);
+  texture.wrapS=THREE.RepeatWrapping;texture.wrapT=THREE.RepeatWrapping;
+  texture.repeat.set(13,13);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  return texture;
 }
-
+function decorSol(couleur) {
+  const donjon=region==="donjon";
+  const matiere=new THREE.MeshStandardMaterial({
+    color:donjon?0x8d8ca0:0xc2dcc9,
+    roughness:1,map:textureSol(donjon)
+  });
+  const sol=mesh(new THREE.PlaneGeometry(90,90),matiere,monde);
+  sol.rotation.x=-Math.PI/2;
+  sol.position.y=-.06;
+}
 function creerPortail(x, z, actif = true) {
   const groupe = new THREE.Group();
   groupe.position.set(x, 0, z);
@@ -155,16 +188,39 @@ function creerPortail(x, z, actif = true) {
   return groupe;
 }
 
-function arbre(x, z, echelle) {
-  const arbreG = new THREE.Group();
-  arbreG.position.set(x, 0, z);
-  arbreG.scale.setScalar(echelle);
-  monde.add(arbreG);
-  mesh(new THREE.CylinderGeometry(.17, .24, 2.7, 6), materiaux.tronc, arbreG, 0, 1.35, 0);
-  mesh(new THREE.ConeGeometry(1.1, 3.2, 7), materiaux.feuillage, arbreG, 0, 3.55, 0);
-  mesh(new THREE.ConeGeometry(.8, 2.2, 7), materiaux.feuillage, arbreG, 0, 5, 0);
+const feuillageClair=mat(0x39765d), feuillageMoyen=mat(0x215b4c),
+  feuillageFonce=mat(0x143e37),mousse=mat(0x315e41);
+function arbre(x,z,echelle){
+  const g=new THREE.Group();
+  g.position.set(x,0,z);g.scale.setScalar(echelle);monde.add(g);
+  const orient=(x+z)*.11;
+  g.rotation.y=orient;
+  const tronc=mesh(new THREE.CylinderGeometry(.25,.37,4.0,9),materiaux.tronc,g,0,2,0);
+  tronc.rotation.z=Math.sin(x*.71)*.05;
+  for(let i=0;i<3;i++){
+    const angle=i*Math.PI*2/3+.5;
+    const branche=mesh(new THREE.CylinderGeometry(.07,.14,2.1,7),materiaux.tronc,g,
+      Math.cos(angle)*.55,3.8,Math.sin(angle)*.55);
+    branche.rotation.z=Math.cos(angle)*.53; branche.rotation.x=-Math.sin(angle)*.53;
+  }
+  const couronne=[
+    [0,5.25,0,1.9,1.45,1.65],
+    [-1.25,4.7,.1,1.36,1.1,1.26],
+    [1.32,4.9,.15,1.35,1.15,1.28],
+    [.15,5.0,-1.2,1.32,1.24,1.3],
+    [0,6.26,.2,1.16,.85,1.15]
+  ];
+  couronne.forEach(([a,b,c,ex,ey,ez],i)=>{
+    const boule=mesh(new THREE.IcosahedronGeometry(1,1),[feuillageFonce,feuillageMoyen,feuillageClair][(i+Math.abs(Math.floor(x)))%3],g,a,b,c);
+    boule.scale.set(ex,ey,ez);
+  });
+  for(let i=0;i<3;i++){
+    const a=i*2.1;
+    const racine=mesh(new THREE.CylinderGeometry(.035,.12,.95,6),materiaux.tronc,g,
+      Math.cos(a)*.3,.23,Math.sin(a)*.3);
+    racine.rotation.z=Math.cos(a)*.83;racine.rotation.x=-Math.sin(a)*.83;
+  }
 }
-
 // Dalles, herbes et ruines procédurales : formes 3D sans ressources externes.
 function chemin(x0, z0, longueur) {
   const marche = mat(0x625f58);
@@ -176,13 +232,39 @@ function chemin(x0, z0, longueur) {
   }
 }
 function herbesMagiques() {
-  const verts = [mat(0x357453),mat(0x477f64),mat(0x2d5947)];
-  for(let i=0;i<100;i++){
-    const x=Math.sin(i*53.7)*25, z=Math.cos(i*31.2)*24;
-    if(Math.abs(x)<2.2 && z>-14 && z<10)continue;
-    const brin=mesh(new THREE.ConeGeometry(.12,.6+(i%5)*.11,4),verts[i%3],monde,x,.27,z);
-    brin.rotation.z = Math.sin(i*2.7)*.4;
+  const verts=[mat(0x4e8668),mat(0x38694f),mat(0x66866b)];
+  const forme=new THREE.BufferGeometry();
+  forme.setAttribute("position",new THREE.Float32BufferAttribute([
+    -.1,0,0, .0,.55,0, .09,0,0,
+    0,0,-.09,0,.42,0,0,0,.09
+  ],3));
+  forme.computeVertexNormals();
+  for(let k=0;k<3;k++){
+    const inst=new THREE.InstancedMesh(forme,new THREE.MeshStandardMaterial({
+      color:[0x426b4c,0x557c56,0x618666][k],side:THREE.DoubleSide,roughness:1
+    }),115);
+    const dummy=new THREE.Object3D();
+    for(let i=0;i<115;i++){
+      const n=k*115+i, x=Math.sin(n*53.7)*26, z=Math.cos(n*31.2)*26;
+      dummy.position.set(x,0,z);
+      dummy.rotation.y=(n*.73)%6.28;
+      dummy.scale.setScalar(.6+(n%7)*.14);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i,dummy.matrix);
+    }
+    monde.add(inst);
   }
+  // Étincelles magiques, discrètes et sans lumière dynamique.
+  const positions=[];
+  for(let i=0;i<65;i++)positions.push(
+    Math.sin(i*17.73)*17,1.5+(i%11)*.4,Math.cos(i*24.11)*17);
+  const geom=new THREE.BufferGeometry();
+  geom.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+  const particles=new THREE.Points(geom,new THREE.PointsMaterial({
+    size:.11,color:0xbfe9b6,transparent:true,opacity:.66,depthWrite:false,
+    blending:THREE.AdditiveBlending,sizeAttenuation:true
+  }));
+  monde.add(particles);
 }
 function ruine(x,z) {
   const g=new THREE.Group(); g.position.set(x,0,z); monde.add(g);
@@ -201,11 +283,11 @@ function genererForet() {
   chemin(0,8,14);
   herbesMagiques();
   ruine(0,-11);
-  for (let i = 0; i < 53; i++) {
+  for (let i = 0; i < 35; i++) {
     const x = Math.sin(i * 19.3) * 23;
     const z = Math.cos(i * 13.7) * 24;
     if (Math.abs(x) < 3.5 && z > -16 && z < 12) continue;
-    arbre(x, z, .65 + (i % 7) * .09);
+    arbre(x, z, .70 + (i % 7) * .08);
   }
   for (let i = 0; i < 12; i++) {
     const x = Math.sin(i * 9.8) * 17;
