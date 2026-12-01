@@ -401,8 +401,8 @@ canvas.addEventListener("pointerup", relacherCamera);
 canvas.addEventListener("pointercancel", relacherCamera);
 
 const assoc = {
-  KeyW: "avant", ArrowUp: "avant", KeyS: "arriere", ArrowDown: "arriere",
-  KeyA: "gauche", ArrowLeft: "gauche", KeyD: "droite", ArrowRight: "droite"
+  KeyW: "avant", KeyZ: "avant", ArrowUp: "avant", KeyS: "arriere", ArrowDown: "arriere",
+  KeyA: "gauche", KeyQ: "gauche", ArrowLeft: "gauche", KeyD: "droite", ArrowRight: "droite"
 };
 window.addEventListener("keydown", e => {
   if (assoc[e.code]) { touches[assoc[e.code]] = true; e.preventDefault(); }
@@ -411,7 +411,7 @@ window.addEventListener("keydown", e => {
   if (e.code === "KeyK") frapper(true);
   if (e.code === "Space") { e.preventDefault(); esquiver(); }
   if (e.code === "KeyE") interagir();
-  if (e.code === "KeyQ") sauter();
+  if (e.code === "KeyR") sauter();
   if (e.code === "Tab") { e.preventDefault(); afficherStatut(!panneauOuvert); }
 });
 window.addEventListener("keyup", e => {
