@@ -46,3 +46,11 @@ Les rangs, seuils, dégâts, taux d'obtention et noms des techniques non encore 
 Dans le dossier `rpg`, exécuter `npm test` (Node.js) pour les tests du moteur indépendant de Three.js.
 
 Fichiers : `index.html`, `style.css`, `game.js`, `systems.js`, `systems.test.mjs`, `package.json`.
+
+## Mode immersif et modèles de personnage
+
+La branche `chatgpt/rpg-jeu-immersif` supprime du champ de vision les textes permanents, les panneaux de site, les titres et les grosses commandes de page. Le jeu garde seulement le joystick tactile, quatre actions, deux jauges et un bouton de statut. Le menu de statut reste volontairement accessible à la demande : il fait partie du monde du jeu.
+
+Le prototype utilise maintenant des **modèles 3D GLB de personnages** à la place des avatars géométriques de secours : `Knight.glb` pour le joueur et `Skeleton_Minion.glb` pour les Ombres. Les modèles viennent de **KayKit Adventurers / KayKit Skeletons**, par Kay Lousberg, sous licence **CC0 1.0**, avec provenance vérifiable dans [PROVENANCE.md](https://github.com/euuuuuuan/hollowmere-public/blob/main/public/models/char/PROVENANCE.md). Ils sont chargés à la demande par le navigateur ; l'ancienne silhouette simplifiée reste une solution de repli quand la connexion ou les téléchargements d'assets échouent.
+
+**Important :** ce prototype continue à fonctionner dans Safari avec Three.js et à charger les modèles depuis un CDN public. « Ne plus ressembler à un site » signifie supprimer l'habillage web de l'interface, pas rendre le projet entièrement hors-ligne. Pour un vrai jeu natif iOS, il faudrait changer ensuite de moteur et de chaîne de distribution. Ce build est encore un prototype stylisé, pas une production 3D réaliste.
