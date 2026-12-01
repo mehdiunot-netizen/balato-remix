@@ -53,3 +53,5 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
 #aide strong{color:#e4efff}
 @media (max-width:660px){#hud{gap:6px}.identite{min-width:115px}.identite strong{font-size:12px}.jauges{max-width:135px}#alerte{font-size:9px;max-width:127px;padding:5px}#objectif{top:103px;max-width:60vw;font-size:10px}#aide{display:none}#actions{grid-template-columns:repeat(2,82px);gap:6px}.boutonAction{height:52px;font-size:11px}#pad{width:115px;height:115px;bottom:24px;left:15px}}
 @media (orientation:portrait){#objectif{top:140px}#actions{bottom:42px}#pad{bottom:45px}#hud{flex-wrap:wrap}}
+
+#saut{grid-column:1;grid-row:3;background:linear-gradient(130deg,#6a6147,#9e884c)}
