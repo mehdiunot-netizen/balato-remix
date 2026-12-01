@@ -71,3 +71,39 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
 .panneauTitre h1{font-family:Georgia,serif;color:#e7cca0}
 .sousTitre{color:#d7b783}
 @media (max-width:660px){.identite strong{font-size:12px}#objectif{max-width:60vw}}
+
+
+/* Mode jeu immersif : aucune barre de site ni panneau permanent.
+   Seuls les contrôles tactiles et des jauges compactes restent visibles. */
+#objectif,#aide,#zone,#run,#niveau{display:none!important}
+#hud{top:max(env(safe-area-inset-top),8px);left:max(env(safe-area-inset-left),10px);right:max(env(safe-area-inset-right),10px);justify-content:flex-start;align-items:flex-start;gap:8px}
+.identite{min-width:0;order:2}
+#statutBouton{margin:0;padding:0;width:38px;height:38px;display:grid;place-items:center;font-size:28px;line-height:1;background:#0b141f4d;color:#e5ecee;border:1px solid #d5dac66d;border-radius:50%;box-shadow:0 2px 6px #0006;backdrop-filter:blur(2px)}
+.jauges{min-width:0;width:140px;flex:none;order:1;border:0;background:#06131b5c;border-radius:9px;padding:7px 8px;box-shadow:none;backdrop-filter:blur(4px)}
+.jauge{height:8px;background:#0006;border:0;margin-bottom:5px}
+.jauges small{display:none}
+#alerte{order:3;max-width:180px;background:#41112188;border:1px solid #ed8f9c66;font-size:10px;padding:7px;box-shadow:none;border-radius:7px;backdrop-filter:blur(3px)}
+#notification{top:22%;background:transparent;box-shadow:none;border:0;border-radius:0;color:#e4e6d9;padding:0;font:600 13px system-ui;letter-spacing:.025em;text-shadow:0 2px 6px #000,0 0 10px #000;max-width:68vw}
+#pad{width:125px;height:125px;background:#09151f24;border:1px solid #dce5e748;box-shadow:none}
+#pad:before,#pad:after{display:none}
+#stick{width:52px;height:52px;background:#a6bac450;border:1px solid #f1f8f977;box-shadow:none}
+#actions{grid-template-columns:repeat(2,62px);gap:10px}
+.boutonAction{height:62px;width:62px;border-radius:50%;font-size:27px;font-weight:600;letter-spacing:0;border:1.5px solid #f2f5ef66;background:#0b101a55;box-shadow:none;backdrop-filter:blur(3px)}
+#attaque,#pouvoir,#esquive,#saut{background:#121c285c!important}
+#attaque{border-color:#f1d8be83}
+#pouvoir{border-color:#a9b5fa9c}
+#esquive{border-color:#a4e9dcb5;grid-column:2}
+#saut{border-color:#d6d3ad93;grid-column:1;grid-row:3}
+.boutonEntree{grid-column:1/3;justify-self:center;width:58px;height:58px;padding:0;border-radius:50%;font-size:36px;border:1.5px solid #bca3ffbe;background:#402b765f;box-shadow:0 0 16px #563dd66b}
+#nomPouvoir[hidden],#pouvoir small[hidden]{display:none!important}
+#panneau{background:#030d16ee}
+#panneau .panneauInterne{border:1px solid #c4c9c363;border-radius:9px;background:#101d29f7;box-shadow:0 12px 30px #0009}
+#panneau .panneauTitre h1{font-size:16px;letter-spacing:.11em}
+#panneau button{touch-action:manipulation}
+@media (max-width:660px){
+  #pad{width:112px;height:112px;left:15px;bottom:max(20px,env(safe-area-inset-bottom))}
+  #actions{grid-template-columns:repeat(2,55px);gap:9px;right:max(12px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom))}
+  .boutonAction{height:55px;width:55px;font-size:26px}
+  .boutonEntree{width:53px;height:53px}
+  .jauges{width:116px}
+}
