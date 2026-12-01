@@ -20,9 +20,9 @@ Cette branche **ne modifie pas** les autres jeux du dépôt. Le nouveau projet s
 
 Ce sont des modules JavaScript : l'ouverture du fichier local depuis l'app Fichiers ne suffit pas toujours. Il faut héberger la branche sur un serveur HTTPS, par exemple via **GitHub Pages**.
 
-Sur GitHub : Settings > Pages > Deploy from a branch > sélectionner \`chatgpt/rpg-fantasy-prototype\` et le dossier \`/(root)\` > Save. Après publication, la scène se trouve normalement à :
+Sur GitHub : Settings > Pages > Deploy from a branch > sélectionner `chatgpt/rpg-fantasy-prototype` et le dossier `/(root)` > Save. Après publication, la scène se trouve normalement à :
 
-\`https://mehdiunot-netizen.github.io/balato-remix/rpg/\`
+`https://mehdiunot-netizen.github.io/balato-remix/rpg/`
 
 **Attention : cette URL n'est pas annoncée comme active tant que GitHub Pages n'a pas été configuré et déployé.**
 
@@ -43,6 +43,6 @@ Les rangs, seuils, dégâts, taux d'obtention et noms des techniques non encore 
 
 ## Vérification des règles
 
-Dans le dossier \`rpg\`, exécuter \`npm test\` (Node.js) pour les tests du moteur indépendant de Three.js.
+Dans le dossier `rpg`, exécuter `npm test` (Node.js) pour les tests du moteur indépendant de Three.js.
 
-Fichiers : \`index.html\`, \`style.css\`, \`game.js\`, \`systems.js\`, \`systems.test.mjs\`, \`package.json\`.
+Fichiers : `index.html`, `style.css`, `game.js`, `systems.js`, `systems.test.mjs`, `package.json`.
