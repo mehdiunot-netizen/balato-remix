@@ -67,7 +67,28 @@ mesh(new THREE.SphereGeometry(.31, 10, 8), materiaux.peau, heros, 0, 2.0, 0);
 boite(.85, .95, .15, materiaux.cape, heros, 0, 1.05, .34);
 boite(.12, 1.25, .12, mat(0xc8d7e9), heros, .65, 1.05, -.22);
 const lame = boite(.17, 1.0, .13, mat(0xe8ecf1), heros, .7, 1.38, -.4);
+// Silhouette plus lisible : bras, jambes, épaules, cheveux et fourreau.
+const cuir = mat(0x243b52), bottes = mat(0x161a28), cheveux = mat(0x24212a);
+const brasGauche = mesh(new THREE.CylinderGeometry(.13,.15,.93,8), materiaux.heros, heros, -.52, 1.18, 0);
+brasGauche.rotation.z = -.18;
+const brasDroit = mesh(new THREE.CylinderGeometry(.13,.15,.95,8), materiaux.heros, heros, .53, 1.18, 0);
+brasDroit.rotation.z = .2;
+mesh(new THREE.CylinderGeometry(.19,.2,.77,8), bottes, heros, -.22, .36, 0);
+mesh(new THREE.CylinderGeometry(.19,.2,.77,8), bottes, heros, .22, .36, 0);
+mesh(new THREE.SphereGeometry(.32,12,10), cheveux, heros, 0, 2.19, .13);
+mesh(new THREE.SphereGeometry(.035,8,7), cuir, heros, -.11, 2.02, -.285);
+mesh(new THREE.SphereGeometry(.035,8,7), cuir, heros, .11, 2.02, -.285);
+mesh(new THREE.CylinderGeometry(.09,.1,.5,7), cuir, heros, .7, .82, -.31);
 scene.add(heros);
+
+// Une animation de saut simple, sans vol.
+let vitesseVerticale = 0;
+let mouvementCourse = 0;
+function sauter() {
+  if (panneauOuvert || heros.position.y > .025) return;
+  vitesseVerticale = 6.8;
+  message("Saut", .6);
+}
 
 function message(texte, secondes = 3.8) {
   const zone = document.querySelector("#notification");
@@ -118,12 +139,41 @@ function arbre(x, z, echelle) {
   mesh(new THREE.ConeGeometry(.8, 2.2, 7), materiaux.feuillage, arbreG, 0, 5, 0);
 }
 
+// Dalles, herbes et ruines procédurales : formes 3D sans ressources externes.
+function chemin(x0, z0, longueur) {
+  const marche = mat(0x625f58);
+  for (let i=0;i<longueur;i++) {
+    const x = x0 + Math.sin(i*3.4)*.35;
+    const z = z0-i*1.35;
+    const dalle = boite(.6+(i%3)*.35,.08,.8,marche,monde,x,.02,z);
+    dalle.rotation.y = Math.sin(i*1.8)*.16;
+  }
+}
+function herbesMagiques() {
+  const verts = [mat(0x357453),mat(0x477f64),mat(0x2d5947)];
+  for(let i=0;i<100;i++){
+    const x=Math.sin(i*53.7)*25, z=Math.cos(i*31.2)*24;
+    if(Math.abs(x)<2.2 && z>-14 && z<10)continue;
+    const brin=mesh(new THREE.ConeGeometry(.12,.6+(i%5)*.11,4),verts[i%3],monde,x,.27,z);
+    brin.rotation.z = Math.sin(i*2.7)*.4;
+  }
+}
+function ruine(x,z) {
+  const g=new THREE.Group(); g.position.set(x,0,z); monde.add(g);
+  boite(.85,2.4,.85,materiaux.pierre,g,-1.7,1.2,0);
+  boite(.85,2.4,.85,materiaux.pierre,g,1.7,1.2,0);
+  boite(4.2,.65,.85,materiaux.pierre,g,0,2.4,0);
+  mesh(new THREE.OctahedronGeometry(.27),materiaux.cristal,g,0,3.2,0);
+}
 function genererForet() {
   region = "foret";
   effacerMonde();
   scene.background.setHex(0x142a37);
   scene.fog.color.setHex(0x142a37);
   decorSol(0x243b30);
+  chemin(0,8,14);
+  herbesMagiques();
+  ruine(0,-11);
   for (let i = 0; i < 53; i++) {
     const x = Math.sin(i * 19.3) * 23;
     const z = Math.cos(i * 13.7) * 24;
@@ -137,6 +187,11 @@ function genererForet() {
     mesh(new THREE.DodecahedronGeometry(.4 + .11 * (i % 3)), materiaux.rocher, monde, x, .26, z);
   }
   portail = creerPortail(0, -11);
+  for(let i=0;i<12;i++){
+    const a=i/12*Math.PI*2;
+    mesh(new THREE.DodecahedronGeometry(.3),materiaux.cristal,monde,
+      Math.cos(a)*3.2,.25, -11+Math.sin(a)*3.2);
+  }
   heros.position.set(0, 0, 6);
   heros.rotation.y = 0;
   message("La forêt. Approche du portail violet puis touche ENTRER.");
@@ -161,6 +216,7 @@ function genererDonjon() {
   scene.background.setHex(0x171326);
   scene.fog.color.setHex(0x171326);
   decorSol(0x242637);
+  chemin(0,9,16);
   for (let i = 0; i < 14; i++) {
     const x = i % 2 ? -13 : 13;
     const z = -16 + Math.floor(i / 2) * 5;
@@ -355,6 +411,7 @@ window.addEventListener("keydown", e => {
   if (e.code === "KeyK") frapper(true);
   if (e.code === "Space") { e.preventDefault(); esquiver(); }
   if (e.code === "KeyE") interagir();
+  if (e.code === "KeyQ") sauter();
   if (e.code === "Tab") { e.preventDefault(); afficherStatut(!panneauOuvert); }
 });
 window.addEventListener("keyup", e => {
@@ -364,6 +421,8 @@ window.addEventListener("keyup", e => {
 document.querySelector("#attaque").addEventListener("pointerdown", e => { e.preventDefault(); frapper(); });
 document.querySelector("#pouvoir").addEventListener("pointerdown", e => { e.preventDefault(); frapper(true); });
 document.querySelector("#esquive").addEventListener("pointerdown", e => { e.preventDefault(); esquiver(); });
+const boutonSaut = document.querySelector("#saut");
+if (boutonSaut) boutonSaut.addEventListener("pointerdown", e => { e.preventDefault(); sauter(); });
 document.querySelector("#entrer").addEventListener("pointerdown", e => { e.preventDefault(); interagir(); });
 document.querySelector("#statutBouton").addEventListener("click", () => afficherStatut(!panneauOuvert));
 document.querySelector("#fermer").addEventListener("click", () => afficherStatut(false));
@@ -441,6 +500,12 @@ function actualiser(dt) {
   const dx = (x * Math.cos(cameraAngle) - y * Math.sin(cameraAngle)) / l;
   const dz = (-x * Math.sin(cameraAngle) - y * Math.cos(cameraAngle)) / l;
   const vitesse = roulade ? 13 : 5;
+  heros.position.y = Math.max(0, heros.position.y + vitesseVerticale * dt);
+  vitesseVerticale -= 17 * dt;
+  if (heros.position.y <= 0) { heros.position.y = 0; vitesseVerticale = Math.max(0, vitesseVerticale); }
+  mouvementCourse += Math.hypot(dx,dz)*dt*11;
+  brasGauche.rotation.x = Math.sin(mouvementCourse)*.24;
+  brasDroit.rotation.x = -Math.sin(mouvementCourse)*.22;
   heros.position.x = limite(heros.position.x + dx * vitesse * dt, -16, 16);
   heros.position.z = limite(heros.position.z + dz * vitesse * dt, -18, 19);
   if (Math.hypot(dx, dz) > .05) {
