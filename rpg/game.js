@@ -107,6 +107,91 @@ const ombreSol=mesh(new THREE.CircleGeometry(.55,24),new THREE.MeshBasicMaterial
 ombreSol.rotation.x=-Math.PI/2;
 scene.add(heros);
 
+// Les géométries primitives ci-dessus servent uniquement de secours si les modèles libres ne chargent pas.
+let modeleChevalier=null, modeleSquelette=null, copierRig=null;
+let animationHero=null, actionsHero={}, actionHeroActive=null, tempsCourse=0;
+function preparerAnimation(objet,animations,estHero){
+  if(!animations?.length)return null;
+  const mixer=new THREE.AnimationMixer(objet);
+  const chercher=(expressions)=>animations.find(c=>expressions.some(re=>re.test(c.name)));
+  const idle=chercher([/idle/i,/breathing/i,/stand/i])||animations[0];
+  const walk=chercher([/walk/i,/run/i,/jog/i])||idle;
+  const attack=chercher([/attack/i,/slash/i,/strike/i,/melee/i]);
+  const actions={idle:mixer.clipAction(idle),walk:mixer.clipAction(walk),attack:attack?mixer.clipAction(attack):null};
+  if(actions.attack){actions.attack.setLoop(THREE.LoopOnce,1);actions.attack.clampWhenFinished=true;}
+  actions.idle.play();
+  if(estHero){animationHero=mixer;actionsHero=actions;actionHeroActive=actions.idle;}
+  return {mixer,actions,current:actions.idle};
+}
+function changerAction(next){
+  if(!next||!actionHeroActive||next===actionHeroActive)return;
+  next.reset().play();
+  next.crossFadeFrom(actionHeroActive,.2,false);
+  actionHeroActive=next;
+}
+function installerModele(parent,asset,taille,estHero=false){
+  if(!asset||!copierRig||parent.userData.modeleInstalle)return null;
+  const objet=copierRig(asset.scene);
+  objet.traverse(o=>{
+    if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}
+    if(o.geometry)o.userData.geometryPartagee=true;
+  });
+  const boite=new THREE.Box3().setFromObject(objet);
+  const hauteur=Math.max(.2,boite.max.y-boite.min.y);
+  objet.scale.multiplyScalar(taille/hauteur);
+  const mesure=new THREE.Box3().setFromObject(objet);
+  objet.position.x-= (mesure.min.x+mesure.max.x)*.5;
+  objet.position.y-= mesure.min.y;
+  objet.position.z-= (mesure.min.z+mesure.max.z)*.5;
+  objet.rotation.y=Math.PI;
+  for(const ancien of [...parent.children])ancien.visible=false;
+  parent.add(objet);
+  parent.userData.modeleInstalle=true;
+  return preparerAnimation(objet,asset.animations,estHero);
+}
+function installerSquelette(ennemi){
+  if(!modeleSquelette||!ennemi||ennemi.groupe.userData.modeleInstalle)return;
+  ennemi.animation=installerModele(ennemi.groupe,modeleSquelette,2.4);
+}
+async function chargerModelesLibres(){
+  // CC0 : KayKit Adventurers/Skeletons, source citée dans le README du projet.
+  try{
+    const [{GLTFLoader},{clone}]=await Promise.all([
+      import("three/addons/loaders/GLTFLoader.js"),
+      import("three/addons/utils/SkeletonUtils.js")
+    ]);
+    copierRig=clone;
+    const chargeur=new GLTFLoader();
+    function charger(filename){
+      const chemins=[
+        "https://cdn.jsdelivr.net/gh/euuuuuuan/hollowmere-public@main/public/models/char/"+filename,
+        "https://raw.githubusercontent.com/euuuuuuan/hollowmere-public/main/public/models/char/"+filename
+      ];
+      const essayer=(index)=>new Promise((resolve,reject)=>{
+        chargeur.load(chemins[index],resolve,undefined,err=>{
+          if(index+1<chemins.length)essayer(index+1).then(resolve,reject);
+          else reject(err);
+        });
+      });
+      return essayer(0);
+    }
+    const results=await Promise.allSettled([
+      charger("Knight.glb"),charger("Skeleton_Minion.glb")
+    ]);
+    if(results[0].status==="fulfilled"){
+      modeleChevalier=results[0].value;
+      installerModele(heros,modeleChevalier,2.35,true);
+    }
+    if(results[1].status==="fulfilled"){
+      modeleSquelette=results[1].value;
+      for(const ennemi of ennemis)installerSquelette(ennemi);
+    }
+    if(results.some(res=>res.status==="rejected")){
+      console.warn("Certains modèles n'ont pas chargé : personnages simplifiés conservés.");
+    }
+  }catch(err){console.warn("Modèles GLB indisponibles : secours procédural",err);}
+}
+
 // Une animation de saut simple, sans vol.
 let vitesseVerticale = 0;
 let mouvementCourse = 0;
@@ -128,7 +213,7 @@ function effacerMonde() {
     const objet = monde.children[0];
     monde.remove(objet);
     objet.traverse(element => {
-      if (element.geometry) element.geometry.dispose();
+      if (element.geometry && !element.userData.geometryPartagee) element.geometry.dispose();
     });
   }
   ennemis = [];
@@ -370,6 +455,7 @@ function creerOmbre(x,z) {
   fil.rotation.x=-Math.PI/2;
   const ennemi={groupe,vie:52,vieMax:52,attaque:1.2,vitesse:1.35,puissance:"griffeOmbre"};
   ennemis.push(ennemi);
+  installerSquelette(ennemi);
 }
 
 function genererDonjon() {
@@ -492,6 +578,12 @@ function frapper(special = false) {
   etat.endurance = Math.max(0, etat.endurance - cout);
   dernierCoup = temps;
   animationAttaque = .22;
+  if(actionsHero.attack){
+    const action=actionsHero.attack;
+    action.reset().play();
+    action.crossFadeFrom(actionHeroActive,.1,false);
+    actionHeroActive=action;
+  }
   actionDisponible = temps + (special ? .55 : .32);
   if (special) specialDisponible = temps + 1.9;
   const cible = viserCible(special ? 3.6 : 2.8);
@@ -693,8 +785,12 @@ function actualiser(dt) {
   brasDroit.rotation.x = -Math.sin(mouvementCourse)*.22;
   heros.position.x = limite(heros.position.x + dx * vitesse * dt, -16, 16);
   heros.position.z = limite(heros.position.z + dz * vitesse * dt, -18, 19);
-  if (Math.hypot(dx, dz) > .05) {
-    heros.rotation.y = Math.atan2(-dx, -dz);
+  const bouge=Math.hypot(dx,dz)>.05;
+  if(bouge){
+    heros.rotation.y=Math.atan2(-dx,-dz);
+  }
+  if(animationHero && !animationAttaque){
+    changerAction(bouge?actionsHero.walk:actionsHero.idle);
   }
   lame.rotation.z = animationAttaque ? Math.sin(animationAttaque * 23) * 1.3 : 0;
 
@@ -732,6 +828,8 @@ function actualiser(dt) {
 }
 
 function afficher(dt) {
+  if(animationHero)animationHero.update(dt);
+  for(const e of ennemis)if(e.animation?.mixer)e.animation.mixer.update(dt);
   const hauteur = 3.6;
   const recul = 8.5;
   const cible = new THREE.Vector3(
@@ -771,5 +869,6 @@ window.addEventListener("resize", () => {
 camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 genererForet();
+chargerModelesLibres();
 miseAJourInterface();
 boucle();
