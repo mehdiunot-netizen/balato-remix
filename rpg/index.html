@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101c29">
+  <title>RPG fantasy — Prototype 3D</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="scene" aria-label="Scène 3D du RPG"></canvas>
+
+  <header id="hud">
+    <div class="identite">
+      <strong id="zone">Forêt des premiers pas</strong>
+      <span id="run">RUN 2 · 10 ans</span>
+      <span id="niveau">Niv. 1</span>
+      <button id="statutBouton" aria-label="Ouvrir la fenêtre de statut">STATUT</button>
+    </div>
+    <div class="jauges">
+      <div class="jauge"><span class="jaugeValeur vie" id="vie"></span></div>
+      <div class="jauge"><span class="jaugeValeur endurance" id="endurance"></span></div>
+      <small><span id="santeTexte">100/100</span> PV · Endurance</small>
+    </div>
+    <div id="alerte" hidden>⚠ INSTINCT DE SURVIE : +1 RANG</div>
+  </header>
+
+  <div id="objectif">Rejoindre le portail</div>
+  <div id="notification" role="status" aria-live="polite"></div>
+
+  <div id="interfaceMobile">
+    <div id="pad" aria-label="Joystick de déplacement">
+      <div id="stick"></div>
+    </div>
+    <div id="actions">
+      <button id="entrer" class="boutonEntree" hidden>ENTRER</button>
+      <button id="attaque" class="boutonAction">ATTAQUER</button>
+      <button id="pouvoir" class="boutonAction pouvoir"><span id="nomPouvoir">Frappe concentrée</span><small>Rang <span id="rang">E</span></small></button>
+      <button id="esquive" class="boutonAction esquive">ESQUIVE</button>
+    </div>
+  </div>
+
+  <section id="panneau" aria-label="Fenêtre de statut" hidden>
+    <div class="panneauInterne">
+      <div class="panneauTitre">
+        <h1>FENÊTRE DE STATUT</h1>
+        <button id="fermer" aria-label="Fermer">✕</button>
+      </div>
+      <p id="identite">RUN 2 · 10 ans · Niveau 1</p>
+      <p class="sousTitre">STATISTIQUES</p>
+      <div id="listeStats"></div>
+      <p class="sousTitre">COMPÉTENCES ACQUISES</p>
+      <p class="aide">Sélectionne une compétence active pour l'utiliser avec le bouton POUVOIR.</p>
+      <div id="listePouvoirs"></div>
+      <p id="regle"></p>
+      <p class="aide">Les pouvoirs des monstres peuvent être appris par des épreuves. Les rangs récupérés après une mort peuvent changer.</p>
+    </div>
+  </section>
+
+  <aside id="aide">
+    <strong>Prototype jouable · 3D</strong>
+    <span>Téléphone : joystick à gauche, actions à droite, glisse sur l'écran pour tourner la caméra.</span>
+    <span>Clavier : ZQSD / WASD ou flèches · J attaque · K pouvoir · E entrer · Espace esquive · Tab statut.</span>
+  </aside>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
