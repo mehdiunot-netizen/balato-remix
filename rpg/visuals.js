@@ -263,5 +263,9 @@ export function createVisualWorld(THREE, scene) {
     if(pond?.material?.uniforms)pond.material.uniforms.t.value=time;
     if(glow)glow.intensity=(region==="foret"?5.2:3)+Math.sin(time*2.4)*.7;
   }
-  return {rebuild,update};
+  function show(visible){
+    visual.visible=visible;
+    sky.visible=visible;
+  }
+  return {rebuild,update,show};
 }
