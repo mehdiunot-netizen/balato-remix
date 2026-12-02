@@ -11,6 +11,7 @@ export function initialiserHistoire() {
     evenements:{foret:false,princesseRencontree:false,tour:false,regardDivin:false,mereSait:false},
     rencontres:{vaelthar:0,princesse:0},
     mortsObservees:0,
+    viesPartageesPrincesse:0,
     donjonsTermines:0,
     chroniques:[]
   };
@@ -129,6 +130,12 @@ export function createStorySystem(config={}) {
       const li=document.createElement("li");li.textContent="Vie "+entry.vie+" · "+entry.texte;list.append(li);
     }
     target.append(list);
+    const revivre=document.createElement("button");
+    revivre.className="recitOption";
+    revivre.type="button";
+    revivre.textContent="Revoir le souvenir de la première mort";
+    revivre.addEventListener("click",revoirPremiereVie);
+    target.append(revivre);
     journal.hidden=false;
     journalOpen=true;
   }
@@ -200,8 +207,22 @@ export function createStorySystem(config={}) {
       ]);
   }
   function retourTemporel(run){
+    // Historical memories remain; people of the new timeline have not
+    // personally met the hero yet. Their trust must be earned again.
+    const relationPrincesse=state.relations.princesse;
+    const princesseConnue=state.evenements.princesseRencontree;
+    if(princesseConnue&&relationPrincesse>=3){
+      state.viesPartageesPrincesse=(state.viesPartageesPrincesse||0)+1;
+    }
+    state.artefacts.coeurForet="inconnu";
+    state.evenements.foret=false;
+    state.evenements.princesseRencontree=false;
+    state.relations.vaelthar=0;
+    state.relations.princesse=0;
+    state.choix.coeur=null;
+    state.choix.princesse=null;
     state.mortsObservees=Math.max(state.mortsObservees,run-1);
-    noter("Retour temporel, vie "+run+" : les souvenirs persistent, les pouvoirs doivent être retrouvés.");
+    noter("Retour temporel, vie "+run+" : le monde oublie le héros, mais pas ses souvenirs.");
     if(run>=5&&!state.evenements.regardDivin){
       modifier(s=>s.evenements.regardDivin=true);
       show("ENTRE LES VIES","UNE VOIX INCONNUE",
@@ -290,6 +311,18 @@ export function createStorySystem(config={}) {
     if(!state.evenements.foret){entrerMondeElfique();return;}
     if(!state.evenements.princesseRencontree){
       modifier(s=>{s.evenements.princesseRencontree=true;s.rencontres.princesse+=1;});
+      if(state.viesPartageesPrincesse>=2){
+        show("UN SOUVENIR QUI N'APPARTIENT PAS À CETTE VIE","LA PRINCESSE ELFIQUE",
+          "La princesse s'arrête devant toi, troublée. « Je ne t'ai jamais rencontré... et pourtant je me souviens de quelques instants que nous n'avons pas encore vécus. Tu es déjà revenu, n'est-ce pas ? » Seules les vies que vous avez réellement partagées semblent lui revenir.",
+          [{label:"Lui raconter ce qu'elle a traversé avec toi",action:()=>{
+            modifier(s=>{s.relations.princesse+=3;s.choix.princesse="souvenirs partagés";});
+            noter("La princesse a retrouvé des fragments de vos vies partagées.");
+          }},{label:"Préserver ses souvenirs fragiles",action:()=>{
+            modifier(s=>{s.relations.princesse+=1;s.choix.princesse="discrétion";});
+            noter("Le héros a choisi de ne pas bouleverser les souvenirs de la princesse.");
+          }}]);
+        return;
+      }
       // Exact dialogue from the narrative design for the protagonist's second life.
       const msg=run===2?
         "Princesse : « Attends… Pourquoi il y a un deux à côté de ta bénédiction ? »\n\n"+
@@ -343,6 +376,16 @@ export function createStorySystem(config={}) {
         [{label:"Revenir dans le monde humain",action:close}]);
     }
   }
+  function revoirPremiereVie(){
+    fermerJournal();
+    show("SOUVENIR · PREMIÈRE VIE","LE MONDE HUMAIN · 20 ANS",
+      "Avant ta deuxième vie, tu étais un jeune adulte de vingt ans. Une créature surgit dans les rues de la Cité des Portails. Tu meurs, mais le temps ne te laisse pas partir.",
+      [{label:"Revoir le réveil",action:()=>{
+        show("SOUVENIR · RETOUR DIX ANS EN ARRIÈRE","LE HÉROS · 10 ANS",
+          "Tu ouvres les yeux avec les mains d'un enfant de dix ans. Tous les souvenirs de tes vingt années sont encore là. Une Fenêtre de statut que toi seul peux voir apparaît, et personne ne semble comprendre ce qui s'est passé.",
+          [{label:"Reprendre l'aventure",action:close}]);
+      }}]);
+  }
   function objectif(region){
     if(!state.prologueTermine)return "Premier chapitre : découvrir le destin du héros.";
     if(region==="foret"){
@@ -358,6 +401,7 @@ export function createStorySystem(config={}) {
     parlerPrincesse,examinerTour,victoireDonjon,objectif,show,close,
     isOpen:()=>active||journalOpen,snapshot:()=>JSON.parse(JSON.stringify(state)),
     restore:restored,afficherJournal,fermerJournal,
+    revoirPremiereVie,
     get artefact(){return state.artefacts.coeurForet;},
     get donnees(){return state;}
   };
