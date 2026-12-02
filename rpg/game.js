@@ -22,7 +22,18 @@ const soleil = new THREE.DirectionalLight(0xf9d9a8, 2.45);
 soleil.position.set(-7, 15, -12);
 scene.add(soleil);
 
+// Focale et recul fixes : aucun zoom utilisateur, même aux transitions.
 const camera = new THREE.PerspectiveCamera(61, 1, .1, 265);
+const CAMERA_RECUL = 6.8;
+const CAMERA_HAUTEUR = 5.05;
+function recadrerCamera() {
+  camera.position.set(
+    heros.position.x+Math.sin(cameraAngle)*CAMERA_RECUL,
+    CAMERA_HAUTEUR,
+    heros.position.z+Math.cos(cameraAngle)*CAMERA_RECUL
+  );
+  camera.lookAt(heros.position.x,1.46,heros.position.z);
+}
 const horloge = new THREE.Clock();
 const monde = new THREE.Group();
 scene.add(monde);
@@ -412,6 +423,7 @@ function genererVille(apparition = {x: 0, z: 20}) {
   portailRetour = creerPortail(city.props.forestGate.x,city.props.forestGate.z);
   heros.position.set(apparition.x,0,apparition.z);
   heros.rotation.y=0;
+  recadrerCamera();
   dernierQuartier="";
   message("La Cité des Portails — explore les quartiers, la Guilde et les terres au-delà.",6);
 }
@@ -429,6 +441,7 @@ function genererForet() {
   portailRetour = creerPortail(12, 12);
   heros.position.set(11, 0, 7);
   heros.rotation.y = 0;
+  recadrerCamera();
   message("La forêt inconnue. Une présence magique t'attire vers les ruines.", 5);
 }
 
@@ -480,6 +493,7 @@ function genererDonjon() {
   portail = creerPortail(0, 14, false);
   heros.position.set(0, 0, 9);
   heros.rotation.y = 0;
+  recadrerCamera();
   creerOmbre(-5, -4);
   creerOmbre(4, -7);
   creerOmbre(0, -12);
@@ -656,6 +670,18 @@ pad.addEventListener("pointerup", relacherJoystick);
 pad.addEventListener("pointercancel", relacherJoystick);
 pad.addEventListener("lostpointercapture", relacherJoystick);
 
+// Une seule interaction tactile à la fois pour la rotation : aucun zoom.
+const stopperZoom = e => { if (e.cancelable) e.preventDefault(); };
+for (const evt of ["gesturestart","gesturechange","gestureend"]) {
+  document.addEventListener(evt, stopperZoom, {passive:false});
+}
+canvas.addEventListener("touchmove", e => {
+  if(e.touches.length>1)stopperZoom(e);
+}, {passive:false});
+canvas.addEventListener("dblclick", stopperZoom, {passive:false});
+canvas.addEventListener("wheel", e => {
+  if(e.ctrlKey)stopperZoom(e);
+}, {passive:false});
 let cameraPointer = null, ancienX = 0;
 canvas.addEventListener("pointerdown", e => {
   if (e.clientX < window.innerWidth * .32) return;
@@ -892,8 +918,8 @@ function afficher(dt) {
   else visuals.update(temps,dt,heros);
   if(animationHero)animationHero.update(dt);
   for(const e of ennemis)if(e.animation?.mixer)e.animation.mixer.update(dt);
-  const hauteur = 2.85;
-  const recul = 6.8;
+  const hauteur = CAMERA_HAUTEUR - 2.2;
+  const recul = CAMERA_RECUL;
   const cible = new THREE.Vector3(
     heros.position.x + Math.sin(cameraAngle) * recul,
     hauteur + 2.2,
