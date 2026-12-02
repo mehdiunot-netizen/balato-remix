@@ -66,6 +66,41 @@ export function createCityWorld(THREE, scene) {
     grass:new THREE.MeshStandardMaterial({color:0x6e8f62,roughness:1,side:THREE.DoubleSide}),
     trunk:material(0x665240)
   };
+  // Materiaux de rue et façades : texture procédurale discrète, sans
+  // téléchargement d'images ni gourmandise GPU (128 px, une fois au démarrage).
+  function surfaceTexture(kind){
+    const c=document.createElement("canvas");
+    c.width=c.height=128;
+    const g=c.getContext("2d");
+    g.fillStyle=kind==="road"?"#d0d2cf":kind==="walk"?"#ebebe5":"#e6e3db";
+    g.fillRect(0,0,128,128);
+    if(kind==="walk"){
+      g.strokeStyle="rgba(57,62,61,.19)";g.lineWidth=1.4;
+      for(let n=0;n<=128;n+=16){
+        g.beginPath();g.moveTo(n,0);g.lineTo(n,128);g.stroke();
+        g.beginPath();g.moveTo(0,n);g.lineTo(128,n);g.stroke();
+      }
+    }else if(kind==="wall"){
+      g.strokeStyle="rgba(86,78,72,.095)";g.lineWidth=1;
+      for(let n=0;n<=128;n+=16){
+        g.beginPath();g.moveTo(0,n);g.lineTo(128,n);g.stroke();
+      }
+    }
+    for(let i=0;i<1650;i++){
+      const xx=Math.floor(seeded(i*7+1)*128),yy=Math.floor(seeded(i*17+2)*128);
+      const alpha=.015+seeded(i*21+3)*.10;
+      g.fillStyle=seeded(i*4)>.5?"rgba(18,30,31,"+alpha+")":"rgba(255,255,255,"+alpha+")";
+      g.fillRect(xx,yy,1+seeded(i*3)*2,1+seeded(i*9)*2);
+    }
+    const tx=new THREE.CanvasTexture(c);
+    tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
+    tx.colorSpace=THREE.SRGBColorSpace;
+    tx.anisotropy=4;
+    return tx;
+  }
+  materials.road.map=surfaceTexture("road");
+  materials.sidewalk.map=surfaceTexture("walk");
+  materials.walls.map=surfaceTexture("wall");
   const add=(geometry,mat,x=0,y=0,z=0,parent=group)=>{
     const mesh=new THREE.Mesh(geometry,mat);
     mesh.position.set(x,y+(parent===group?elevationAt(x,z):0),z);
@@ -149,7 +184,7 @@ export function createCityWorld(THREE, scene) {
   // Un seul mesh par type pour les chaussées en pente. Les surfaces sont
   // triangulées en segments de 5 m et ne flottent pas au-dessus des collines.
   function terrainStrips(rectangles,mat,heightOffset=0){
-    const positions=[],indices=[];
+    const positions=[],indices=[],uvs=[];
     for(const r of rectangles){
       const alongX=r.sx>r.sz;
       const len=alongX?r.sx:r.sz,width=alongX?r.sz:r.sx;
@@ -162,6 +197,7 @@ export function createCityWorld(THREE, scene) {
           const x=r.x+(alongX?along:sideways);
           const z=r.z+(alongX?sideways:along);
           positions.push(x,elevationAt(x,z)+heightOffset,z);
+          uvs.push(x/12,z/12);
         }
       }
       for(let j=0;j<segments;j++){
@@ -173,6 +209,7 @@ export function createCityWorld(THREE, scene) {
     }
     const geo=new THREE.BufferGeometry();
     geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+    geo.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));
     geo.setIndex(indices);geo.computeVertexNormals();
     const surface=new THREE.Mesh(geo,mat);
     surface.material.side=THREE.DoubleSide;
@@ -617,7 +654,7 @@ export function createCityWorld(THREE, scene) {
     smallerWheels.push({x:c.x+side*1.14,y:.32,z:c.z+zSide*1.23,sx:.26,sy:.36,sz:.38});
   instances(new THREE.BoxGeometry(1,1,1),materials.pole,smallerWheels);
   // Parks and distant woods: scenery stretches well beyond the blocks of town.
-  const trunks=[],branches=[],crowns=[],grassTufts=[];
+  const trunks=[],branches=[],crowns=[],grassTufts=[],rocks=[];
   for(let i=0;i<690;i++){
     const x=(seeded(i*13.3)*2-1)*445,z=(seeded(i*29.7)*2-1)*445;
     const outside=Math.max(Math.abs(x),Math.abs(z))>263;
@@ -626,19 +663,38 @@ export function createCityWorld(THREE, scene) {
     const radius=2.3+seeded(i*3)*2.7;
     const h=5+seeded(i*13)*6;
     trunks.push({x,y:h*.35,z,sx:.52,sy:h*.74,sz:.52});
-    crowns.push({x,y:h*.78,z,sx:radius,sy:radius*.89,sz:radius,
-      color:[0x365f43,0x497a54,0x2d5947,0x6c875b][i%4]});
+    for(let crown=0;crown<4;crown++){
+      const angle=i*1.41+crown*2.39;
+      const side=crown===0?0:radius*.41;
+      const cx=x+Math.sin(angle)*side,cz=z+Math.cos(angle)*side;
+      const rr=radius*(crown===0?.85:.6+seeded(i*7+crown)*.18);
+      crowns.push({x:cx,y:h*(crown===0?.89:.73)+(crown%2)*.28,
+        z:cz,sx:rr*1.1,sy:rr*.78,sz:rr*.98,
+        color:[0x365f43,0x497a54,0x2d5947,0x6c875b,0x5d865b][(i+crown)%5]});
+    }
     if(i%4===0)branches.push({x:x+.7,y:h*.55,z,sx:.15,sy:2.6,sz:.15,tilt:.6});
     if(i%5===0)grassTufts.push({x:x+2,y:.15,z:z+2,sx:.4,sy:.55,sz:.4});
+    if(i%6===0){
+      const large=.4+seeded(i*11)*1.25;
+      rocks.push({x:x+2.7,y:large*.09,z:z-2.1,sx:large*1.5,sy:large*.72,sz:large,
+        rotation:seeded(i*17)*6.28,color:i%2?0x717e72:0x89908a});
+    }
   }
   for(const t of streetTrees){
     trunks.push({x:t.x,y:2.2,z:t.z,sx:.37,sy:4.4,sz:.37});
-    crowns.push({x:t.x,y:4.75,z:t.z,sx:t.r,sy:t.r*.76,sz:t.r,
-      color:0x4c8056});
+    for(let i=0;i<3;i++){
+      const a=i*2.4+t.x*.13;
+      crowns.push({x:t.x+Math.sin(a)*t.r*.34,
+        y:4.65+i*.32,z:t.z+Math.cos(a)*t.r*.34,
+        sx:t.r*.85,sy:t.r*.6,sz:t.r*.85,
+        color:[0x457553,0x59895f,0x477f5c][i]});
+    }
   }
   instances(new THREE.CylinderGeometry(.55,.75,1,6),materials.trunk,trunks);
   instances(new THREE.CylinderGeometry(.5,.8,1,6),materials.trunk,branches);
-  instances(new THREE.IcosahedronGeometry(1,1),materials.leaves,crowns);
+  // Volumes de feuillage arrondis plutôt que polyèdres anguleux visibles.
+  instances(new THREE.SphereGeometry(1,10,8),materials.leaves,crowns);
+  instances(new THREE.DodecahedronGeometry(1,1),materials.stone,rocks);
   const grassBlade=new THREE.ConeGeometry(1,1,4);
   instances(grassBlade,materials.grass,grassTufts);
   // Paths from city to wilderness and an ancient forest gateway.
