@@ -152,6 +152,39 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
 .ligne{align-items:center;gap:4px}
 .ajouterStat{width:26px;height:26px;flex-shrink:0;border-radius:50%;border:1px solid #c8d6a5a9;background:#344d55;color:#fff4d8;font-size:16px;touch-action:manipulation}
 
+
+/* Carte générale du monde ouvert : lisible sur Safari, caméra 3D inchangée. */
+#ouvrirGrandeCarte{
+  margin:0;padding:0;width:38px;height:38px;display:grid;place-items:center;
+  font-size:23px;line-height:1;background:#0b141f55;color:#e5ecee;
+  border:1px solid #d5dac68e;border-radius:50%;
+  box-shadow:0 2px 6px #0006;backdrop-filter:blur(3px);touch-action:manipulation;
+}
+#carteGlobale[hidden]{display:none!important}
+#carteGlobale{
+  position:fixed;inset:0;z-index:45;background:#030b11e8;
+  display:grid;place-items:center;padding:clamp(7px,3vw,16px);
+  touch-action:pan-y;
+}
+.carteCadre{
+  width:min(660px,98vw);max-height:96dvh;overflow-y:auto;
+  background:linear-gradient(145deg,#172e32,#0c2129);
+  border:1px solid #c8b28a99;border-radius:14px;
+  padding:clamp(9px,2.4vw,16px);box-shadow:0 10px 40px #000b;
+  touch-action:pan-y;overscroll-behavior:contain;
+}
+.carteEntete{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px}
+.carteEntete strong{display:block;color:#f5e1b5;font:700 16px Georgia,serif;letter-spacing:.07em}
+.carteEntete small{display:block;color:#bdcfc5;font-size:10px;letter-spacing:.05em}
+#fermerGrandeCarte{width:39px;height:39px;border-radius:8px;font-size:18px;flex-shrink:0;touch-action:manipulation}
+#carteGlobaleCanvas{display:block;width:min(560px,100%);height:auto;max-height:71dvh;aspect-ratio:1/1;object-fit:contain;margin:auto;touch-action:manipulation;border:1px solid #d5c9a04e;border-radius:7px;box-shadow:inset 0 0 20px #0007}
+#carteLegende{color:#d8dfce;text-align:center;font:12px/1.5 system-ui,sans-serif;margin:8px auto 2px;max-width:510px}
+@media (max-width:660px){
+  #ouvrirGrandeCarte{width:36px;height:36px;font-size:21px}
+  .carteEntete strong{font-size:14px}
+  #carteGlobaleCanvas{max-height:71dvh}
+}
+
 </style>
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
 </head>
@@ -710,8 +743,9 @@ function createCityWorld(THREE, scene) {
   const obstacles = [];
   const citizens = [];
   const dummy = new THREE.Object3D();
-  const mapRadius = 450;
-  const cityLimit = 255;
+  const mapRadius = 1800;
+  const cityLimit = 495;
+  const urbanBlocks = 10;
   const block = 48;
   // Fonction unique de relief en mètres. Même valeur pour le terrain, les
   // rues, les bâtiments, les PNJ et les pieds du héros.
@@ -731,11 +765,13 @@ function createCityWorld(THREE, scene) {
     // Le cœur de la ville possède une place stable, puis des quartiers en
     // pente. Les abords prennent du relief plus marqué, sans falaise brutale.
     const center=smooth(23,54,fromSquare);
-    const outskirts=smooth(215,330,Math.max(Math.abs(x),Math.abs(z)));
-    const ridges=hill(x,z,-340,180,80,115,15)
-      +hill(x,z,330,-290,85,115,20)
-      +hill(x,z,245,325,90,90,13)
-      +hill(x,z,-320,-320,110,100,14);
+    const outskirts=smooth(450,700,Math.max(Math.abs(x),Math.abs(z)));
+    const ridges=hill(x,z,-960,920,200,250,27)
+      +hill(x,z,1180,-1060,240,235,37)
+      +hill(x,z,920,1370,190,290,31)
+      +hill(x,z,-1200,-1380,270,230,33)
+      +hill(x,z,-340,180,80,115,12)
+      +hill(x,z,330,-290,85,115,14);
     const countryside=(.7*Math.sin(x/27)*Math.cos(z/33)
       +.55*Math.cos((x+z)/45))*outskirts;
     return natural*center+ridges*outskirts+countryside;
@@ -860,9 +896,9 @@ function createCityWorld(THREE, scene) {
   const tex=new THREE.CanvasTexture(texCanvas);
   tex.colorSpace=THREE.SRGBColorSpace;
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-  tex.repeat.set(28,28);tex.anisotropy=4;
+  tex.repeat.set(95,95);tex.anisotropy=4;
   // Réel mesh 3D sculpté, résolution ≈ 7 m : adapté à l'iPhone 11.
-  const groundGeo=new THREE.PlaneGeometry(950,950,132,132);
+  const groundGeo=new THREE.PlaneGeometry(3650,3650,264,264);
   groundGeo.rotateX(-Math.PI/2);
   const pos=groundGeo.attributes.position;
   const vertColors=[];
@@ -917,22 +953,30 @@ function createCityWorld(THREE, scene) {
     group.add(surface);
     return surface;
   }
+  // Villages reliés par de vraies routes : on peut y aller à pied depuis la cité.
+  const settlements=[
+    {id:"aubepierre",name:"Bourg d'Aubepierre",x:-965,z:-840,role:"village ancien"},
+    {id:"hautesrives",name:"Hautes-Rives",x:1080,z:-880,role:"ville de colline"},
+    {id:"cedres",name:"Village des Cèdres",x:-1080,z:1010,role:"hameau forestier"},
+    {id:"verriers",name:"Vallon des Verriers",x:1070,z:1040,role:"cité des artisans"},
+    {id:"col",name:"Col des Échos",x:0,z:1470,role:"halte de montagne"}
+  ];
   const roads=[],pavements=[],crossings=[],markings=[],parkTiles=[];
-  for(let i=-5;i<=5;i++){
+  for(let i=-urbanBlocks;i<=urbanBlocks;i++){
     const c=i*block;
-    roads.push({x:c,y:-.04,z:0,sx:10,sy:.05,sz:515});
-    roads.push({x:0,y:-.039,z:c,sx:515,sy:.05,sz:10});
-    pavements.push({x:c-7.3,y:.001,z:0,sx:3,sy:.08,sz:515});
-    pavements.push({x:c+7.3,y:.001,z:0,sx:3,sy:.08,sz:515});
-    pavements.push({x:0,y:.001,z:c-7.3,sx:515,sy:.08,sz:3});
-    pavements.push({x:0,y:.001,z:c+7.3,sx:515,sy:.08,sz:3});
-    for(let p=-4;p<=4;p++){
+    roads.push({x:c,y:-.04,z:0,sx:10,sy:.05,sz:1010});
+    roads.push({x:0,y:-.039,z:c,sx:1010,sy:.05,sz:10});
+    pavements.push({x:c-7.3,y:.001,z:0,sx:3,sy:.08,sz:1010});
+    pavements.push({x:c+7.3,y:.001,z:0,sx:3,sy:.08,sz:1010});
+    pavements.push({x:0,y:.001,z:c-7.3,sx:1010,sy:.08,sz:3});
+    pavements.push({x:0,y:.001,z:c+7.3,sx:1010,sy:.08,sz:3});
+    for(let p=-9;p<=9;p++){
       if(Math.abs(p*block)<23&&Math.abs(c)<23)continue;
       markings.push({x:c,y:.008,z:p*block+24,sx:.12,sy:.014,sz:4.7});
       markings.push({x:p*block+24,y:.008,z:c,sx:4.7,sy:.014,sz:.12});
     }
   }
-  for(let ix=-5;ix<=5;ix++)for(let iz=-5;iz<=5;iz++){
+  for(let ix=-urbanBlocks;ix<=urbanBlocks;ix++)for(let iz=-urbanBlocks;iz<=urbanBlocks;iz++){
     const x=ix*block,z=iz*block;
     if(ix===0&&iz===0)continue;
     for(let c=-2;c<=2;c++){
@@ -940,12 +984,26 @@ function createCityWorld(THREE, scene) {
       crossings.push({x:x-7.2,y:.012,z:z+c*.87,sx:3.3,sy:.017,sz:.55});
     }
   }
+  // Deux grandes routes nationales traversent les campagnes. Chaque village
+  // a une bretelle et un maillage local, pas une téléportation déguisée.
+  roads.push({x:0,z:0,sx:3440,sz:12});
+  roads.push({x:0,z:0,sx:12,sz:3440});
+  for(const town of settlements){
+    const len=Math.abs(town.z);
+    roads.push({x:town.x,z:town.z*.5,sx:10,sz:len+18});
+    roads.push({x:town.x,z:town.z,sx:150,sz:8});
+    roads.push({x:town.x-36,z:town.z,sx:8,sz:130});
+    roads.push({x:town.x+36,z:town.z,sx:8,sz:130});
+    pavements.push({x:town.x-6,z:town.z,sx:125,sz:2.4});
+    pavements.push({x:town.x+6,z:town.z+22,sx:125,sz:2.4});
+  }
   terrainStrips(roads,materials.road,-.035);
   terrainStrips(pavements,materials.sidewalk,.025);
   instances(new THREE.BoxGeometry(1,1,1),materials.roadMark,crossings);
   instances(new THREE.BoxGeometry(1,1,1),materials.roadMark,markings);
   // Deterministic city blocks, with four different architectural neighborhoods.
   const buildings=[],foundations=[],roofs=[],windowInstances=[],windowGlow=[],balconies=[],doors=[];
+  const windowSills=[],windowLintels=[],windowSides=[],shutters=[],shopColumns=[],shopSigns=[];
   const pitchedRoofs=[],cornices=[],awning=[],shopWindows=[],chimneys=[],roofTanks=[],roofUnits=[],wallPanels=[],ivy=[],fence=[],streetTrees=[];
   const awningColors=[0x9c5e4d,0xc3a575,0x598677,0x667b97,0x7e667e];
   const brickColors=[0xbba38c,0x9d7e73,0x968579,0x8c9990,0x9a8175];
@@ -989,6 +1047,22 @@ function createCityWorld(THREE, scene) {
         roofUnits.push({x:cx+w*.2,y:h+1.1,z:cz-d*.22,sx:w*.26,sy:1.8,sz:d*.2});
       }
     }
+    // Ground-floor variations: shops have frames, projecting cornices,
+    // thresholds and small colored signs. Repeating the exact same facade
+    // on every block is intentionally avoided.
+    const facadeFront=cz-d*.5;
+    const commercial=(kind==="centre"||kind==="ancien")&&seeded(seed*9)>.19;
+    if(commercial){
+      const storefronts=Math.max(1,Math.floor(w/5));
+      for(let q=0;q<storefronts;q++){
+        const px=cx-w*.5+(q+.5)*w/storefronts;
+        if(Math.abs(px-cx)<1.9)continue;
+        shopColumns.push({x:px,y:1.55,z:facadeFront-.18,sx:.12,sy:2.95,sz:.26,
+          color:0x4c585b});
+        shopSigns.push({x:px,y:3.64,z:facadeFront-.18,sx:w/storefronts-.65,sy:.48,sz:.18,
+          color:[0x636f81,0xa08561,0x628577,0x90737c][Math.floor(seeded(seed+q*7)*4)]});
+      }
+    }
     // Awnings, storefronts, colored facade trims give each block its own identity.
     if(kind==="centre" || kind==="ancien"){
       const shopColor=awningColors[Math.floor(seeded(seed*17)*awningColors.length)];
@@ -1020,6 +1094,20 @@ function createCityWorld(THREE, scene) {
         const out=lit?windowGlow:windowInstances;
         out.push({x,y,z:cz-d*.5-.045,sx:1.04,sy:1.45,sz:1});
         out.push({x,y,z:cz+d*.5+.045,sx:1.04,sy:1.45,sz:1});
+        if(level<3){
+          for(const direction of [-1,1]){
+            const zz=cz+direction*(d*.5+.10);
+            windowSills.push({x,y:y-.82,z:zz,sx:1.34,sy:.13,sz:.27,
+              color:kind==="ancien"?0xd4c4a8:0xb8c3c0});
+            windowLintels.push({x,y:y+.79,z:zz,sx:1.24,sy:.12,sz:.22});
+            for(const side of [-1,1]){
+              windowSides.push({x:x+side*.59,y,z:zz,sx:.10,sy:1.65,sz:.21});
+              if(kind==="riche"&&level<2)
+                shutters.push({x:x+side*.84,y,z:zz,sx:.30,sy:1.42,sz:.10,
+                  color:seeded(seed*5)>.5?0x5d7979:0x877b6b});
+            }
+          }
+        }
       }
       for(let j=0;j<colsZ;j++){
         const z=cz-d*.5+(j+1)*d/(colsZ+1);
@@ -1027,6 +1115,14 @@ function createCityWorld(THREE, scene) {
         const out=lit?windowGlow:windowInstances;
         out.push({x:cx-w*.5-.048,y,z,sx:1.05,sy:1.45,sz:1,rotation:Math.PI*.5});
         out.push({x:cx+w*.5+.048,y,z,sx:1.05,sy:1.45,sz:1,rotation:Math.PI*.5});
+        if(level<3){
+          for(const direction of [-1,1]){
+            const xx=cx+direction*(w*.5+.1);
+            windowSills.push({x:xx,y:y-.82,z,sx:.27,sy:.13,sz:1.34,
+              color:kind==="ancien"?0xd4c4a8:0xb8c3c0});
+            windowLintels.push({x:xx,y:y+.79,z,sx:.22,sy:.12,sz:1.24});
+          }
+        }
       }
     }
     const doorX=cx;
@@ -1042,17 +1138,19 @@ function createCityWorld(THREE, scene) {
   const parkParcels=[];
   // Seven unique anchor locations, reserved rather than hidden under random towers.
   const reservedBlocks=new Set(["-2,-2","1,-2","1,1","-2,1","-4,0","3,-3","3,2"]);
-  for(let bx=-5;bx<5;bx++)for(let bz=-5;bz<5;bz++){
+  for(let bx=-urbanBlocks;bx<urbanBlocks;bx++)for(let bz=-urbanBlocks;bz<urbanBlocks;bz++){
     const cx=(bx+.5)*block,cz=(bz+.5)*block;
     if(Math.abs(cx)<30&&Math.abs(cz)<30)continue;
     if(reservedBlocks.has(bx+","+bz))continue;
     const seed=bx*137+bz*17+987;
-    const rich=cx< -75&&cz<95;
-    const industrial=cz>105;
-    const old=cx<0&&cz>0&&Math.hypot(cx,cz)<155;
-    const central=Math.hypot(cx,cz)<125;
+    const rich=cx< -100&&cz<170;
+    const industrial=cz>230&&cx>0;
+    const old=cx<0&&cz>0&&Math.hypot(cx,cz)<215;
+    const central=Math.hypot(cx,cz)<175;
     const mode=rich?"riche":industrial?"industriel":old?"ancien":central?"centre":"residentiel";
-    const park=((bx===2&&bz===-2)||(bx===-3&&bz===2)||(bx===3&&bz===1)||(bx===-2&&bz===-4));
+    const outerRing=Math.max(Math.abs(cx),Math.abs(cz))>290;
+    const park=((bx===2&&bz===-2)||(bx===-3&&bz===2)||(bx===3&&bz===1)||(bx===-2&&bz===-4) ||
+      (outerRing&&seeded(seed*19)>.80));
     if(park){
       parkParcels.push({x:cx,y:.012,z:cz,sx:35,sy:.02,sz:34});
       for(let j=0;j<12;j++){
@@ -1062,7 +1160,7 @@ function createCityWorld(THREE, scene) {
       continue;
     }
     const pick=seeded(seed*63);
-    const count=industrial?(pick>.62?2:1):
+    const count=outerRing?1:industrial?(pick>.62?2:1):
       rich?(pick>.78?2:1):
       old?(pick>.27?3:2):
       central?(pick>.68?1:pick>.27?2:3):
@@ -1077,9 +1175,9 @@ function createCityWorld(THREE, scene) {
         count3?8.2+seeded(seed+n)*1.5:14.5+seeded(seed+n)*2;
       const depth=count===1?(industrial?28:rich?21:23):
         industrial?22:14+seeded(seed+n*7)*4;
-      const heightBase=mode==="centre"?18:mode==="riche"?8:
+      const heightBase=outerRing?6:mode==="centre"?18:mode==="riche"?8:
         mode==="industriel"?6:mode==="ancien"?10:9;
-      const heightVariance=mode==="centre"?39:mode==="riche"?9:
+      const heightVariance=outerRing?11:mode==="centre"?39:mode==="riche"?9:
         mode==="industriel"?7:mode==="ancien"?13:15;
       const h=heightBase+Math.floor(seeded(seed+n*23+bx*31)*heightVariance);
       makeBuilding(x,z,w,depth,h,mode,seed+n*31);
@@ -1091,6 +1189,30 @@ function createCityWorld(THREE, scene) {
       for(let j=0;j<2;j++)streetTrees.push({
         x:cx+(j===0?-14:14),z:cz+18,r:1.7+seeded(seed+j)*1.3
       });
+    }
+  }
+  // Chaque bourg est une vraie agglomération avec bâtiments, jardins,
+  // ruelles et petites maisons, et non un simple point sur une carte.
+  for(let t=0;t<settlements.length;t++){
+    const town=settlements[t],large=town.id==="col"?12:24;
+    parkParcels.push({x:town.x,y:0,z:town.z,sx:29,sy:.02,sz:23});
+    for(let i=0;i<large;i++){
+      const side=i%2===0?-1:1;
+      const lane=Math.floor(i/2);
+      const x=town.x+(side*22)+(lane%4-1.5)*12;
+      const z=town.z+(Math.floor(lane/4)-1.0)*27+(side===1?8:-8);
+      if(Math.hypot(x-town.x,z-town.z)<17)continue;
+      const typ=t===3?"ancien":t===4?"riche":t===1?"residentiel":t===2?"ancien":"residentiel";
+      const w=8.5+seeded(700+t*29+i)*3.2;
+      const d=10+seeded(900+t*17+i)*4;
+      const h=5.8+seeded(400+t*11+i)*5;
+      makeBuilding(x,z,w,d,h,typ,2400+t*200+i*13);
+      if(i%4===0)streetTrees.push({x:x+7,z:z+5,r:2.2});
+    }
+    for(let n=0;n<10;n++){
+      const angle=n*2.399,rad=12+seeded(t*17+n)*21;
+      streetTrees.push({x:town.x+Math.sin(angle)*rad,
+        z:town.z+Math.cos(angle)*rad,r:2+seeded(t*31+n)*1.3});
     }
   }
   terrainStrips(parkParcels,materials.park,.012);
@@ -1120,14 +1242,21 @@ function createCityWorld(THREE, scene) {
   instances(new THREE.BoxGeometry(1,1,1),materials.base,wallPanels);
   instances(new THREE.BoxGeometry(1,1,1),materials.park,ivy);
   instances(new THREE.BoxGeometry(1,1,1),materials.stone,fence);
-  instances(new THREE.BoxGeometry(1,1,1),materials.stone,foundations);
-  instances(new THREE.BoxGeometry(1,1,1),materials.walls,buildings);
-  instances(new THREE.BoxGeometry(1,1,1),materials.base,roofs);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.stone,foundations,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.walls,buildings,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.base,roofs,120);
   const windowPlane=new THREE.PlaneGeometry(1,1);
   chunkedInstances(windowPlane,materials.windows,windowInstances);
   chunkedInstances(windowPlane,materials.litWindows,windowGlow);
   instances(new THREE.BoxGeometry(1,1,1),materials.concrete,balconies);
   instances(new THREE.BoxGeometry(1,1,1),materials.base,doors);
+  const windowTrim=material(0xb7c0bd), storefront=material(0x4d565b);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),windowTrim,windowSills);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),windowTrim,windowLintels);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),windowTrim,windowSides);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.base,shutters);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),storefront,shopColumns);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.base,shopSigns);
   // Plaza, fountains, guild headquarters, market and green areas.
   const square=add(new THREE.PlaneGeometry(64,64),material(0x8a9b91),0,.035,0);
   square.rotation.x=-Math.PI/2;
@@ -1335,9 +1464,21 @@ function createCityWorld(THREE, scene) {
     marker.userData.floatSeed=l.x*.18+l.z;
     landmarksLights.push(marker);
   }
+  // Repères 3D visibles au cœur des villages et utilisables en exploration.
+  const outpostMarkers=[];
+  for(const town of settlements){
+    const signMat=material(0x5e493a);
+    const post=add(new THREE.CylinderGeometry(.13,.16,3.8,8),signMat,
+      town.x,1.9,town.z-12);
+    const sign=signText(town.name.toUpperCase(),town.x,4.1,town.z-12,13);
+    const marker=add(new THREE.OctahedronGeometry(.55,0),
+      new THREE.MeshBasicMaterial({color:0xb1e5d7}),town.x,5.25,town.z-12);
+    outpostMarkers.push(marker);
+    town.entrance={x:town.x,z:town.z-12};
+  }
   // Street furniture, lamp posts and road stripes. No point-light per post.
   const posts=[],lamps=[],bollards=[],benches=[],cars=[];
-  for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
+  for(let i=-urbanBlocks;i<=urbanBlocks;i++)for(let j=-urbanBlocks;j<=urbanBlocks;j++){
     const x=i*block,z=j*block;
     if(i===0&&j===0)continue;
     for(const sx of [-1,1])for(const sz of [-1,1]){
@@ -1352,21 +1493,34 @@ function createCityWorld(THREE, scene) {
         color:[0x536d75,0x8f4e53,0x41494b,0xc2b7a1][(Math.abs(i*11+j*7))%4]});
     }
   }
-  instances(new THREE.CylinderGeometry(.7,.7,1,6),materials.pole,posts);
-  instances(new THREE.BoxGeometry(1,1,1),materials.led,lamps);
-  instances(new THREE.BoxGeometry(1,1,1),materials.stone,benches);
-  instances(new THREE.BoxGeometry(1,1,1),materials.base,cars);
+  chunkedInstances(new THREE.CylinderGeometry(.7,.7,1,6),materials.pole,posts,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.led,lamps,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.stone,benches,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.base,cars,120);
   const smallerWheels=[];
   for(const c of cars)for(const side of [-1,1])for(const zSide of [-1,1])
     smallerWheels.push({x:c.x+side*1.14,y:.32,z:c.z+zSide*1.23,sx:.26,sy:.36,sz:.38});
-  instances(new THREE.BoxGeometry(1,1,1),materials.pole,smallerWheels);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.pole,smallerWheels,120);
   // Parks and distant woods: scenery stretches well beyond the blocks of town.
   const trunks=[],branches=[],crowns=[],grassTufts=[],rocks=[];
-  for(let i=0;i<690;i++){
-    const x=(seeded(i*13.3)*2-1)*445,z=(seeded(i*29.7)*2-1)*445;
-    const outside=Math.max(Math.abs(x),Math.abs(z))>263;
-    // Keep an irregular tree belt, but parks inside town get designed planting.
-    if(!outside)continue;
+  // Groves cover hills and valleys; highways and village squares stay open.
+  const groves=[
+    {x:-680,z:-600,r:255},{x:650,z:-610,r:250},{x:-770,z:660,r:230},
+    {x:730,z:700,r:240},{x:-1490,z:100,r:190},{x:1440,z:170,r:175},
+    {x:270,z:-1480,r:195},{x:-280,z:1390,r:205},
+    {x:-1280,z:-1360,r:190},{x:1290,z:1330,r:170}
+  ];
+  for(let i=0;i<2900;i++){
+    const wild=i%4===0;
+    const grove=groves[Math.floor(seeded(i*9.23)*groves.length)];
+    const angle=seeded(i*11.74)*Math.PI*2;
+    const groveRadius=Math.sqrt(seeded(i*37.39))*grove.r;
+    const x=wild?(seeded(i*13.3)*2-1)*1730:grove.x+Math.cos(angle)*groveRadius;
+    const z=wild?(seeded(i*29.7)*2-1)*1730:grove.z+Math.sin(angle)*groveRadius;
+    const outside=Math.max(Math.abs(x),Math.abs(z))>545;
+    if(!outside||Math.abs(x)>1745||Math.abs(z)>1745)continue;
+    if(Math.abs(x)<8 || Math.abs(z)<8)continue;
+    if(settlements.some(town=>Math.hypot(x-town.x,z-town.z)<83))continue;
     const radius=2.3+seeded(i*3)*2.7;
     const h=5+seeded(i*13)*6;
     trunks.push({x,y:h*.35,z,sx:.52,sy:h*.74,sz:.52});
@@ -1401,14 +1555,14 @@ function createCityWorld(THREE, scene) {
   // de 110 m hors du champ de caméra sont masqués automatiquement.
   chunkedInstances(new THREE.CylinderGeometry(.55,.75,1,6),materials.trunk,trunks,110);
   chunkedInstances(new THREE.CylinderGeometry(.5,.8,1,6),materials.trunk,branches,110);
-  chunkedInstances(new THREE.SphereGeometry(1,10,8),materials.leaves,crowns,110);
+  chunkedInstances(new THREE.SphereGeometry(1,9,7),materials.leaves,crowns,110);
   chunkedInstances(new THREE.DodecahedronGeometry(1,1),materials.stone,rocks,110);
   const grassBlade=new THREE.ConeGeometry(1,1,4);
   instances(grassBlade,materials.grass,grassTufts);
   // Paths from city to wilderness and an ancient forest gateway.
-  terrainStrips([{x:0,z:-322,sx:12,sz:155}],materials.sidewalk,.032);
+  terrainStrips([{x:0,z:-1030,sx:12,sz:700}],materials.sidewalk,.032);
   const arch= new THREE.Group();
-  arch.position.set(0,elevationAt(0,-330),-330);group.add(arch);
+  arch.position.set(0,elevationAt(0,-1350),-1350);group.add(arch);
   for(const side of [-1,1]){
     cube(1.3,7,1.5,materials.stone,side*3.1,3.5,0,arch);
     cube(1.7,.6,1.85,materials.concrete,side*3.1,7.1,0,arch);
@@ -1437,12 +1591,12 @@ function createCityWorld(THREE, scene) {
     "Les rues se remplissent de monde en fin de journée.",
     "La Tour et les autres mondes ? Je pensais que c'était une légende."
   ];
-  for(let i=0;i<32;i++){
+  for(let i=0;i<52;i++){
     const side=seeded(i*5)>.5?1:-1;
-    const avenue=Math.floor(seeded(i*3.1)*9)-4;
+    const avenue=Math.floor(seeded(i*3.1)*19)-9;
     const alongX=i%2===0;
     const line=avenue*block+side*9.5;
-    const start=(seeded(i*67)*2-1)*190;
+    const start=(seeded(i*67)*2-1)*420;
     const npc=new THREE.Group();
     npc.position.set(alongX?start:line,
       elevationAt(alongX?start:line,alongX?line:start),
@@ -1491,6 +1645,14 @@ function createCityWorld(THREE, scene) {
     }
     return candidate;
   }
+  function nearestOutpost(position,maxDistance=6.5){
+    let best=maxDistance,selected=null;
+    for(const town of settlements){
+      const d=Math.hypot(position.x-town.entrance.x,position.z-town.entrance.z);
+      if(d<best){best=d;selected=town;}
+    }
+    return selected;
+  }
   function nearestLandmark(position,maxDistance=5.6){
     let chosen=null,best=maxDistance;
     for(const l of landmarks){
@@ -1511,17 +1673,19 @@ function createCityWorld(THREE, scene) {
     {name:"Bois des Brumes",x:0,z:-330,r:115}
   ];
   function districtAt(position){
+    for(const town of settlements)if(Math.hypot(position.x-town.x,position.z-town.z)<145)return town.name;
     for(const d of landmarksZones)
       if(Math.hypot(position.x-d.x,position.z-d.z)<d.r)return d.name;
-    return Math.max(Math.abs(position.x),Math.abs(position.z))>257?"Campagne et forêts":"Rues de la cité";
+    return Math.max(Math.abs(position.x),Math.abs(position.z))>550?"Campagnes, forêts et montagnes":"Faubourgs de la cité";
   }
-  const props={portal:{x:0,z:-24},forestGate:{x:0,z:-330},center:{x:0,z:0}};
+  const props={portal:{x:0,z:-24},forestGate:{x:0,z:-1350},center:{x:0,z:0}};
   function update(time,dt,player) {
     if(!group.visible)return;
     for(const marker of landmarksLights){
       marker.rotation.y+=dt*.4;
       marker.position.y=3.25+Math.sin(time*1.3+marker.userData.floatSeed)*.16;
     }
+    for(const marker of outpostMarkers)marker.rotation.y+=dt*.22;
     sky.position.set(player.position.x,player.position.y,player.position.z);
     archAura.material.opacity=.29+Math.sin(time*1.8)*.11;
     emblem.rotation.z=time*.1;
@@ -1534,11 +1698,11 @@ function createCityWorld(THREE, scene) {
       const step=dt*c.speed*c.sign;
       if(c.alongX){
         n.position.x+=step;
-        if(Math.abs(n.position.x)>224)c.sign*=-1;
+        if(Math.abs(n.position.x)>455)c.sign*=-1;
         n.position.z=c.line;
       }else{
         n.position.z+=step;
-        if(Math.abs(n.position.z)>224)c.sign*=-1;
+        if(Math.abs(n.position.z)>455)c.sign*=-1;
         n.position.x=c.line;
       }
       n.position.y=elevationAt(n.position.x,n.position.z);
@@ -1549,8 +1713,12 @@ function createCityWorld(THREE, scene) {
     }
   }
   function show(visible){group.visible=visible;}
-  function stats(){return {width:mapRadius*2,buildings:buildings.length,citizens:citizens.length,roads:roads.length};}
-  return {show,update,canMoveTo,nearestCitizen,nearestLandmark,districtAt,landmarks,props,stats,elevationAt};
+  function stats(){return {
+    width:mapRadius*2,urbanWidth:urbanBlocks*block*2,
+    buildings:buildings.length,citizens:citizens.length,
+    roads:roads.length,settlements:settlements.length
+  };}
+  return {show,update,canMoveTo,nearestCitizen,nearestLandmark,nearestOutpost,districtAt,landmarks,settlements,props,stats,elevationAt,mapRadius};
 }
 
 /* Livre des vies — récit à choix, souvenirs et conséquences persistantes.
@@ -1979,7 +2147,7 @@ soleil.position.set(-7, 15, -12);
 scene.add(soleil);
 
 // Focale et recul fixes : aucun zoom utilisateur, même aux transitions.
-const camera = new THREE.PerspectiveCamera(61, 1, .1, 265);
+const camera = new THREE.PerspectiveCamera(61, 1, .1, 380);
 const CAMERA_RECUL = 6.8;
 const CAMERA_HAUTEUR = 5.05;
 function recadrerCamera() {
@@ -2021,6 +2189,7 @@ let region = "ville";
 let origineDonjon = "ville";
 let portailRetour = null;
 let dernierQuartier = "";
+let carteMondeOuverte=false;
 // Mission urbaine légère, intégrée au décor : pas de menu web supplémentaire.
 let missionGuilde = 0;
 const SAVE_KEY = "rpg-cite-v9";
@@ -2425,7 +2594,7 @@ function restaurerProgression() {
       heros.position.z=limite(z,-18,19);
       poserHerosAuSol();
     }else{
-      const px=limite(x,-445,445),pz=limite(z,-445,445);
+      const px=limite(x,-1790,1790),pz=limite(z,-1790,1790);
       genererVille(city.canMoveTo(px,pz)?{x:px,z:pz}:{x:0,z:20});
     }
     recadrerCamera();
@@ -2517,7 +2686,7 @@ function genererVille(apparition = {x: 0, z: 20}) {
   visuals.show(false);
   scene.background.setHex(0x7394a5);
   scene.fog.color.setHex(0x7794a1);
-  scene.fog.density = .0052;
+  scene.fog.density = .0032;
   soleil.position.set(-65,125,-85);
   portail = creerPortail(city.props.portal.x,city.props.portal.z);
   portailRetour = creerPortail(city.props.forestGate.x,city.props.forestGate.z);
@@ -2609,7 +2778,7 @@ function genererDonjon() {
 }
 
 function interagir() {
-  if (panneauOuvert || story.isOpen()) return;
+  if (panneauOuvert || story.isOpen() || carteMondeOuverte) return;
   if (region === "ville") {
     if(distance(heros.position,city.props.portal)<5.4) {genererDonjon();return;}
     if(distance(heros.position,city.props.forestGate)<5.7) {genererForet();return;}
@@ -2641,13 +2810,19 @@ function interagir() {
       sauvegarderProgression();
       return;
     }
+    const avantPoste=city.nearestOutpost(heros.position,6.5);
+    if(avantPoste){
+      message(avantPoste.name+" · "+avantPoste.role+" — un village de la région humaine.",5.5);
+      sauvegarderProgression();
+      return;
+    }
     const pnj=city.nearestCitizen(heros.position,3.8);
     if(pnj){message(pnj.name+" · "+pnj.role+" : « "+pnj.dialogue+" »",6);return;}
     message("Explore la ville : Guilde, commerces, quartiers et forêt extérieure.",3.5);
     return;
   }
   if(region === "foret") {
-    if(distance(heros.position,{x:12,z:12})<4.2){genererVille({x:0,z:-310});sauvegarderProgression();return;}
+    if(distance(heros.position,{x:12,z:12})<4.2){genererVille({x:0,z:city.props.forestGate.z+9});sauvegarderProgression();return;}
     if(distance(heros.position,{x:-4,z:-1})<3.8){story.parlerVaelthar();return;}
     if(distance(heros.position,{x:4,z:-2})<3.8){story.parlerPrincesse(etat.run,etat.age);return;}
     if(distance(heros.position,{x:-11,z:-13})<3.9){story.examinerTour();return;}
@@ -2932,6 +3107,137 @@ function afficherStatut(ouvert) {
       "En cas d'alerte : toutes les compétences gagnent +1 rang.";
 }
 
+// Vue complète de la région : 3,6 km × 3,6 km, indépendante du zoom caméra.
+const carteBouton=document.createElement("button");
+carteBouton.id="ouvrirGrandeCarte";
+carteBouton.type="button";
+carteBouton.textContent="▧";
+carteBouton.title="Carte de la région";
+carteBouton.setAttribute("aria-label","Ouvrir la carte du monde");
+document.querySelector("#hud .identite").appendChild(carteBouton);
+const carteEcran=document.createElement("section");
+carteEcran.id="carteGlobale";
+carteEcran.hidden=true;
+carteEcran.setAttribute("aria-label","Carte complète du monde humain");
+carteEcran.innerHTML='<div class="carteCadre"><header class="carteEntete"><div><strong>RÉGION HUMAINE</strong><small>MONDE OUVERT · 3,6 × 3,6 km</small></div><button id="fermerGrandeCarte" aria-label="Fermer la carte">✕</button></header><canvas id="carteGlobaleCanvas" width="560" height="560"></canvas><p id="carteLegende">La cité centrale, les routes et cinq bourgs sont accessibles à pied.</p></div>';
+document.body.appendChild(carteEcran);
+let destinationCarte=null;
+function cartePoint(x,z){
+  const r=city.mapRadius;
+  return {x:280+x/r*247,y:280+z/r*247};
+}
+function dessinerGrandeCarte(){
+  const c=carteEcran.querySelector("#carteGlobaleCanvas").getContext("2d");
+  c.clearRect(0,0,560,560);
+  c.fillStyle="#364f47";c.fillRect(0,0,560,560);
+  const relief=c.createLinearGradient(0,0,560,560);
+  relief.addColorStop(0,"#506c55");relief.addColorStop(.5,"#44634e");
+  relief.addColorStop(1,"#747b63");
+  c.fillStyle=relief;c.fillRect(0,0,560,560);
+  // Woodland belts and hills.
+  const woods=[[-890,1160,280],[-1280,-1340,220],[1210,-1120,310],[960,1370,300],
+    [0,-1330,200],[-650,650,155],[740,600,175],[1420,450,225]];
+  for(const [x,z,r] of woods){
+    const p=cartePoint(x,z);
+    c.fillStyle="#294d3f";c.beginPath();c.arc(p.x,p.y,r/1800*247,0,6.283);c.fill();
+    c.strokeStyle="#719075";c.lineWidth=1.6;c.stroke();
+  }
+  const cit=cartePoint(-480,-480),cit2=cartePoint(480,480);
+  c.fillStyle="#929388";c.fillRect(cit.x,cit.y,cit2.x-cit.x,cit2.y-cit.y);
+  c.strokeStyle="#d6c3a0";c.lineWidth=1.5;c.strokeRect(cit.x,cit.y,cit2.x-cit.x,cit2.y-cit.y);
+  // Cross-country national highways.
+  c.strokeStyle="#d4c8a9";c.lineWidth=3.1;c.lineCap="round";
+  function route(pts){
+    c.beginPath();pts.forEach(([x,z],i)=>{
+      const p=cartePoint(x,z);
+      if(i===0)c.moveTo(p.x,p.y);else c.lineTo(p.x,p.y);
+    });c.stroke();
+  }
+  route([[-1720,0],[1720,0]]);
+  route([[0,-1720],[0,1720]]);
+  for(const town of city.settlements){
+    route([[town.x,0],[town.x,town.z]]);
+    const p=cartePoint(town.x,town.z);
+    c.fillStyle="#c8b99a";c.fillRect(p.x-5,p.y-4,10,8);
+    c.strokeStyle="#102d2c";c.strokeRect(p.x-5,p.y-4,10,8);
+  }
+  // Old city street plan.
+  c.strokeStyle="#6a746f";c.lineWidth=1;
+  for(let n=-10;n<=10;n++){
+    route([[n*48,-480],[n*48,480]]);
+    route([[-480,n*48],[480,n*48]]);
+  }
+  // Names and portals are far easier to locate than on a 90m radar.
+  const font="bold 12px system-ui";c.font=font;c.textAlign="center";
+  function label(name,x,z,color="#f7e8cb",offset=13){
+    const p=cartePoint(x,z);
+    c.fillStyle="rgba(13,28,33,.82)";
+    const width=Math.min(170,c.measureText(name).width+14);
+    c.fillRect(p.x-width/2,p.y+offset-12,width,17);
+    c.fillStyle=color;c.fillText(name,p.x,p.y+offset);
+  }
+  label("CITÉ DES PORTAILS",0,0,"#f8e5bc",-20);
+  for(const town of city.settlements)label(town.name,town.x,town.z,"#f3d9b2",20);
+  for(const l of city.landmarks){
+    const p=cartePoint(l.x,l.z);
+    c.fillStyle="#ebc47e";c.beginPath();c.arc(p.x,p.y,2.4,0,6.283);c.fill();
+  }
+  for(const portal of [
+    {...city.props.portal,color:"#ae91fa"},
+    {...city.props.forestGate,color:"#70e5b4"}
+  ]){
+    const p=cartePoint(portal.x,portal.z);
+    c.strokeStyle=portal.color;c.lineWidth=3;c.beginPath();c.arc(p.x,p.y,5,0,6.283);c.stroke();
+  }
+  const me=cartePoint(heros.position.x,heros.position.z);
+  c.fillStyle="#fff6d0";c.strokeStyle="#233f41";c.lineWidth=2;
+  c.beginPath();c.arc(me.x,me.y,7,0,6.283);c.fill();c.stroke();
+  if(destinationCarte){
+    const p=cartePoint(destinationCarte.x,destinationCarte.z);
+    c.strokeStyle="#fae39d";c.lineWidth=2.5;
+    c.beginPath();c.arc(p.x,p.y,10,0,6.283);c.stroke();
+    c.beginPath();c.moveTo(me.x,me.y);c.lineTo(p.x,p.y);
+    c.setLineDash([6,6]);c.stroke();c.setLineDash([]);
+    const km=Math.hypot(destinationCarte.x-heros.position.x,
+      destinationCarte.z-heros.position.z)/1000;
+    carteEcran.querySelector("#carteLegende").textContent=
+      "Objectif : "+destinationCarte.name+" · "+km.toFixed(2)+" km · à rejoindre à pied";
+  }
+}
+function changerCarte(){
+  if(region!=="ville"||story.isOpen()||panneauOuvert)return;
+  carteMondeOuverte=!carteMondeOuverte;
+  carteEcran.hidden=!carteMondeOuverte;
+  if(carteMondeOuverte)dessinerGrandeCarte();
+}
+carteBouton.addEventListener("click",changerCarte);
+carteEcran.querySelector("#fermerGrandeCarte").addEventListener("click",changerCarte);
+carteEcran.querySelector("#carteGlobaleCanvas").addEventListener("pointerdown",e=>{
+  const c=e.currentTarget,rect=c.getBoundingClientRect();
+  const x=(e.clientX-rect.left)*560/rect.width;
+  const y=(e.clientY-rect.top)*560/rect.height;
+  const choices=[
+    ...city.settlements.map(t=>({...t})),
+    ...city.landmarks.map(l=>({name:l.name,x:l.x,z:l.z})),
+    {name:"Passage vers la forêt elfique",...city.props.forestGate},
+    {name:"Portail de la cité",...city.props.portal}
+  ];
+  let best=19,chosen=null;
+  for(const t of choices){
+    const p=cartePoint(t.x,t.z);
+    const d=Math.hypot(x-p.x,y-p.y);
+    if(d<best){best=d;chosen=t;}
+  }
+  if(chosen){
+    destinationCarte=chosen;
+    dessinerGrandeCarte();
+  }
+});
+window.addEventListener("keydown",e=>{
+  if(e.code==="KeyM"&&!e.repeat){e.preventDefault();changerCarte();}
+  else if(e.code==="Escape"&&carteMondeOuverte){e.preventDefault();changerCarte();}
+});
+
 const carteCanvas=document.querySelector("#miniCarte");
 const carteCtx=carteCanvas.getContext("2d");
 function dessinerMiniCarte() {
@@ -2939,7 +3245,10 @@ function dessinerMiniCarte() {
   cadre.hidden=region!=="ville";
   if(region!=="ville")return;
   const c=carteCtx,C=160,half=C/2,range=90,scale=C/(range*2);
-  document.querySelector("#nomQuartier").textContent=city.districtAt(heros.position);
+  const endroit=city.districtAt(heros.position);
+  document.querySelector("#nomQuartier").textContent=destinationCarte?
+    endroit+" · "+Math.round(Math.hypot(destinationCarte.x-heros.position.x,
+      destinationCarte.z-heros.position.z))+" m":endroit;
   c.clearRect(0,0,C,C);
   c.save();
   c.beginPath();c.arc(half,half,78,0,Math.PI*2);c.clip();
@@ -2996,6 +3305,7 @@ function miseAJourInterface() {
     distance(heros.position,city.props.forestGate)<5.7);
   const dialogue=region==="ville" && city.nearestCitizen(heros.position,3.8);
   const lieu=region==="ville" && city.nearestLandmark(heros.position,5.6);
+  const avantPoste=region==="ville" && city.nearestOutpost(heros.position,6.5);
   const presForet=region==="foret" && (
     distance(heros.position,{x:0,z:-11})<4.2 ||
     distance(heros.position,{x:12,z:12})<4.2 ||
@@ -3004,7 +3314,7 @@ function miseAJourInterface() {
     distance(heros.position,{x:-11,z:-13})<3.9);
   const sortie=region==="donjon" && mortsDonjon>=3 &&
     distance(heros.position,{x:0,z:14})<4.2;
-  document.querySelector("#entrer").hidden=!(presVille||presForet||sortie||dialogue||lieu);
+  document.querySelector("#entrer").hidden=!(presVille||presForet||sortie||dialogue||lieu||avantPoste);
   document.querySelector("#objectif").textContent=region==="ville"?
     city.districtAt(heros.position)+" · Donjons terminés : "+etat.donjons:
     region==="foret"?"Forêt ancienne · Portail et chemin de retour vers la ville":
@@ -3015,7 +3325,7 @@ function miseAJourInterface() {
 }
 
 function actualiser(dt) {
-  if (panneauOuvert || story.isOpen()) return;
+  if (panneauOuvert || story.isOpen() || carteMondeOuverte) return;
   roulade = Math.max(0, roulade - dt);
   invulnerabilite = Math.max(0, invulnerabilite - dt);
   animationAttaque = Math.max(0, animationAttaque - dt);
@@ -3144,7 +3454,7 @@ window.addEventListener("resize", () => {
 });
 camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
-if(!restaurerProgression())if(!restaurerProgression()){
+if(!restaurerProgression()){
   etat=creerEtat(1,20);
   genererVille();
   story.debutPremiereVie();
