@@ -159,7 +159,7 @@ const materiauOmbre=new THREE.MeshBasicMaterial({
   depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1
 });
 const ombreSol=mesh(new THREE.PlaneGeometry(1.7,1.7),
-  materiauOmbre,heros,0,.035,0);
+  materiauOmbre.clone(),heros,0,.035,0);
 ombreSol.rotation.x=-Math.PI/2;
 const coeurPorte=mesh(new THREE.IcosahedronGeometry(.2,1),
   new THREE.MeshStandardMaterial({color:0xb8dbb0,emissive:0x5ddda5,emissiveIntensity:1.6,
@@ -1410,7 +1410,7 @@ function actualiser(dt) {
   // Le héros suit les rues et les pentes (et conserve la hauteur du saut).
   heros.position.y=solActuel()+hauteurSaut;
   ombreSol.position.y=.035-hauteurSaut;
-  materiauOmbre.opacity=.28+.3*Math.exp(-hauteurSaut*.38);
+  ombreSol.material.opacity=.28+.3*Math.exp(-hauteurSaut*.38);
   ombreSol.scale.setScalar(1+hauteurSaut*.12);
   const bouge=Math.hypot(dx,dz)>.05;
   if(bouge){
