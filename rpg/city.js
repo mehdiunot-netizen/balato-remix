@@ -922,11 +922,11 @@ export function createCityWorld(THREE, scene) {
       line,alongX,sign:i%3===0?-1:1,speed:.7+seeded(i)*.78,legs,phase:i*3.1});
   }
   // Atmosphere sky follows the player; a sunlit blue-grey horizon.
-  const skyUniforms={night:{value:0}};
+  const skyUniforms={night:{value:0},cloudTime:{value:0}};
   const sky=new THREE.Mesh(new THREE.SphereGeometry(230,28,18),new THREE.ShaderMaterial({
     uniforms:skyUniforms,
     vertexShader:"varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader:"precision mediump float;varying vec3 v;uniform float night;void main(){float h=normalize(v).y;vec3 daySky=mix(vec3(.35,.52,.57),vec3(.085,.24,.40),smoothstep(-.10,.75,h));vec3 nightSky=mix(vec3(.075,.105,.15),vec3(.008,.025,.060),smoothstep(-.08,.75,h));float dusk=sin(3.14159*night);vec3 sky=mix(daySky,nightSky,night);sky+=exp(-pow((h-.04)*7.,2.))*vec3(.18,.085,.04)*dusk;float star=step(.9988,fract(sin(dot(normalize(v).xz,vec2(437.2,197.4)))*43758.5453));sky+=star*vec3(.22,.25,.30)*smoothstep(.72,1.,night)*step(.15,h);gl_FragColor=vec4(sky,1.);}",
+    fragmentShader:"precision mediump float;varying vec3 v;uniform float night,cloudTime;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}void main(){vec3 dir=normalize(v);float h=dir.y;vec3 daySky=mix(vec3(.35,.52,.57),vec3(.085,.24,.40),smoothstep(-.10,.75,h));vec3 nightSky=mix(vec3(.075,.105,.15),vec3(.008,.025,.060),smoothstep(-.08,.75,h));float dusk=sin(3.14159*night);vec3 sky=mix(daySky,nightSky,night);sky+=exp(-pow((h-.04)*7.,2.))*vec3(.18,.085,.04)*dusk;vec2 p=dir.xz*12.+vec2(cloudTime*.0014,cloudTime*.0005);float haze=noise(p*.85)+.22*noise(p*1.75);float clouds=smoothstep(.53,.73,haze)*smoothstep(.02,.38,h)*(1.-night);sky=mix(sky,vec3(.78,.82,.83),clouds*.48);float star=step(.9988,fract(sin(dot(dir.xz,vec2(437.2,197.4)))*43758.5453));sky+=star*vec3(.22,.25,.30)*smoothstep(.72,1.,night)*step(.15,h);gl_FragColor=vec4(sky,1.);}",
     side:THREE.BackSide,depthWrite:false,fog:false
   }));
   sky.renderOrder=-10;group.add(sky);
@@ -988,6 +988,7 @@ export function createCityWorld(THREE, scene) {
     if(!group.visible)return;
     const dark=Math.max(0,Math.min(1,1-daylight));
     skyUniforms.night.value=dark;
+    skyUniforms.cloudTime.value=time;
     materials.litWindows.color.setRGB(.22+.77*dark,.18+.57*dark,.15+.30*dark);
     materials.led.color.setRGB(.22+.77*dark,.24+.65*dark,.29+.49*dark);
     blue.intensity=.55+2.35*dark;
