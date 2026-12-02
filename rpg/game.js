@@ -740,7 +740,53 @@ function afficherStatut(ouvert) {
       "En cas d'alerte : toutes les compétences gagnent +1 rang.";
 }
 
+const carteCanvas=document.querySelector("#miniCarte");
+const carteCtx=carteCanvas.getContext("2d");
+function dessinerMiniCarte() {
+  const cadre=document.querySelector("#radar");
+  cadre.hidden=region!=="ville";
+  if(region!=="ville")return;
+  const c=carteCtx,C=160,half=C/2,range=90,scale=C/(range*2);
+  document.querySelector("#nomQuartier").textContent=city.districtAt(heros.position);
+  c.clearRect(0,0,C,C);
+  c.save();
+  c.beginPath();c.arc(half,half,78,0,Math.PI*2);c.clip();
+  c.fillStyle="#283c36";c.fillRect(0,0,C,C);
+  c.strokeStyle="#657970";c.lineWidth=7*scale;c.beginPath();
+  const startX=Math.floor((heros.position.x-range)/48)*48;
+  const endX=heros.position.x+range;
+  for(let x=startX;x<=endX;x+=48){
+    if(Math.abs(x)>240)continue;
+    const px=half+(x-heros.position.x)*scale;
+    c.moveTo(px,0);c.lineTo(px,C);
+  }
+  const startZ=Math.floor((heros.position.z-range)/48)*48;
+  for(let z=startZ;z<=heros.position.z+range;z+=48){
+    if(Math.abs(z)>240)continue;
+    const py=half+(z-heros.position.z)*scale;
+    c.moveTo(0,py);c.lineTo(C,py);
+  }
+  c.stroke();
+  function point(x,z,color,r) {
+    const px=half+(x-heros.position.x)*scale;
+    const py=half+(z-heros.position.z)*scale;
+    if(Math.hypot(px-half,py-half)>77)return;
+    c.fillStyle=color;c.beginPath();c.arc(px,py,r,0,Math.PI*2);c.fill();
+  }
+  point(0,-24,"#bfa6ff",4);
+  point(0,-330,"#a4eac5",4);
+  for(const spot of [[-56,-46],[55,-46],[55,54],[-55,54],[-160,6],[145,-95]]){
+    point(spot[0],spot[1],"#edcf83",2.4);
+  }
+  c.translate(half,half);
+  c.rotate(heros.rotation.y);
+  c.fillStyle="#fbebc0";c.strokeStyle="#1c2d31";c.lineWidth=1.6;
+  c.beginPath();c.moveTo(0,-10);c.lineTo(6,7);c.lineTo(0,4);c.lineTo(-6,7);c.closePath();
+  c.fill();c.stroke();
+  c.restore();
+}
 function miseAJourInterface() {
+  dessinerMiniCarte();
   document.querySelector("#vie").style.width=(100*etat.vie/etat.vieMax)+"%";
   document.querySelector("#endurance").style.width=etat.endurance+"%";
   document.querySelector("#santeTexte").textContent=Math.ceil(etat.vie)+"/"+etat.vieMax;
@@ -778,7 +824,7 @@ function actualiser(dt) {
   const l = Math.max(1, Math.hypot(x, y));
   const dx = (x * Math.cos(cameraAngle) - y * Math.sin(cameraAngle)) / l;
   const dz = (-x * Math.sin(cameraAngle) - y * Math.cos(cameraAngle)) / l;
-  const vitesse = roulade ? 13 : 5;
+  const vitesse = roulade ? 13 : region==="ville" && Math.hypot(x,y)>.8 ? 8.3 : 5;
   heros.position.y = Math.max(0, heros.position.y + vitesseVerticale * dt);
   vitesseVerticale -= 17 * dt;
   if (heros.position.y <= 0) { heros.position.y = 0; vitesseVerticale = Math.max(0, vitesseVerticale); }
