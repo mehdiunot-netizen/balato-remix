@@ -3261,6 +3261,20 @@ function lancerCinematiqueMagie3D(onTerminee=()=>{}){
   scene.add(effet);
   effet.add(racine,dechirure);
   dechirure.position.y=23;
+  // Couronne magique derrière la faille et onde au sol : deux maillages légers,
+  // sans post-traitement WebGL coûteux pour l'iPhone.
+  const halo=new THREE.Mesh(new THREE.RingGeometry(4.0,5.2,48),
+    new THREE.MeshBasicMaterial({color:0x96c9ff,side:THREE.DoubleSide,
+      transparent:true,opacity:.42,depthWrite:false,blending:THREE.AdditiveBlending}));
+  halo.position.z=-.45;
+  dechirure.add(halo);
+  const onde=new THREE.Mesh(new THREE.RingGeometry(.92,1.12,48),
+    new THREE.MeshBasicMaterial({color:0x83f0d9,side:THREE.DoubleSide,
+      transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  onde.position.y=.12;
+  onde.rotation.x=-Math.PI/2;
+  onde.visible=false;
+  effet.add(onde);
   const matLueur=new THREE.MeshBasicMaterial({color:0x9c79ff,side:THREE.DoubleSide,
     transparent:true,opacity:.88,depthWrite:false,blending:THREE.AdditiveBlending});
   const forme=new THREE.Shape();
@@ -3299,7 +3313,8 @@ function lancerCinematiqueMagie3D(onTerminee=()=>{}){
   }
   racine.scale.y=.001;
   // Un seul nuage de particules, géométrie réutilisée à chaque image.
-  const total=115,positions=new Float32Array(total*3);
+  const mobile=window.matchMedia("(max-width: 700px)").matches;
+  const total=mobile?72:115,positions=new Float32Array(total*3);
   const particulesGeom=new THREE.BufferGeometry();
   particulesGeom.setAttribute("position",new THREE.BufferAttribute(positions,3));
   const particules=new THREE.Points(particulesGeom,new THREE.PointsMaterial({
@@ -3320,8 +3335,9 @@ function lancerCinematiqueMagie3D(onTerminee=()=>{}){
   for(const key of Object.keys(touches))touches[key]=false;
   joystick.x=0;joystick.y=0;
   stick.style.transform="translate(0,0)";
-  magie3D={effet,dechirure,racine,particules,positions,total,eclairage,
-    legend,elapsed:0,duree:12.5,onTerminee,ancienneFocale:camera.fov};
+  magie3D={effet,dechirure,racine,halo,onde,particules,positions,total,eclairage,
+    legend,derniereLegende:"",teinteMagie:new THREE.Color(0x414277),
+    elapsed:0,duree:12.5,onTerminee,ancienneFocale:camera.fov};
   return true;
 }
 function terminerCinematiqueMagie3D(){
@@ -3339,6 +3355,8 @@ function terminerCinematiqueMagie3D(){
   document.body.classList.remove("cinematique-magie");
   camera.fov=c.ancienneFocale;
   camera.updateProjectionMatrix();
+  // L'ambiance du monde est recalculée sans la perturbation violette.
+  appliquerAmbiance();
   c.onTerminee();
 }
 function animerCinematiqueMagie3D(dt){
@@ -3351,7 +3369,18 @@ function animerCinematiqueMagie3D(dt){
   c.dechirure.scale.set(Math.max(.001,progres),Math.max(.001,progres),1);
   c.dechirure.rotation.z=Math.sin(t*2)*.015;
   c.racine.scale.y=Math.max(.001,Math.min(1,(t-5)/4));
+  c.halo.material.opacity=progres*(.24+Math.sin(t*3.5)*.06);
+  c.halo.rotation.z=t*.08;
+  const ondeProgres=Math.min(1,Math.max(0,(t-5.15)/3.5));
+  c.onde.visible=t>=5.15&&t<8.65;
+  c.onde.scale.setScalar(1+ondeProgres*15);
+  c.onde.material.opacity=c.onde.visible?.65*(1-ondeProgres):0;
   c.eclairage.intensity=progres*(2.1+Math.sin(t*8)*.6);
+  // Le monde technologique s'obscurcit quand la magie envahit la cité.
+  const coupure=Math.min(1,Math.max(0,(t-.4)/2.3));
+  soleil.intensity*=1-.42*coupure;
+  lumiereCiel.intensity*=1-.22*coupure;
+  renderer.toneMappingExposure*=1-.11*coupure;
   const p=city.props.portal;
   const a=Math.min(1,t/9.5);
   // Contre-plongée depuis la place, puis approche de la fissure.
@@ -3373,12 +3402,18 @@ function animerCinematiqueMagie3D(dt){
     c.positions[k]-=p.x;c.positions[k+2]-=p.z;
   }
   c.particules.geometry.attributes.position.needsUpdate=true;
-  if(t<2)c.legend.textContent="Les panneaux de la cité s’éteignent.";
-  else if(t<5)c.legend.textContent="Une déchirure apparaît dans le ciel.";
-  else if(t<8.5)c.legend.textContent="Des racines impossibles traversent la place.";
-  else c.legend.textContent="À dix ans, tu viens de voir l’impossible.";
-  // Fluctuation violette dans la brume, conservée uniquement pendant l'effet.
-  scene.fog.color.lerp(new THREE.Color(0x414277),progres*.42);
+  const legende=t<2?"Les panneaux de la cité s’éteignent.":
+    t<5?"Une déchirure apparaît dans le ciel.":
+    t<8.5?"Des racines impossibles traversent la place.":
+    "À dix ans, tu viens de voir l’impossible.";
+  // Actualiser le texte seulement quand le plan change évite 60 écritures DOM/s.
+  if(legende!==c.derniereLegende){
+    c.legend.textContent=legende;
+    c.derniereLegende=legende;
+  }
+  // La brume et le ciel se teintent, puis l'ambiance normale revient au final.
+  scene.fog.color.lerp(c.teinteMagie,progres*.42);
+  scene.background.copy(scene.fog.color);
   if(t>=c.duree)terminerCinematiqueMagie3D();
 }
 
