@@ -143,3 +143,36 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
 .pointsStats{grid-column:1/-1;color:#e5ca9c;font-size:12px;font-weight:700;margin:5px 0 8px}
 .ligne{align-items:center;gap:4px}
 .ajouterStat{width:26px;height:26px;flex-shrink:0;border-radius:50%;border:1px solid #c8d6a5a9;background:#344d55;color:#fff4d8;font-size:16px;touch-action:manipulation}
+
+
+/* Carte générale du monde ouvert : lisible sur Safari, caméra 3D inchangée. */
+#ouvrirGrandeCarte{
+  margin:0;padding:0;width:38px;height:38px;display:grid;place-items:center;
+  font-size:23px;line-height:1;background:#0b141f55;color:#e5ecee;
+  border:1px solid #d5dac68e;border-radius:50%;
+  box-shadow:0 2px 6px #0006;backdrop-filter:blur(3px);touch-action:manipulation;
+}
+#carteGlobale[hidden]{display:none!important}
+#carteGlobale{
+  position:fixed;inset:0;z-index:45;background:#030b11e8;
+  display:grid;place-items:center;padding:clamp(7px,3vw,16px);
+  touch-action:pan-y;
+}
+.carteCadre{
+  width:min(660px,98vw);max-height:96dvh;overflow-y:auto;
+  background:linear-gradient(145deg,#172e32,#0c2129);
+  border:1px solid #c8b28a99;border-radius:14px;
+  padding:clamp(9px,2.4vw,16px);box-shadow:0 10px 40px #000b;
+  touch-action:pan-y;overscroll-behavior:contain;
+}
+.carteEntete{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px}
+.carteEntete strong{display:block;color:#f5e1b5;font:700 16px Georgia,serif;letter-spacing:.07em}
+.carteEntete small{display:block;color:#bdcfc5;font-size:10px;letter-spacing:.05em}
+#fermerGrandeCarte{width:39px;height:39px;border-radius:8px;font-size:18px;flex-shrink:0;touch-action:manipulation}
+#carteGlobaleCanvas{display:block;width:min(560px,100%);height:auto;max-height:71dvh;aspect-ratio:1/1;object-fit:contain;margin:auto;touch-action:manipulation;border:1px solid #d5c9a04e;border-radius:7px;box-shadow:inset 0 0 20px #0007}
+#carteLegende{color:#d8dfce;text-align:center;font:12px/1.5 system-ui,sans-serif;margin:8px auto 2px;max-width:510px}
+@media (max-width:660px){
+  #ouvrirGrandeCarte{width:36px;height:36px;font-size:21px}
+  .carteEntete strong{font-size:14px}
+  #carteGlobaleCanvas{max-height:71dvh}
+}
