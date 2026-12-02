@@ -5,6 +5,34 @@ export function createVisualWorld(THREE, scene) {
   scene.add(visual);
   let region = "foret", skyTime=0, particles=null, pond=null, glow=null;
   const d = new THREE.Object3D();
+  const forestRadius=890;
+  const renderChunks=[];
+  let lastCull=-1;
+  const ease=(a,b,t)=>{
+    const x=Math.max(0,Math.min(1,(t-a)/(b-a)));
+    return x*x*(3-2*x);
+  };
+  const hill=(x,z,cx,cz,sx,sz,h)=>{
+    const dx=(x-cx)/sx,dz=(z-cz)/sz;
+    return h*Math.exp(-.5*(dx*dx+dz*dz));
+  };
+  function elevationAt(x,z){
+    if(region!=="foret")return 0;
+    const r=Math.hypot(x,z);
+    const natural=5.1*Math.sin(x/92)+4.2*(Math.cos(z/135)-1)+
+      2.4*Math.sin((x-z)/77)+
+      hill(x,z,-520,430,210,180,35)+
+      hill(x,z,540,470,220,190,31)+
+      hill(x,z,-410,-540,190,240,26)+
+      hill(x,z,510,-590,220,230,30);
+    return natural*ease(20,54,r);
+  }
+  function distanceToTrail(x,z){
+    const ax=8,az=8,bx=310,bz=-218;
+    const vx=bx-ax,vz=bz-az;
+    const t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/(vx*vx+vz*vz)));
+    return Math.hypot(x-(ax+t*vx),z-(az+t*vz));
+  }
   const mat=(color)=>new THREE.MeshStandardMaterial({color,roughness:.96});
   const pierre=mat(0x68706e), roc=mat(0x3e5551), tronc=mat(0x615043);
   const bleu=new THREE.MeshBasicMaterial({color:0x9ccffc,transparent:true,opacity:.76,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
@@ -18,19 +46,38 @@ export function createVisualWorld(THREE, scene) {
     place(new THREE.BoxGeometry(w,h,deep),material,x,y,z,parent);
   function inst(geo,material,items) {
     if(!items.length)return;
-    const mesh=new THREE.InstancedMesh(geo,material,items.length);
-    mesh.frustumCulled=false;
-    items.forEach((v,i)=>{
-      d.position.set(v.x,v.y||0,v.z);
-      d.rotation.set(0,v.rot||0,v.tilt||0);
-      d.scale.set(v.sx||1,v.sy||1,v.sz||1);
-      d.updateMatrix();
-      mesh.setMatrixAt(i,d.matrix);
-      if(v.color)mesh.setColorAt(i,new THREE.Color(v.color));
-    });
-    mesh.instanceMatrix.needsUpdate=true;
-    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
-    visual.add(mesh);
+    const useChunks=region==="foret"&&items.length>90;
+    const tiles=new Map();
+    if(useChunks){
+      for(const v of items){
+        const key=Math.floor(v.x/104)+":"+Math.floor(v.z/104);
+        if(!tiles.has(key))tiles.set(key,[]);
+        tiles.get(key).push(v);
+      }
+    }else tiles.set("all",items);
+    for(const part of tiles.values()){
+      const mesh=new THREE.InstancedMesh(geo,material,part.length);
+      mesh.frustumCulled=useChunks;
+      part.forEach((v,i)=>{
+        d.position.set(v.x,v.y||0,v.z);
+        d.rotation.set(0,v.rot||0,v.tilt||0);
+        d.scale.set(v.sx||1,v.sy||1,v.sz||1);
+        d.updateMatrix();
+        mesh.setMatrixAt(i,d.matrix);
+        if(v.color)mesh.setColorAt(i,new THREE.Color(v.color));
+      });
+      mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+      if(useChunks){
+        mesh.computeBoundingSphere();
+        renderChunks.push({
+          mesh,
+          x:part.reduce((sum,p)=>sum+p.x,0)/part.length,
+          z:part.reduce((sum,p)=>sum+p.z,0)/part.length
+        });
+      }
+      visual.add(mesh);
+    }
   }
   function clean() {
     while(visual.children.length) {
@@ -44,9 +91,11 @@ export function createVisualWorld(THREE, scene) {
       });
     }
     particles=null;pond=null;glow=null;
+    renderChunks.length=0;
+    lastCull=-1;
   }
   const skyUniforms={dark:{value:0}};
-  const sky=new THREE.Mesh(new THREE.SphereGeometry(80,28,18),new THREE.ShaderMaterial({
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(260,28,18),new THREE.ShaderMaterial({
     uniforms:skyUniforms,
     vertexShader:"varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader:"precision mediump float;varying vec3 dir;uniform float dark;void main(){float h=normalize(dir).y;vec3 z=mix(vec3(.037,.135,.18),vec3(.04,.055,.10),dark);vec3 m=mix(vec3(.19,.30,.31),vec3(.13,.12,.19),dark);vec3 s=mix(vec3(.45,.32,.28),vec3(.18,.14,.23),dark);vec3 c=mix(s,m,smoothstep(-.25,.25,h));c=mix(c,z,smoothstep(.03,.93,h));c+=exp(-pow((h-.015)*9.,2.))*vec3(.026,.043,.039);gl_FragColor=vec4(c,1.);}",
@@ -75,70 +124,128 @@ export function createVisualWorld(THREE, scene) {
     }
     const tx=new THREE.CanvasTexture(can);
     tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
-    tx.repeat.set(16,16);tx.colorSpace=THREE.SRGBColorSpace;
+    tx.repeat.set(region==="foret"?90:16,region==="foret"?90:16);tx.colorSpace=THREE.SRGBColorSpace;
     tx.anisotropy=4;
     return tx;
   }
   function floor() {
-    const g=new THREE.PlaneGeometry(74,74,40,40);
+    const forest=region==="foret";
+    const g=new THREE.PlaneGeometry(forest?1840:74,forest?1840:74,
+      forest?160:40,forest?160:40);
     g.rotateX(-Math.PI/2);
     const pos=g.attributes.position;
+    const colors=[];
     for(let i=0;i<pos.count;i++){
       const x=pos.getX(i),z=pos.getZ(i);
-      const w=Math.min(1,Math.max(0,(Math.abs(x)-3.4)/6));
-      const y=(Math.sin(x*.31)*Math.sin(z*.29)*.23+Math.sin(z*.65+x*.25)*.21)*w-.085;
-      pos.setY(i,y);
+      if(forest){
+        const h=elevationAt(x,z);
+        pos.setY(i,h-.11);
+        const steep=Math.hypot(elevationAt(x+2,z)-h,elevationAt(x,z+2)-h);
+        const tint=new THREE.Color().setRGB(
+          Math.max(.58,.93-steep*.55),
+          Math.max(.65,1.0-steep*.35),
+          Math.max(.61,.91-steep*.40)
+        );
+        colors.push(tint.r,tint.g,tint.b);
+      }else{
+        const w=Math.min(1,Math.max(0,(Math.abs(x)-3.4)/6));
+        pos.setY(i,(Math.sin(x*.31)*Math.sin(z*.29)*.23+
+          Math.sin(z*.65+x*.25)*.21)*w-.085);
+        colors.push(1,1,1);
+      }
     }
+    g.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
     g.computeVertexNormals();
-    const m=new THREE.MeshStandardMaterial({map:soilTexture(),color:region==="foret"?0xbbd8c6:0xb1afbf,roughness:1});
+    const m=new THREE.MeshStandardMaterial({
+      map:soilTexture(),vertexColors:true,
+      color:forest?0xbbd8c6:0xb1afbf,roughness:1
+    });
     m.userData.local=true;
     const ground=place(g,m,0,0,0);
     ground.receiveShadow=true;
   }
   function plants() {
     const grasses=[],ferns=[],flowers=[];
-    for(let i=0;i<1550;i++){
-      const x=(rnd(i*11+19)*2-1)*31,z=(rnd(i*17+2)*2-1)*32;
-      if(Math.abs(x)<2.05&&z>-17&&z<11)continue;
-      grasses.push({x,y:.04,z,sx:.38+rnd(i*2)*.7,sy:.48+rnd(i*4)*.5,sz:.5,rot:rnd(i*7)*6.28,
+    for(let i=0;i<4400;i++){
+      const x=(rnd(i*11+19)*2-1)*forestRadius;
+      const z=(rnd(i*17+2)*2-1)*forestRadius;
+      if(distanceToTrail(x,z)<2.6||Math.hypot(x,z)<11)continue;
+      if(Math.hypot(x-310,z+218)<62)continue;
+      if(Math.abs(x+270+Math.sin(z/85)*34)<7)continue;
+      const y=elevationAt(x,z);
+      grasses.push({x,y:y+.05,z,sx:.38+rnd(i*2)*.7,
+        sy:.48+rnd(i*4)*.5,sz:.5,rot:rnd(i*7)*6.28,
         color:i%7===0?0x839d75:i%3===0?0x5e8369:0x476c55});
-      if(i%11===0) ferns.push({x:x+.15,y:.08,z:z+.1,sx:.55,sy:.73,sz:.55,rot:rnd(i*8)*6.28});
-      if(i%28===0)flowers.push({x,y:.31,z,sx:.11,sy:.11,sz:.11,color:i%3===0?0xc0c0ed:i%3===1?0xe8c5dd:0xb2e9d8});
+      if(i%11===0)ferns.push({x:x+.15,y:y+.40,z:z+.1,
+        sx:.55,sy:.73,sz:.55,rot:rnd(i*8)*6.28});
+      if(i%28===0)flowers.push({x,y:y+.31,z,sx:.11,sy:.11,sz:.11,
+        color:i%3===0?0xc0c0ed:i%3===1?0xe8c5dd:0xb2e9d8});
     }
     const blade=new THREE.BufferGeometry();
-    blade.setAttribute("position",new THREE.Float32BufferAttribute([-.11,0,0,0,.68,.01,.11,0,0,0,0,-.11,0,.58,.01,0,0,.11],3));
-    blade.computeVertexNormals();
-    inst(blade,new THREE.MeshStandardMaterial({color:0xb3ccb0,side:THREE.DoubleSide,roughness:1}),grasses);
+    blade.setAttribute("position",new THREE.Float32BufferAttribute([
+      -.11,0,0,0,.68,.01,.11,0,0,0,0,-.11,0,.58,.01,0,0,.11
+    ],3));blade.computeVertexNormals();
+    inst(blade,new THREE.MeshStandardMaterial({
+      color:0xb3ccb0,side:THREE.DoubleSide,roughness:1
+    }),grasses);
     inst(new THREE.ConeGeometry(.5,.8,5),mat(0x356349),ferns);
-    inst(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0xffffff}),flowers);
+    inst(new THREE.IcosahedronGeometry(1,0),
+      new THREE.MeshBasicMaterial({color:0xffffff}),flowers);
   }
   function canopy() {
-    const trunks=[],branches=[],leaves=[],shade=[];
-    for(let i=0;i<70;i++){
-      const a=i*2.39996323+rnd(i*3)*.4, rr=Math.sqrt((i+.6)/70)*33;
-      const x=Math.cos(a)*rr,z=Math.sin(a)*rr;
-      if(Math.abs(x)<3.15&&z>-20&&z<12)continue;
-      const sc=.7+rnd(i*19)*.65;
-      trunks.push({x,y:1.75*sc,z,sx:.25*sc,sy:2.08*sc,sz:.25*sc,rot:rnd(i*8)*6.28});
-      shade.push({x,y:-.04,z,sx:1.7*sc,sy:1,sz:1.7*sc});
+    const trunks=[],branches=[],leaves=[],shade=[],rocks=[];
+    // The opening remains dense and recognizable; woodland then extends
+    // almost a kilometre in every direction around the elven settlement.
+    for(let i=0;i<1520;i++){
+      let x,z;
+      if(i<83){
+        const a=i*2.39996323+rnd(i*3)*.4;
+        const rr=Math.sqrt((i+.6)/83)*38;
+        x=Math.cos(a)*rr;z=Math.sin(a)*rr;
+      }else{
+        const a=rnd(i*12.3)*Math.PI*2;
+        const rr=38+Math.sqrt(rnd(i*49.7))*(forestRadius-52);
+        x=Math.cos(a)*rr;z=Math.sin(a)*rr;
+      }
+      if(distanceToTrail(x,z)<6.1||Math.hypot(x-310,z+218)<88)continue;
+      if(Math.abs(x+270+Math.sin(z/85)*34)<14)continue;
+      if(Math.abs(x)<4&&z>-20&&z<14)continue;
+      const ground=elevationAt(x,z);
+      const sc=.7+rnd(i*19)*.9;
+      const height=(3.6+rnd(i*37)*3.2)*sc;
+      trunks.push({x,y:ground+height*.48,z,sx:.22*sc,sy:height*.98,sz:.22*sc});
+      shade.push({x,y:ground+.03,z,sx:1.75*sc,sy:1,sz:1.75*sc});
       const hue=[0x2d5947,0x346955,0x497e62,0x294e44,0x3a6957][i%5];
-      for(let j=0;j<5;j++){
-        const angle=j*2.4+i*.77,yy=(3.4+rnd(i+j*19)*1.6)*sc;
-        const rad=(j%3===0?1.27:1.5)*sc;
-        leaves.push({x:x+Math.cos(angle)*rad*.53,y:yy,z:z+Math.sin(angle)*rad*.53,
+      for(let j=0;j<4;j++){
+        const angle=j*2.4+i*.77;
+        const yy=ground+height*(.73+rnd(i+j*19)*.24);
+        const rad=(j%3===0?1.8:1.65)*sc;
+        leaves.push({x:x+Math.cos(angle)*rad*.53,y:yy,
+          z:z+Math.sin(angle)*rad*.53,
           sx:rad*1.1,sy:rad*.73,sz:rad,rot:rnd(i+j)*6.28,color:hue});
       }
-      for(let j=0;j<2;j++){
-        const aa=i*.55+j*3.14;
-        branches.push({x:x+Math.cos(aa)*.6*sc,y:3.1*sc,z:z+Math.sin(aa)*.6*sc,
-          sx:.10*sc,sy:.9*sc,sz:.10*sc,tilt:Math.cos(aa)*.5});
+      if(i%3===0){
+        const aa=i*.55;
+        branches.push({x:x+Math.cos(aa)*.6*sc,y:ground+height*.6,
+          z:z+Math.sin(aa)*.6*sc,
+          sx:.1*sc,sy:1.0*sc,sz:.1*sc,tilt:Math.cos(aa)*.5});
+      }
+      if(i%4===0){
+        rocks.push({x:x+2,y:ground+.2,z:z+1,
+          sx:.45+rnd(i)*.45,sy:.36+rnd(i+3)*.35,sz:.5+rnd(i+2)*.55});
       }
     }
     inst(new THREE.CylinderGeometry(.63,1,1,7),tronc,trunks);
     inst(new THREE.CylinderGeometry(.7,.9,1,6),tronc,branches);
-    inst(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({color:0x709a7b,roughness:1}),leaves);
-    const shadeGeo=new THREE.CircleGeometry(1,12);shadeGeo.rotateX(-Math.PI/2);
-    inst(shadeGeo,new THREE.MeshBasicMaterial({color:0x081d15,transparent:true,opacity:.17,depthWrite:false,side:THREE.DoubleSide}),shade);
+    inst(new THREE.SphereGeometry(1,9,7),
+      new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}),leaves);
+    inst(new THREE.DodecahedronGeometry(1,0),pierre,rocks);
+    const shadeGeo=new THREE.CircleGeometry(1,12);
+    shadeGeo.rotateX(-Math.PI/2);
+    inst(shadeGeo,new THREE.MeshBasicMaterial({
+      color:0x081d15,transparent:true,opacity:.18,
+      depthWrite:false,side:THREE.DoubleSide
+    }),shade);
   }
   function cobblestones() {
     const tiles=[],rim=[];
