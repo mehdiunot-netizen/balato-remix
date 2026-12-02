@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#101c29">
-  <title>RPG fantasy — Prototype 3D</title>
+  <title>Les Vies du Héros — RPG 3D</title>
   <style>
 :root{font-family:system-ui,-apple-system,Arial,sans-serif;color:#f5f8ff;background:#101c29}
 *{box-sizing:border-box}
@@ -122,6 +122,36 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
 #nomQuartier{color:#eaf1e4;font:600 10px Georgia,serif;text-shadow:0 2px 6px black;text-align:center;max-width:139px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:660px){#radar{width:101px;height:117px;top:max(9px,env(safe-area-inset-top));right:max(7px,env(safe-area-inset-right))}#miniCarte{width:99px;height:99px}#nomQuartier{font-size:9px;max-width:106px}}
 
+
+/* Roman jouable : dialogue en bas de l'écran, environnement 3D visible derrière. */
+#recitRPG[hidden],#chroniqueRPG[hidden]{display:none!important}
+#recitRPG{position:fixed;inset:0;z-index:48;display:flex;align-items:flex-end;justify-content:center;pointer-events:auto;font-family:Georgia,serif;touch-action:manipulation}
+.recitVoile{position:absolute;inset:0;background:linear-gradient(to bottom,#0208117a 0%,#05131a12 23%,#0409143c 47%,#040810d9 100%);pointer-events:none}
+.recitCadre{position:relative;width:min(760px,96vw);margin:0 auto max(16px,env(safe-area-inset-bottom));padding:clamp(16px,4vw,27px);max-height:min(73dvh,670px);overflow-y:auto;overscroll-behavior:contain;border:1px solid #d6bb858f;border-radius:12px;background:linear-gradient(145deg,#172b31f5,#141d2ef8 70%);box-shadow:0 12px 50px #010309f0,0 0 0 3px #69786a30 inset;touch-action:pan-y}
+.recitSurTitre{font-family:system-ui,sans-serif;font-size:10px;font-weight:650;letter-spacing:.23em;color:#e3ba76;text-transform:uppercase}
+.recitLocuteur{font-size:clamp(18px,4vw,23px);font-weight:bold;color:#f5e4bd;margin:5px 0 11px;text-shadow:0 2px 6px #000a}
+.recitContenu{font-size:clamp(14px,3.8vw,16px);line-height:1.55;white-space:pre-line;color:#eef1e8;margin:0 0 16px}
+.recitChoix{display:flex;gap:8px;flex-wrap:wrap}
+.recitOption{flex:1 1 190px;font:650 13px system-ui,sans-serif;line-height:1.25;min-height:44px;background:linear-gradient(140deg,#32484dcc,#52666bbd);border:1px solid #e6d4ad90;color:#fff4db;border-radius:7px;padding:12px}
+.recitOption:active{background:#728d85}
+.recitOption:disabled{opacity:.7}
+#chroniqueBouton{margin:0;padding:0;width:38px;height:38px;display:grid;place-items:center;font-size:26px;line-height:1;background:#0b141f4d;color:#e5ecee;border:1px solid #d5dac66d;border-radius:50%;box-shadow:0 2px 6px #0006;backdrop-filter:blur(2px);touch-action:manipulation}
+#chroniqueRPG{position:fixed;inset:0;background:#030d16ee;z-index:49;display:grid;place-items:center;padding:clamp(10px,4vw,25px);touch-action:pan-y}
+.chroniqueInterne{width:min(630px,96vw);max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;padding:22px;border-radius:9px;border:1px solid #c4b39183;background:linear-gradient(160deg,#10242b,#171e29);color:#eaf1e4;font:14px/1.6 system-ui,sans-serif;touch-action:pan-y}
+.chroniqueEntete{display:flex;align-items:center;justify-content:space-between}
+.chroniqueEntete h2{color:#ecd1a3;font:700 17px Georgia,serif;letter-spacing:.08em}
+#quitterChronique{height:39px;width:42px;border-radius:7px;font-size:18px}
+.chroniqueTexte h3{margin:17px 0 5px;color:#d4be96;font:650 13px system-ui,sans-serif;letter-spacing:.08em}
+.chroniqueTexte p{white-space:pre-line;margin:5px 0 11px;font-size:13px;color:#d6e0df}
+.chroniqueTexte ol{padding-left:21px;color:#c9d5d9}
+.chroniqueTexte li{padding:4px 0;border-bottom:1px solid #b2c7c133}
+@media (max-width:660px){.recitCadre{width:calc(100vw - 18px);margin:0 9px max(8px,env(safe-area-inset-bottom));max-height:72dvh;padding:14px 15px}.recitLocuteur{margin:3px 0 8px}.recitContenu{font-size:14px;line-height:1.43;margin-bottom:12px}.recitOption{min-height:42px;flex-basis:100%;font-size:12px;padding:10px}.recitChoix{gap:6px}#chroniqueBouton{width:36px;height:36px;font-size:23px}}
+
+/* Répartition des statistiques sans rafraîchissement permanent. */
+.pointsStats{grid-column:1/-1;color:#e5ca9c;font-size:12px;font-weight:700;margin:5px 0 8px}
+.ligne{align-items:center;gap:4px}
+.ajouterStat{width:26px;height:26px;flex-shrink:0;border-radius:50%;border:1px solid #c8d6a5a9;background:#344d55;color:#fff4d8;font-size:16px;touch-action:manipulation}
+
 </style>
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
 </head>
@@ -144,7 +174,7 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
   </header>
 
   <div id="radar" aria-label="Mini-carte de la ville"><canvas id="miniCarte" width="160" height="160"></canvas><span id="nomQuartier">Cité des Portails</span></div>
-  <div id="objectif">Rejoindre le portail</div>
+  <div id="objectif">Découvrir la Cité des Portails</div>
   <div id="notification" role="status" aria-live="polite"></div>
 
   <div id="interfaceMobile">
@@ -152,7 +182,7 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
       <div id="stick"></div>
     </div>
     <div id="actions">
-      <button id="entrer" class="boutonEntree" aria-label="Entrer dans le portail" hidden>◈</button>
+      <button id="entrer" class="boutonEntree" aria-label="Interagir avec le lieu ou un personnage" hidden>◈</button>
       <button id="attaque" class="boutonAction" aria-label="Attaquer">⚔</button>
       <button id="pouvoir" class="boutonAction pouvoir" aria-label="Utiliser le pouvoir"><span class="actionSymbole">✦</span><span id="nomPouvoir" hidden>Frappe concentrée</span><small hidden>Rang <span id="rang">E</span></small></button>
       <button id="esquive" class="boutonAction esquive" aria-label="Esquive">↝</button>
@@ -178,7 +208,7 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
   </section>
 
   <aside id="aide">
-    <strong>Prototype jouable · 3D</strong>
+    <strong>Les Vies du Héros · RPG 3D</strong>
     <span>Téléphone : joystick à gauche, actions à droite, glisse sur l'écran pour tourner la caméra.</span>
     <span>Clavier : ZQSD / WASD ou flèches · J attaque · K pouvoir · E entrer · Espace esquive · R saut · Tab statut.</span>
   </aside>
@@ -269,6 +299,7 @@ function creerEtat(run = 2, age = 10) {
   return {
     run, age, niveau: 1, xp: 0, or: 0, vie: 100, vieMax: 100,
     endurance: 100, magie: 100, alerte: false,
+    pointsStats:0, multiplicateurStats:1, cyclesAnomalie:0,
     statistiques: {
       force: 3, resistance: 2, agilite: 5, endurance: 4,
       intelligence: 8, perception: 6, magie: 1,
@@ -292,6 +323,32 @@ function obtenirRang(etat, id) {
   return competence ? nomRang(rangEffectif(competence.rang, etat.alerte)) : "Verrouillé";
 }
 
+function attribuerPointStat(etat,id) {
+  if(!STATS.some(([code])=>code===id)||!(etat.pointsStats>0)||(etat.statistiques[id]||0)>=100)return false;
+  etat.statistiques[id]=Math.min(100,(etat.statistiques[id]||0)+1);
+  if(etat.statistiques[id]>=100) {
+    // At 100, the visible score stops; beyond the threshold, the hidden
+    // anomaly can reset the whole sheet to launch another progression cycle.
+  }
+  etat.pointsStats-=1;
+  verifierAnomalieStatut(etat);
+  return true;
+}
+function verifierAnomalieStatut(etat) {
+  if(etat.niveau<100)return false;
+  if(!STATS.every(([id])=>(etat.statistiques[id]||0)>=100))return false;
+  const competences=Object.values(etat.competences||{});
+  if(!competences.length||!competences.every(c=>c.maitrise>=100))return false;
+  etat.cyclesAnomalie=(etat.cyclesAnomalie||0)+1;
+  etat.multiplicateurStats=(etat.multiplicateurStats||1)*100;
+  etat.niveau=1;
+  etat.xp=0;
+  etat.pointsStats=0;
+  for(const [id] of STATS)etat.statistiques[id]=0;
+  for(const c of competences)c.maitrise=0;
+  etat.historique.push("ANOMALIE : seuil impossible. Efficacité des statistiques ×100.");
+  return true;
+}
 function progresserMaitrise(etat, id, points = 10) {
   const entree = etat.competences[id];
   if (!entree) return false;
@@ -321,9 +378,11 @@ function vaincreEnnemi(etat) {
   while (etat.xp >= etat.niveau * 80) {
     etat.xp -= etat.niveau * 80;
     etat.niveau += 1;
+    etat.pointsStats=(etat.pointsStats||0)+10;
     etat.vieMax += 5;
     etat.vie = Math.min(etat.vieMax, etat.vie + 15);
   }
+  verifierAnomalieStatut(etat);
   // Assimilation : le héros peut obtenir la technique propre à l'ennemi.
   // Cinq victoires constituent une épreuve de démonstration (pas une règle canonique).
   if (etat.victoires >= 5 && !aCompetence(etat, "griffeOmbre")) {
@@ -358,6 +417,10 @@ function terminerDonjon(etat, hasard = Math.random) {
 function retourTemporel(etat) {
   const prochain = creerEtat(etat.run + 1, Math.max(10, etat.age - 10));
   prochain.morts = etat.morts + 1;
+  // The soul retains its anomaly milestones, but not its ordinary stats,
+  // equipment or acquired skills; those still have to be reconquered.
+  prochain.cyclesAnomalie=etat.cyclesAnomalie||0;
+  prochain.multiplicateurStats=etat.multiplicateurStats||1;
   prochain.historique = etat.historique.concat([
     "Anomalie : retour temporel. Les pouvoirs doivent être reconquis."
   ]);
@@ -1348,6 +1411,415 @@ function createCityWorld(THREE, scene) {
   return {show,update,canMoveTo,nearestCitizen,nearestLandmark,districtAt,landmarks,props,stats};
 }
 
+/* Livre des vies — récit à choix, souvenirs et conséquences persistantes.
+ * Toute la narration est locale, sans compte utilisateur ni serveur.
+ */
+function initialiserHistoire() {
+  return {
+    version:2,
+    prologueTermine:false,
+    choix:{premiereVie:null,revelation:null,coeur:null,princesse:null},
+    relations:{vaelthar:0,princesse:0},
+    artefacts:{coeurForet:"inconnu"},
+    evenements:{foret:false,princesseRencontree:false,tour:false,regardDivin:false,mereSait:false},
+    rencontres:{vaelthar:0,princesse:0},
+    mortsObservees:0,
+    viesPartageesPrincesse:0,
+    donjonsTermines:0,
+    chroniques:[]
+  };
+}
+function createStorySystem(config={}) {
+  const onChange=config.onChange||(()=>{});
+  const onFirstDeath=config.onFirstDeath||(()=>{});
+  let state=initialiserHistoire();
+  let active=false, journalOpen=false;
+  const panel=document.createElement("section");
+  panel.id="recitRPG";
+  panel.hidden=true;
+  panel.setAttribute("role","dialog");
+  panel.setAttribute("aria-modal","true");
+  panel.setAttribute("aria-label","Scène de l'histoire");
+  panel.innerHTML=
+    '<div class="recitVoile"></div><div class="recitCadre">'+
+    '<div class="recitSurTitre" id="recitChapitre"></div>'+
+    '<div class="recitLocuteur" id="recitLocuteur"></div>'+
+    '<p class="recitContenu" id="recitContenu"></p>'+
+    '<div class="recitChoix" id="recitChoix"></div>'+
+    '</div>';
+  document.body.appendChild(panel);
+  const el=id=>panel.querySelector("#"+id);
+  const book=document.createElement("button");
+  book.id="chroniqueBouton";
+  book.type="button";
+  book.textContent="☷";
+  book.setAttribute("aria-label","Journal des vies et des rencontres");
+  book.title="Chronique des vies";
+  document.querySelector("#hud .identite").appendChild(book);
+  const journal=document.createElement("section");
+  journal.id="chroniqueRPG";
+  journal.hidden=true;
+  journal.setAttribute("role","dialog");
+  journal.setAttribute("aria-label","Journal des vies");
+  journal.innerHTML='<div class="chroniqueInterne"><header class="chroniqueEntete">'+
+    '<h2>CHRONIQUE DES VIES</h2><button id="quitterChronique" aria-label="Fermer">✕</button></header>'+
+    '<div class="chroniqueTexte" id="chroniqueContenu"></div></div>';
+  document.body.appendChild(journal);
+  function noter(texte){
+    state.chroniques.push({vie:state.mortsObservees+1,texte});
+    if(state.chroniques.length>120)state.chroniques.splice(0,state.chroniques.length-120);
+    onChange();
+  }
+  function modifier(fn){fn(state);onChange();}
+  function show(chapitre,locuteur,texte,choices){
+    active=true;
+    panel.hidden=false;
+    el("recitChapitre").textContent=chapitre;
+    el("recitLocuteur").textContent=locuteur;
+    el("recitContenu").textContent=texte;
+    const container=el("recitChoix");
+    container.replaceChildren();
+    choices.forEach((choice,index)=>{
+      const b=document.createElement("button");
+      b.type="button";
+      b.className="recitOption";
+      b.textContent=choice.label;
+      b.addEventListener("click",()=>{
+        // Close before invoking an action; a follow-up scene can reopen it.
+        container.querySelectorAll("button").forEach(button=>button.disabled=true);
+        close();
+        choice.action?.();
+      },{once:true});
+      container.appendChild(b);
+    });
+  }
+  function close(){active=false;panel.hidden=true;}
+  function texteLibre(t){
+    if(!Array.isArray(t))return "";
+    return t.map(x=>typeof x==="string"?x:"").filter(Boolean).join(" ");
+  }
+  function sectionJournal(title,lines) {
+    const h=document.createElement("h3");h.textContent=title;
+    const p=document.createElement("p");p.textContent=texteLibre(lines);
+    const target=journal.querySelector("#chroniqueContenu");
+    target.append(h,p);
+  }
+  function afficherJournal() {
+    if(active)return;
+    const target=journal.querySelector("#chroniqueContenu");
+    target.replaceChildren();
+    sectionJournal("LES VIES",[
+      "Vies vécues : "+(state.mortsObservees+1)+".",
+      "Première mort : "+(state.prologueTermine?"survenue à 20 ans dans le monde humain.":"à découvrir."),
+      "Les souvenirs traversent les retours temporels ; les capacités doivent être reconquises."
+    ]);
+    sectionJournal("CHOIX PERSONNELS",[
+      "Première réaction : "+(state.choix.premiereVie||"inconnue")+".",
+      "Face au secret : "+(state.choix.revelation||"indécis")+".",
+      "Cœur de la Forêt éternelle : "+state.artefacts.coeurForet+".",
+      "Avec la princesse : "+(state.choix.princesse||"rencontre à venir")+"."
+    ]);
+    sectionJournal("RENCONTRES",[
+      "Vaelthar : "+(state.rencontres.vaelthar?"rencontré":"inconnu")+
+        " · confiance "+state.relations.vaelthar+".",
+      "Princesse elfique : "+(state.rencontres.princesse?"rencontrée":"inconnue")+
+        " · confiance "+state.relations.princesse+".",
+      "Donjons réussis : "+state.donjonsTermines+"."
+    ]);
+    sectionJournal("MYSTÈRES",[
+      state.evenements.tour?
+        "Une ancienne Tour relie des mondes dont les frontières restent mystérieuses.":
+        "La Tour et les autres mondes n'ont pas encore été découverts.",
+      state.evenements.regardDivin?
+        "Une sensation persistante laisse penser que des êtres supérieurs observent les événements.":
+        "L'origine de la bénédiction est inconnue.",
+      state.evenements.mereSait?
+        "La mère du héros a fini par comprendre les nombreuses vies qu'il a traversées.":
+        "Certains proches pourraient un jour découvrir la vérité."
+    ]);
+    const h=document.createElement("h3");h.textContent="ÉVÉNEMENTS MÉMORISÉS";target.append(h);
+    const list=document.createElement("ol");
+    for(const entry of state.chroniques.slice(-24).reverse()){
+      const li=document.createElement("li");li.textContent="Vie "+entry.vie+" · "+entry.texte;list.append(li);
+    }
+    target.append(list);
+    const revivre=document.createElement("button");
+    revivre.className="recitOption";
+    revivre.type="button";
+    revivre.textContent="Revoir le souvenir de la première mort";
+    revivre.addEventListener("click",revoirPremiereVie);
+    target.append(revivre);
+    journal.hidden=false;
+    journalOpen=true;
+  }
+  function fermerJournal(){journal.hidden=true;journalOpen=false;}
+  book.addEventListener("click",()=>journalOpen?fermerJournal():afficherJournal());
+  journal.querySelector("#quitterChronique").addEventListener("click",fermerJournal);
+  function restored(data,existingRun=2){
+    const fresh=initialiserHistoire();
+    if(data?.version===2){
+      state={...fresh,...data,
+        choix:{...fresh.choix,...data.choix},
+        relations:{...fresh.relations,...data.relations},
+        artefacts:{...fresh.artefacts,...data.artefacts},
+        evenements:{...fresh.evenements,...data.evenements},
+        rencontres:{...fresh.rencontres,...data.rencontres},
+        chroniques:Array.isArray(data.chroniques)?data.chroniques.slice(-120):[]
+      };
+    }else if(existingRun>=2){
+      // A player with an earlier V9 save has already begun at age 10:
+      // respect that save instead of forcing the entire prologue again.
+      fresh.prologueTermine=true;
+      fresh.mortsObservees=Math.max(1,existingRun-1);
+      fresh.chroniques=[{vie:1,texte:"Souvenirs restaurés depuis l'ancienne sauvegarde."}];
+      state=fresh;
+    }else state=fresh;
+  }
+  function debutPremiereVie() {
+    if(state.prologueTermine)return;
+    show("PROLOGUE · PREMIÈRE VIE","LA CITÉ DES PORTAILS",
+      "Tu as vingt ans. Dans cette ville moderne, les Chasseurs traversent chaque jour des portails vers des donjons. Ce soir-là, un bruit étrange retentit au bout de la rue. Personne ne sait encore qu'il changera ton destin.",
+      [
+        {label:"Aller voir ce qui se passe",action:()=>{
+          modifier(s=>s.choix.premiereVie="courageux");
+          scenePremiereMort();
+        }},
+        {label:"Passer par une autre rue",action:()=>{
+          modifier(s=>s.choix.premiereVie="prudent");
+          scenePremiereMort();
+        }}
+      ]);
+  }
+  function scenePremiereMort() {
+    show("PROLOGUE · LE DERNIER INSTANT","UNE PRÉSENCE INHUMAINE",
+      "Quelque chose de trop rapide pour être un humain surgit devant toi. Tu essaies de réagir. Une douleur brutale, puis le silence... À vingt ans, ta première vie s'achève. Pourtant, tes souvenirs refusent de disparaître.",
+      [{label:"Ouvrir les yeux",action:()=>{
+        modifier(s=>{
+          s.prologueTermine=true;
+          s.mortsObservees=Math.max(1,s.mortsObservees);
+          s.chroniques.push({vie:1,texte:"Mort à vingt ans. Une bénédiction inconnue a réécrit le temps."});
+        });
+        onFirstDeath();
+        sceneReveil();
+      }}]);
+  }
+  function sceneReveil() {
+    show("CHAPITRE I · LA DEUXIÈME VIE","LE HÉROS · 10 ANS",
+      "Tu te réveilles dans le passé, dix années plus tôt. Tes mains sont celles d'un enfant de dix ans. Mais ton esprit se souvient du monstre, de la douleur, de tout. Devant toi, une fenêtre lumineuse apparaît : « STATUT ». Personne d'autre ne semble la voir.",
+      [
+        {label:"Garder cette bénédiction secrète",action:()=>{
+          modifier(s=>s.choix.revelation="secret");
+          noter("Le héros a choisi de cacher son retour temporel.");
+          close();
+        }},
+        {label:"Chercher quelqu'un à qui en parler",action:()=>{
+          modifier(s=>s.choix.revelation="confiance");
+          noter("Le héros cherche à comprendre son retour temporel avec de l'aide.");
+          close();
+        }}
+      ]);
+  }
+  function retourTemporel(run){
+    // Historical memories remain; people of the new timeline have not
+    // personally met the hero yet. Their trust must be earned again.
+    const relationPrincesse=state.relations.princesse;
+    const princesseConnue=state.evenements.princesseRencontree;
+    if(princesseConnue&&relationPrincesse>=3){
+      state.viesPartageesPrincesse=(state.viesPartageesPrincesse||0)+1;
+    }
+    state.artefacts.coeurForet="inconnu";
+    state.evenements.foret=false;
+    state.evenements.princesseRencontree=false;
+    state.relations.vaelthar=0;
+    state.relations.princesse=0;
+    state.choix.coeur=null;
+    state.choix.princesse=null;
+    state.mortsObservees=Math.max(state.mortsObservees,run-1);
+    noter("Retour temporel, vie "+run+" : le monde oublie le héros, mais pas ses souvenirs.");
+    if(run>=5&&!state.evenements.regardDivin){
+      modifier(s=>s.evenements.regardDivin=true);
+      show("ENTRE LES VIES","UNE VOIX INCONNUE",
+        "Pendant un instant hors du temps, des murmures résonnent : « Les mortels ne devraient pas pouvoir recommencer... » Puis tout disparaît. Il y a peut-être des spectateurs derrière ta bénédiction.",
+        [{label:"Se réveiller",action:close}]);
+    }
+    if(run>=500&&!state.evenements.mereSait){
+      modifier(s=>s.evenements.mereSait=true);
+      noter("Après d'innombrables vies, sa mère commence enfin à comprendre son secret.");
+      show("UNE VIE PARMI DES CENTAINES","LE SOUVENIR DE SA MÈRE",
+        "Après tant de recommencements, tu ne portes plus seulement tes propres souvenirs. Ta mère reconnaît dans ton regard une fatigue impossible à expliquer pour ton âge. « Depuis combien de temps portes-tu tout ça, mon enfant ? »",
+        [{label:"Lui répondre",action:()=>{
+          noter("Le héros a partagé une partie de son fardeau avec sa mère.");
+          close();
+        }},{label:"L'étreindre sans rien dire",action:()=>{
+          noter("Sa mère a compris sans recevoir d'explication.");
+          close();
+        }}]);
+    }
+  }
+  function entrerMondeElfique() {
+    if(state.evenements.foret)return;
+    // The hero appears asleep, the king waits for several minutes before he stirs.
+    show("CHAPITRE II · LA FORÊT ÉTERNELLE","AU-DELÀ DU MONDE HUMAIN",
+      "Un passage instable t'a projeté dans une immense forêt d'un autre monde. Tu es inconscient, allongé dans l'herbe. Depuis près de dix minutes, un roi elfe aux traits imposants t'observe sans te réveiller. Il s'appelle Vaelthar. Dans ta main apparaît un artefact inconnu : le Cœur de la Forêt éternelle.",
+      [{label:"Se réveiller et découvrir l'inconnu",action:sceneVaelthar}]);
+  }
+  function sceneVaelthar() {
+    show("CHAPITRE II · LE ROI ELFE","VAELTHAR",
+      "« Tu n'es pas de notre peuple. Et cet objet... je connais sa présence, mais pas ses secrets. Permettrais-tu que je l'examine ? » Le roi ne sait rien de tes vies antérieures. Le Cœur pulse doucement entre tes doigts.",
+      [
+        {label:"Lui confier le Cœur",action:()=>{
+          modifier(s=>{
+            s.choix.coeur="confié";
+            s.artefacts.coeurForet="Vaelthar";
+            s.relations.vaelthar+=3;
+          });
+          terminerVaelthar("Vaelthar accepte l'artefact avec précaution. « Je veillerai à ce qu'il ne tombe pas entre de mauvaises mains. »");
+        }},
+        {label:"Le laisser examiner sans le donner",action:()=>{
+          modifier(s=>{
+            s.choix.coeur="examiné";
+            s.artefacts.coeurForet="héros";
+            s.relations.vaelthar+=2;
+          });
+          terminerVaelthar("Vaelthar incline la tête. « Ta prudence t'honore. Nous pouvons apprendre ensemble. »");
+        }},
+        {label:"Refuser poliment",action:()=>{
+          modifier(s=>{
+            s.choix.coeur="conservé";
+            s.artefacts.coeurForet="héros";
+            s.relations.vaelthar-=1;
+          });
+          terminerVaelthar("Vaelthar recule légèrement. « C'est ton choix. Je ne t'arracherai pas cet objet. »");
+        }}
+      ]);
+  }
+  function terminerVaelthar(reponse) {
+    modifier(s=>{
+      s.evenements.foret=true;
+      s.rencontres.vaelthar+=1;
+    });
+    noter("Rencontre avec Vaelthar. Cœur de la Forêt éternelle : "+state.artefacts.coeurForet+".");
+    show("CHAPITRE II · UN ACCUEIL INCERTAIN","VAELTHAR",reponse+
+      " Plus loin, une jeune guerrière elfe traverse la clairière. Il s'agit de sa cousine, la princesse du royaume.",
+      [{label:"Explorer la clairière",action:close}]);
+  }
+  function parlerVaelthar() {
+    if(!state.evenements.foret){entrerMondeElfique();return;}
+    if(state.artefacts.coeurForet==="héros"){
+      show("LE ROI ELFE","VAELTHAR",
+        "« Je sens toujours le Cœur de la Forêt éternelle. Son pouvoir n'appartient ni à toi ni à moi seul. Veux-tu me le confier, maintenant ? »",
+        [{label:"Le lui confier",action:()=>{
+          modifier(s=>{s.artefacts.coeurForet="Vaelthar";s.relations.vaelthar+=2;});
+          noter("Le Cœur de la Forêt éternelle a été confié à Vaelthar.");
+        }},{label:"Le garder",action:()=>{
+          noter("Le héros conserve le Cœur de la Forêt éternelle.");
+        }}]);
+    }else{
+      show("LE ROI ELFE","VAELTHAR",
+        "« Les anciens parlent de passages entre les mondes, et même d'une Tour capable de les relier. Je protégerai notre peuple, mais je ne peux prédire ton chemin. »",
+        [{label:"Le remercier",action:()=>{modifier(s=>s.relations.vaelthar+=1);}}]);
+    }
+  }
+  function parlerPrincesse(run,age) {
+    if(!state.evenements.foret){entrerMondeElfique();return;}
+    if(!state.evenements.princesseRencontree){
+      modifier(s=>{s.evenements.princesseRencontree=true;s.rencontres.princesse+=1;});
+      if(state.viesPartageesPrincesse>=2){
+        show("UN SOUVENIR QUI N'APPARTIENT PAS À CETTE VIE","LA PRINCESSE ELFIQUE",
+          "La princesse s'arrête devant toi, troublée. « Je ne t'ai jamais rencontré... et pourtant je me souviens de quelques instants que nous n'avons pas encore vécus. Tu es déjà revenu, n'est-ce pas ? » Seules les vies que vous avez réellement partagées semblent lui revenir.",
+          [{label:"Lui raconter ce qu'elle a traversé avec toi",action:()=>{
+            modifier(s=>{s.relations.princesse+=3;s.choix.princesse="souvenirs partagés";});
+            noter("La princesse a retrouvé des fragments de vos vies partagées.");
+          }},{label:"Préserver ses souvenirs fragiles",action:()=>{
+            modifier(s=>{s.relations.princesse+=1;s.choix.princesse="discrétion";});
+            noter("Le héros a choisi de ne pas bouleverser les souvenirs de la princesse.");
+          }}]);
+        return;
+      }
+      // Exact dialogue from the narrative design for the protagonist's second life.
+      const msg=run===2?
+        "Princesse : « Attends… Pourquoi il y a un deux à côté de ta bénédiction ? »\n\n"+
+        "Héros : « Ah, ça ? Bah… c'est ma deuxième vie. »\n\n"+
+        "Princesse : « Pardon ?! Comment ça, ta deuxième vie ?! »\n\n"+
+        "Héros : « Bah, j'avais vingt ans, un monstre m'a tué et je me suis réveillé à dix ans. »\n\n"+
+        "Princesse : « Attends, attends… Tu es en train de me dire que tu es déjà mort ?! »\n\n"+
+        "Héros : « Ouais… C'était pas très agréable, d'ailleurs. »":
+        "La princesse fixe le discret symbole qui semble te suivre. « Ce chiffre... Il change d'une vie à l'autre ? Tu es en train de me dire que tu as déjà vécu avant aujourd'hui ? »";
+      show("CHAPITRE III · LE CHIFFRE IMPOSSIBLE","LA PRINCESSE ELFIQUE",
+        msg,[{label:"Lui faire confiance",action:()=>{
+          modifier(s=>{s.choix.princesse="confiance";s.relations.princesse+=3;});
+          noter("La princesse a entendu parler des vies antérieures du héros.");
+          scenePrincesseSuite(age);
+        }},{label:"Lui demander de garder le secret",action:()=>{
+          modifier(s=>{s.choix.princesse="discrétion";s.relations.princesse+=1;});
+          noter("La princesse a accepté de garder le secret du chiffre.");
+          scenePrincesseSuite(age);
+        }}]);
+      return;
+    }
+    show("UNE ALLIÉE POSSIBLE","LA PRINCESSE ELFIQUE",
+      state.choix.princesse==="confiance"?
+        "« J'ai repensé à ce que tu m'as raconté. Je ne comprends pas encore ta bénédiction... mais je veux comprendre ce que tu traverses. »":
+        "« Je n'ai rien dit à Vaelthar au sujet de ce petit chiffre. Tu peux me faire confiance pour respecter ta parole. »",
+      [{label:"Continuer l'exploration",action:close}]);
+  }
+  function scenePrincesseSuite(age) {
+    const texte=age>=18?
+      "La princesse t'observe longuement. « Nous aurons le temps de faire connaissance, peut-être dans une autre vie. Mais ne décide pas pour moi. »":
+      "Elle s'agenouille pour se mettre à ta hauteur. « Tu portes de très vieux souvenirs pour quelqu'un de ton âge. Je ne te les demanderai pas tous aujourd'hui. »";
+    show("CHAPITRE III · UNE CONFIANCE FRAGILE","LA PRINCESSE ELFIQUE",
+      texte+" Sa magie des racines s'éveille doucement. À sa ceinture brille un sabre courbé qu'elle peut invoquer.",
+      [{label:"Lui sourire",action:close}]);
+  }
+  function examinerTour(){
+    if(!state.evenements.tour){
+      modifier(s=>s.evenements.tour=true);
+      noter("Découverte de ruines faisant allusion à la Tour et aux dimensions.");
+    }
+    show("MYSTÈRE · LES MONDES SUPERPOSÉS","UNE INSCRIPTION ANCIENNE",
+      "Des glyphes évoquent une Tour qui relierait des civilisations, des royaumes et des êtres que certains appellent dieux. Tu ne peux pas encore emprunter ce passage. Les inscriptions semblent changer lorsque tu les regardes de trop près.",
+      [{label:"Mémoriser les symboles",action:close}]);
+  }
+  function victoireDonjon(){
+    state.donjonsTermines++;
+    noter("Un donjon a été terminé. Les épreuves peuvent modifier les compétences acquises.");
+    if(state.donjonsTermines===1){
+      show("CHAPITRE I · LE PREMIER DONJON","UNE VICTOIRE QUI COMPTE",
+        "Les trois Ombres sont tombées. Le portail s'ouvre enfin. Tu comprends que la force ne vient pas seulement du nombre inscrit dans la Fenêtre de statut, mais aussi de ce que tu décides d'apprendre.",
+        [{label:"Revenir dans le monde humain",action:close}]);
+    }
+  }
+  function revoirPremiereVie(){
+    fermerJournal();
+    show("SOUVENIR · PREMIÈRE VIE","LE MONDE HUMAIN · 20 ANS",
+      "Avant ta deuxième vie, tu étais un jeune adulte de vingt ans. Une créature surgit dans les rues de la Cité des Portails. Tu meurs, mais le temps ne te laisse pas partir.",
+      [{label:"Revoir le réveil",action:()=>{
+        show("SOUVENIR · RETOUR DIX ANS EN ARRIÈRE","LE HÉROS · 10 ANS",
+          "Tu ouvres les yeux avec les mains d'un enfant de dix ans. Tous les souvenirs de tes vingt années sont encore là. Une Fenêtre de statut que toi seul peux voir apparaît, et personne ne semble comprendre ce qui s'est passé.",
+          [{label:"Reprendre l'aventure",action:close}]);
+      }}]);
+  }
+  function objectif(region){
+    if(!state.prologueTermine)return "Premier chapitre : découvrir le destin du héros.";
+    if(region==="foret"){
+      if(!state.evenements.foret)return "Une rencontre inattendue t'attend dans la forêt.";
+      if(!state.evenements.princesseRencontree)return "Rencontrer la princesse elfique.";
+      return "Explorer les ruines, parler au roi ou retourner dans la cité.";
+    }
+    if(region==="ville"&&!state.evenements.foret)return "Explorer la cité, la Guilde et le passage vers la forêt.";
+    return "";
+  }
+  return {
+    debutPremiereVie,retourTemporel,entrerMondeElfique,parlerVaelthar,
+    parlerPrincesse,examinerTour,victoireDonjon,objectif,show,close,
+    isOpen:()=>active||journalOpen,snapshot:()=>JSON.parse(JSON.stringify(state)),
+    restore:restored,afficherJournal,fermerJournal,
+    revoirPremiereVie,
+    get artefact(){return state.artefacts.coeurForet;},
+    get donnees(){return state;}
+  };
+}
+
 const canvas = document.querySelector("#scene");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
@@ -1412,6 +1884,7 @@ let missionGuilde = 0;
 const SAVE_KEY = "rpg-cite-v9";
 let dernierSauvegarde = 0;
 let ennemis = [];
+let figuresElfiques = null;
 let mortsDonjon = 0;
 let portail = null;
 let cameraAngle = 0;
@@ -1426,6 +1899,16 @@ let panneauOuvert = false;
 let selection = "frappeConcentree";
 let messageEffacement = 0;
 let temps = 0;
+const story=createStorySystem({
+  onChange:()=>sauvegarderProgression(),
+  onFirstDeath:()=>{
+    // First fatal encounter is fixed by the story; subsequent deaths
+    // use exactly the same core temporal-return mechanic.
+    etat=retourTemporel(etat);
+    genererVille();
+    sauvegarderProgression();
+  }
+});
 
 // Voyageur : silhouette d'apprenti, cape de tissu et équipement de cuir, matériaux doux.
 const heros = new THREE.Group();
@@ -1469,6 +1952,10 @@ const ombreSol=mesh(new THREE.CircleGeometry(.55,24),new THREE.MeshBasicMaterial
  color:0x060d13,transparent:true,opacity:.27,depthWrite:false,side:THREE.DoubleSide
 }),heros,0,.015,0);
 ombreSol.rotation.x=-Math.PI/2;
+const coeurPorte=mesh(new THREE.IcosahedronGeometry(.2,1),
+  new THREE.MeshStandardMaterial({color:0xb8dbb0,emissive:0x5ddda5,emissiveIntensity:1.6,
+    metalness:.16,roughness:.22}),heros,.73,1.0,-.26);
+coeurPorte.visible=false;
 scene.add(heros);
 
 // Les géométries primitives ci-dessus servent uniquement de secours si les modèles libres ne chargent pas.
@@ -1560,7 +2047,7 @@ async function chargerModelesLibres(){
 let vitesseVerticale = 0;
 let mouvementCourse = 0;
 function sauter() {
-  if (panneauOuvert || heros.position.y > .025) return;
+  if (panneauOuvert || story.isOpen() || heros.position.y > .025) return;
   vitesseVerticale = 6.8;
   message("Saut", .6);
 }
@@ -1583,6 +2070,7 @@ function effacerMonde() {
   ennemis = [];
   portail = null;
   portailRetour = null;
+  figuresElfiques=null;
 }
 
 // Textures créées localement : aucun fichier payant ni asset tiers.
@@ -1762,6 +2250,7 @@ function sauvegarderProgression() {
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({
       version:1,etat,region,missionGuilde,
+      histoire:story.snapshot(),
       position:{x:heros.position.x,z:heros.position.z}
     }));
   }catch(err){console.warn("Sauvegarde locale indisponible",err);}
@@ -1774,6 +2263,7 @@ function restaurerProgression() {
     if(donnees.version!==1||!donnees.etat?.statistiques||!donnees.etat?.competences ||
         !["ville","foret"].includes(donnees.region))return false;
     etat=donnees.etat;
+    story.restore(donnees.histoire,etat.run);
     missionGuilde=Math.max(0,Math.min(3,Number(donnees.missionGuilde)||0));
     const pos=donnees.position||{x:0,z:20};
     const x=Number.isFinite(pos.x)?pos.x:0;
@@ -1788,12 +2278,86 @@ function restaurerProgression() {
     }
     recadrerCamera();
     message("Partie retrouvée · RUN "+etat.run+" · "+etat.or+" pièces",4);
+    if(!story.donnees.prologueTermine && etat.run===1)story.debutPremiereVie();
     return true;
   }catch(err){
     console.warn("Impossible de reprendre cette sauvegarde",err);
     return false;
   }
 }
+// Figures en jeu : personnages du royaume elfique distincts des habitants de ville.
+// Des silhouettes procédurales sont conservées comme secours mobile (assets
+// haute définition encore à créer). Chaque figure est interactive dans le monde.
+function creerPersonnageElfique(nom,x,z,princesse=false){
+  const grp=new THREE.Group();
+  grp.position.set(x,0,z);
+  grp.rotation.y=Math.PI;
+  monde.add(grp);
+  const robe=mat(princesse?0x3e7464:0x38435a);
+  const soie=mat(princesse?0x729b88:0x6a7790);
+  const peau=mat(0xe4cbaa),or=mat(0xcab58c),metal=mat(0x9abdc5),
+    cheveux=mat(princesse?0xc2b98e:0xc2cad4),yeux=mat(0x2b6b66);
+  const cape=mesh(new THREE.ConeGeometry(princesse?.64:.88,2.1,14),robe,grp,0,1.14,.18);
+  cape.rotation.y=Math.PI/14;
+  mesh(new THREE.CylinderGeometry(.24,.34,1.03,12),soie,grp,0,1.57,-.03);
+  for(const cote of [-1,1]){
+    mesh(new THREE.CylinderGeometry(.12,.13,.86,8),robe,grp,cote*.39,1.51,-.08);
+    const ear=mesh(new THREE.ConeGeometry(.15,.55,8),peau,grp,cote*.45,2.34,-.03);
+    ear.rotation.z=cote*Math.PI*.43;
+    mesh(new THREE.SphereGeometry(.038,8,7),yeux,grp,cote*.12,2.31,-.34);
+  }
+  mesh(new THREE.SphereGeometry(.33,14,12),peau,grp,0,2.3,-.03);
+  mesh(new THREE.SphereGeometry(.34,12,10),cheveux,grp,0,2.48,.06).scale.set(1,.51,1.09);
+  for(const cote of [-1,1]){
+    mesh(new THREE.CylinderGeometry(.095,.12,.87,8),cheveux,grp,cote*.26,1.97,.24);
+  }
+  if(princesse){
+    mesh(new THREE.TorusGeometry(.24,.065,7,18),or,grp,0,2.64,.01).rotation.x=.12;
+    const sabre=mesh(new THREE.BoxGeometry(.07,1.16,.045),metal,grp,.78,1.24,-.34);
+    sabre.rotation.z=-.26;
+    mesh(new THREE.ConeGeometry(.11,.2,6),metal,grp,.97,1.82,-.34).rotation.z=-.25;
+    mesh(new THREE.BoxGeometry(.35,.07,.07),or,grp,.59,.79,-.32);
+    const bracelet=mesh(new THREE.TorusGeometry(.15,.04,7,14),or,grp,.4,1.22,-.13);
+    bracelet.rotation.x=Math.PI*.5;
+  }else{
+    mesh(new THREE.CylinderGeometry(.34,.38,.15,12),or,grp,0,2.68,.04);
+    for(let i=0;i<5;i++){
+      const a=i/5*Math.PI*2;
+      mesh(new THREE.ConeGeometry(.10,.30,8),or,grp,Math.cos(a)*.24,2.84,Math.sin(a)*.24);
+    }
+    const baton=mesh(new THREE.CylinderGeometry(.055,.078,2.25,8),or,grp,.77,1.25,0);
+    mesh(new THREE.OctahedronGeometry(.22,0),
+      new THREE.MeshBasicMaterial({color:0xb3efd9}),grp,.77,2.56,0);
+  }
+  const marqueur=mesh(new THREE.OctahedronGeometry(.23),new THREE.MeshBasicMaterial({
+    color:princesse?0xb5e7cc:0xf3dfaa}),grp,0,3.27,0);
+  grp.userData.marqueur=marqueur;
+  grp.userData.nom=nom;
+  return grp;
+}
+function creerRoyaumeElfique(){
+  const vaelthar=creerPersonnageElfique("Vaelthar",-4,-1,false);
+  const princesse=creerPersonnageElfique("Princesse",4,-2,true);
+  // A sealed inscription hints at the Tower without unveiling later worlds.
+  const tour=new THREE.Group();
+  tour.position.set(-11,0,-13);
+  monde.add(tour);
+  const pierre=mat(0x52615d),mousse=mat(0x436d5b);
+  for(const cote of [-1,1]){
+    boite(.76,3.6,.9,pierre,tour,cote*1.25,1.8,0);
+    boite(.95,.33,1.12,mousse,tour,cote*1.25,3.58,0);
+  }
+  boite(3.5,.75,1.15,pierre,tour,0,3.92,0);
+  const sigle=mesh(new THREE.TorusGeometry(.42,.055,8,22),
+    new THREE.MeshBasicMaterial({color:0xb8e6d7}),tour,0,2.35,-.53);
+  const vertical=boite(.11,.98,.12,mousse,tour,0,2.33,-.56);
+  figuresElfiques={vaelthar,princesse,tour};
+}
+function tailleAge(){
+  // Same fixed-distance camera, only the model's proportions change with age.
+  heros.scale.setScalar(etat.age>=18?1:.78);
+}
+
 function genererVille(apparition = {x: 0, z: 20}) {
   region = "ville";
   effacerMonde();
@@ -1806,6 +2370,7 @@ function genererVille(apparition = {x: 0, z: 20}) {
   portail = creerPortail(city.props.portal.x,city.props.portal.z);
   portailRetour = creerPortail(city.props.forestGate.x,city.props.forestGate.z);
   heros.position.set(apparition.x,0,apparition.z);
+  tailleAge();
   heros.rotation.y=0;
   recadrerCamera();
   dernierQuartier="";
@@ -1823,10 +2388,13 @@ function genererForet() {
   visuals.rebuild("foret");
   portail = creerPortail(0, -11);
   portailRetour = creerPortail(12, 12);
+  creerRoyaumeElfique();
   heros.position.set(11, 0, 7);
+  tailleAge();
   heros.rotation.y = 0;
   recadrerCamera();
   message("La forêt inconnue. Une présence magique t'attire vers les ruines.", 5);
+  story.entrerMondeElfique();
 }
 
 function creerOmbre(x,z) {
@@ -1876,6 +2444,7 @@ function genererDonjon() {
   visuals.rebuild("donjon");
   portail = creerPortail(0, 14, false);
   heros.position.set(0, 0, 9);
+  tailleAge();
   heros.rotation.y = 0;
   recadrerCamera();
   creerOmbre(-5, -4);
@@ -1885,7 +2454,7 @@ function genererDonjon() {
 }
 
 function interagir() {
-  if (panneauOuvert) return;
+  if (panneauOuvert || story.isOpen()) return;
   if (region === "ville") {
     if(distance(heros.position,city.props.portal)<5.4) {genererDonjon();return;}
     if(distance(heros.position,city.props.forestGate)<5.7) {genererForet();return;}
@@ -1923,9 +2492,12 @@ function interagir() {
     return;
   }
   if(region === "foret") {
-    if(distance(heros.position,{x:12,z:12})<4.2){genererVille({x:0,z:-310});return;}
+    if(distance(heros.position,{x:12,z:12})<4.2){genererVille({x:0,z:-310});sauvegarderProgression();return;}
+    if(distance(heros.position,{x:-4,z:-1})<3.8){story.parlerVaelthar();return;}
+    if(distance(heros.position,{x:4,z:-2})<3.8){story.parlerPrincesse(etat.run,etat.age);return;}
+    if(distance(heros.position,{x:-11,z:-13})<3.9){story.examinerTour();return;}
     if(distance(heros.position,{x:0,z:-11})<4.2){genererDonjon();return;}
-    message("Explore la forêt ou approche d'un portail.");
+    message("Explore la forêt et parle au peuple elfique.");
     return;
   }
   if (region === "donjon" && mortsDonjon >= 3 &&
@@ -1933,6 +2505,8 @@ function interagir() {
     const recompense = terminerDonjon(etat);
     if(origineDonjon==="ville")genererVille();
     else genererForet();
+    sauvegarderProgression();
+    story.victoireDonjon();
     message(recompense,7);
     return;
   }
@@ -1959,7 +2533,7 @@ function degatsEndurance() {
 }
 
 function frapper(special = false) {
-  if (panneauOuvert || region !== "donjon") return;
+  if (panneauOuvert || story.isOpen() || region !== "donjon") return;
   if (special && temps < specialDisponible) return;
   if (!special && temps < actionDisponible) return;
   if (special && selection === "pasVif") {
@@ -1995,7 +2569,8 @@ function frapper(special = false) {
   const rang = etat.competences[selection]?.rang ?? 0;
   const rangAlerte = rang + (etat.alerte ? 1 : 0);
   const base = special ? (selection === "griffeOmbre" ? 37 : 30) : 18;
-  const degats = Math.round((base + rangAlerte * 4 + etat.statistiques.force * .8) * degatsEndurance());
+  const forceEffective=etat.statistiques.force*(etat.multiplicateurStats||1);
+  const degats = Math.round((base + rangAlerte * 4 + forceEffective * .8) * degatsEndurance());
   etat.endurance = Math.max(0, etat.endurance - cout);
   dernierCoup = temps;
   animationAttaque = .22;
@@ -2033,7 +2608,7 @@ function frapper(special = false) {
 }
 
 function esquiver() {
-  if (panneauOuvert || roulade > 0) return;
+  if (panneauOuvert || story.isOpen() || roulade > 0) return;
   roulade = .22;
   invulnerabilite = .28;
   if (aCompetence(etat, "pasVif")) progresserMaitrise(etat, "pasVif", 4);
@@ -2044,6 +2619,7 @@ function mourir() {
   selection = "frappeConcentree";
   missionGuilde = 0;
   genererVille();
+  story.retourTemporel(etat.run);
   sauvegarderProgression();
   message("ANOMALIE — Retour temporel : RUN " + etat.run +
     ". Pouvoirs à récupérer par des épreuves.", 8);
@@ -2145,14 +2721,35 @@ function afficherStatut(ouvert) {
   if (!ouvert) return;
   const liste = document.querySelector("#listeStats");
   liste.replaceChildren();
+  const points=document.createElement("p");
+  points.className="pointsStats";
+  points.textContent="Points disponibles : "+(etat.pointsStats||0);
+  liste.append(points);
   for (const [id, nom] of STATS) {
     const div = document.createElement("div");
     div.className = "ligne";
     const label = document.createElement("span");
     label.textContent = nom;
     const valeur = document.createElement("b");
-    valeur.textContent = String(etat.statistiques[id]);
+    valeur.textContent = String(etat.statistiques[id]||0);
     div.append(label, valeur);
+    if((etat.pointsStats||0)>0 && (etat.statistiques[id]||0)<100){
+      const plus=document.createElement("button");
+      plus.type="button";
+      plus.className="ajouterStat";
+      plus.textContent="+";
+      plus.setAttribute("aria-label","Augmenter "+nom);
+      plus.addEventListener("click",()=>{
+        const oldCycles=etat.cyclesAnomalie||0;
+        if(attribuerPointStat(etat,id)){
+          if((etat.cyclesAnomalie||0)>oldCycles)
+            message("ANOMALIE : tes statistiques semblent réinitialisées, mais leur puissance a été multipliée.",7);
+          sauvegarderProgression();
+          afficherStatut(true);
+        }
+      });
+      div.append(plus);
+    }
     liste.append(div);
   }
   const capacites = document.querySelector("#listePouvoirs");
@@ -2246,7 +2843,10 @@ function miseAJourInterface() {
   const lieu=region==="ville" && city.nearestLandmark(heros.position,5.6);
   const presForet=region==="foret" && (
     distance(heros.position,{x:0,z:-11})<4.2 ||
-    distance(heros.position,{x:12,z:12})<4.2);
+    distance(heros.position,{x:12,z:12})<4.2 ||
+    distance(heros.position,{x:-4,z:-1})<3.8 ||
+    distance(heros.position,{x:4,z:-2})<3.8 ||
+    distance(heros.position,{x:-11,z:-13})<3.9);
   const sortie=region==="donjon" && mortsDonjon>=3 &&
     distance(heros.position,{x:0,z:14})<4.2;
   document.querySelector("#entrer").hidden=!(presVille||presForet||sortie||dialogue||lieu);
@@ -2254,11 +2854,13 @@ function miseAJourInterface() {
     city.districtAt(heros.position)+" · Donjons terminés : "+etat.donjons:
     region==="foret"?"Forêt ancienne · Portail et chemin de retour vers la ville":
     "Épreuve : Ombres "+mortsDonjon+"/3";
-  if(panneauOuvert)afficherStatut(true);
+  const storyObjectif=story.objectif(region);
+  if(storyObjectif && region!=="donjon")document.querySelector("#objectif").textContent=storyObjectif;
+  // Do not replace stat buttons every 130 ms: mobile taps need stable DOM.
 }
 
 function actualiser(dt) {
-  if (panneauOuvert) return;
+  if (panneauOuvert || story.isOpen()) return;
   roulade = Math.max(0, roulade - dt);
   invulnerabilite = Math.max(0, invulnerabilite - dt);
   animationAttaque = Math.max(0, animationAttaque - dt);
@@ -2331,6 +2933,13 @@ function actualiser(dt) {
 }
 
 function afficher(dt) {
+  coeurPorte.visible=story.artefact==="héros";
+  if(figuresElfiques){
+    for(const elf of [figuresElfiques.vaelthar,figuresElfiques.princesse]){
+      const marker=elf.userData.marqueur;
+      if(marker){marker.position.y=3.27+Math.sin(temps*1.6+elf.position.x)*.14;marker.rotation.y+=dt*.4;}
+    }
+  }
   if(region==="ville")city.update(temps,dt,heros);
   else visuals.update(temps,dt,heros);
   if(animationHero)animationHero.update(dt);
@@ -2378,7 +2987,11 @@ window.addEventListener("resize", () => {
 });
 camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
-if(!restaurerProgression())genererVille();
+if(!restaurerProgression())if(!restaurerProgression()){
+  etat=creerEtat(1,20);
+  genererVille();
+  story.debutPremiereVie();
+}
 chargerModelesLibres();
 miseAJourInterface();
 boucle();
