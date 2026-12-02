@@ -31,6 +31,6 @@ test("24h, aube, jour, crépuscule, nuit",()=>{
 test("temps suspendu pendant dialogues et borné contre les sauts de frame",()=>{
   assert.equal(avancerHeure(100,0),100);
   assert.equal(avancerHeure(100,-12),100);
-  assert.equal(avancerHeure(100,2),100.06);
+  assert.ok(Math.abs(avancerHeure(100,2)-100.06)<1e-8);
   assert.ok(avancerHeure(1439.98,.05)<1);
 });
