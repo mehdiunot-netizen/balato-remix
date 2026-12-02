@@ -24,7 +24,7 @@ soleil.position.set(-7, 15, -12);
 scene.add(soleil);
 
 // Focale et recul fixes : aucun zoom utilisateur, même aux transitions.
-const camera = new THREE.PerspectiveCamera(61, 1, .1, 265);
+const camera = new THREE.PerspectiveCamera(61, 1, .1, 380);
 const CAMERA_RECUL = 6.8;
 const CAMERA_HAUTEUR = 5.05;
 function recadrerCamera() {
@@ -66,6 +66,7 @@ let region = "ville";
 let origineDonjon = "ville";
 let portailRetour = null;
 let dernierQuartier = "";
+let carteMondeOuverte=false;
 // Mission urbaine légère, intégrée au décor : pas de menu web supplémentaire.
 let missionGuilde = 0;
 const SAVE_KEY = "rpg-cite-v9";
@@ -470,7 +471,7 @@ function restaurerProgression() {
       heros.position.z=limite(z,-18,19);
       poserHerosAuSol();
     }else{
-      const px=limite(x,-445,445),pz=limite(z,-445,445);
+      const px=limite(x,-1790,1790),pz=limite(z,-1790,1790);
       genererVille(city.canMoveTo(px,pz)?{x:px,z:pz}:{x:0,z:20});
     }
     recadrerCamera();
@@ -562,7 +563,7 @@ function genererVille(apparition = {x: 0, z: 20}) {
   visuals.show(false);
   scene.background.setHex(0x7394a5);
   scene.fog.color.setHex(0x7794a1);
-  scene.fog.density = .0052;
+  scene.fog.density = .0032;
   soleil.position.set(-65,125,-85);
   portail = creerPortail(city.props.portal.x,city.props.portal.z);
   portailRetour = creerPortail(city.props.forestGate.x,city.props.forestGate.z);
@@ -654,7 +655,7 @@ function genererDonjon() {
 }
 
 function interagir() {
-  if (panneauOuvert || story.isOpen()) return;
+  if (panneauOuvert || story.isOpen() || carteMondeOuverte) return;
   if (region === "ville") {
     if(distance(heros.position,city.props.portal)<5.4) {genererDonjon();return;}
     if(distance(heros.position,city.props.forestGate)<5.7) {genererForet();return;}
@@ -686,13 +687,19 @@ function interagir() {
       sauvegarderProgression();
       return;
     }
+    const avantPoste=city.nearestOutpost(heros.position,6.5);
+    if(avantPoste){
+      message(avantPoste.name+" · "+avantPoste.role+" — un village de la région humaine.",5.5);
+      sauvegarderProgression();
+      return;
+    }
     const pnj=city.nearestCitizen(heros.position,3.8);
     if(pnj){message(pnj.name+" · "+pnj.role+" : « "+pnj.dialogue+" »",6);return;}
     message("Explore la ville : Guilde, commerces, quartiers et forêt extérieure.",3.5);
     return;
   }
   if(region === "foret") {
-    if(distance(heros.position,{x:12,z:12})<4.2){genererVille({x:0,z:-310});sauvegarderProgression();return;}
+    if(distance(heros.position,{x:12,z:12})<4.2){genererVille({x:0,z:city.props.forestGate.z+9});sauvegarderProgression();return;}
     if(distance(heros.position,{x:-4,z:-1})<3.8){story.parlerVaelthar();return;}
     if(distance(heros.position,{x:4,z:-2})<3.8){story.parlerPrincesse(etat.run,etat.age);return;}
     if(distance(heros.position,{x:-11,z:-13})<3.9){story.examinerTour();return;}
@@ -1041,6 +1048,7 @@ function miseAJourInterface() {
     distance(heros.position,city.props.forestGate)<5.7);
   const dialogue=region==="ville" && city.nearestCitizen(heros.position,3.8);
   const lieu=region==="ville" && city.nearestLandmark(heros.position,5.6);
+  const avantPoste=region==="ville" && city.nearestOutpost(heros.position,6.5);
   const presForet=region==="foret" && (
     distance(heros.position,{x:0,z:-11})<4.2 ||
     distance(heros.position,{x:12,z:12})<4.2 ||
@@ -1049,7 +1057,7 @@ function miseAJourInterface() {
     distance(heros.position,{x:-11,z:-13})<3.9);
   const sortie=region==="donjon" && mortsDonjon>=3 &&
     distance(heros.position,{x:0,z:14})<4.2;
-  document.querySelector("#entrer").hidden=!(presVille||presForet||sortie||dialogue||lieu);
+  document.querySelector("#entrer").hidden=!(presVille||presForet||sortie||dialogue||lieu||avantPoste);
   document.querySelector("#objectif").textContent=region==="ville"?
     city.districtAt(heros.position)+" · Donjons terminés : "+etat.donjons:
     region==="foret"?"Forêt ancienne · Portail et chemin de retour vers la ville":
@@ -1060,7 +1068,7 @@ function miseAJourInterface() {
 }
 
 function actualiser(dt) {
-  if (panneauOuvert || story.isOpen()) return;
+  if (panneauOuvert || story.isOpen() || carteMondeOuverte) return;
   roulade = Math.max(0, roulade - dt);
   invulnerabilite = Math.max(0, invulnerabilite - dt);
   animationAttaque = Math.max(0, animationAttaque - dt);
@@ -1189,7 +1197,7 @@ window.addEventListener("resize", () => {
 });
 camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
-if(!restaurerProgression())if(!restaurerProgression()){
+if(!restaurerProgression()){
   etat=creerEtat(1,20);
   genererVille();
   story.debutPremiereVie();
