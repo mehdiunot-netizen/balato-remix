@@ -67,3 +67,30 @@ Le prototype utilise maintenant des **modèles 3D GLB de personnages** à la pla
 - **Performance visée** : sols et façades groupés en maillages instanciés, lumières limitées ; pas encore de mesures sur iPhone 11 réel.
 - **Direction artistique souhaitée** : conserver les références visuelles cinématiques déjà évoquées avec l'utilisateur, sans prétendre que les textures procédurales actuelles atteignent cette qualité. Le prototype de ville reste visuellement simple, et les commerces, hôpital, gare et académie ne possèdent pas encore d'intérieurs, d'interactions métiers ou de systèmes de missions.
 - **Limite majeure** : malgré l'apparence d'un jeu, cette version se joue via Safari et charge toujours Three.js depuis un CDN : la connexion est nécessaire au chargement initial. Il n'y a **pas** d'application iOS native.
+
+
+## V10 — Les Vies du Héros : histoire intégrée au jeu
+
+Le cahier des charges narratif est désormais traduit en **un premier arc jouable**, pas encore en campagne intégrale.
+
+### Déjà présent et jouable
+
+- **Nouveau départ** à 20 ans (première vie) : scène interactive avec un choix avant la première mort, puis réveil à 10 ans et secret de la Fenêtre de statut.
+- **Compatibilité anciennes sauvegardes** : les utilisateurs ayant déjà une vie 2+ ne perdent pas leur partie ; un bouton « Chronique des vies » permet de revoir le prologue.
+- **Monde elfique** : depuis le passage forestier hors de la ville, dialogue avec le roi Vaelthar (qui ignore le retour temporel du héros), le Cœur de la Forêt éternelle, choix de conservation/examen/remise et effets sur la confiance. La princesse apparaît dans la clairière et reconnaît le chiffre de la bénédiction ; le dialogue canon de la deuxième vie est conservé.
+- **Souvenirs multivies** : décisions, premier donjon, rencontres, artefact et événements sont conservés dans le journal ; la confiance avec les habitants est remise à zéro après un retour, car eux n'ont pas vécu la nouvelle ligne temporelle ; la princesse peut avoir des fragments de souvenirs des vies partagées après plusieurs rencontres.
+- **Mystères** : traces d'une Tour interdimensionnelle (inaccessible à ce stade), indices de l'observation divine après plusieurs vies ; scène spéciale prévue si le héros atteint la 500e vie.
+- **Statistiques** : dix caractéristiques et 30 compétences de base, points attribuables dans la Fenêtre de statut à chaque passage de niveau ; condition secrète de l'anomalie de puissance ×100 récurrente, multiplier de l'âme conservé après un retour.
+- **Personnages du monde** : roi et princesse représentés visuellement en 3D comme silhouettes de secours et détectés par l'interaction contextuelle.
+- **Sauvegarde locale** dans le navigateur Safari du même iPhone. Les données existantes sous la clé rpg-cite-v9 sont conservées et enrichies avec histoire.
+
+### Pas encore réalisé
+
+La trame complète, un monde elfique immense et son château, la Tour explorable, les autres dimensions, la plupart des sorts et des métiers de PNJ, les véritables modèles cinématiques et le scénario à embranchements complets ne sont **pas encore développés**. Les nouveaux PNJ elfiques sont des silhouettes procédurales, pas des personnages finis. Les scènes de récit utilisent des dialogues interactifs, pas encore des animations de cinéma 3D.
+
+### Tests
+
+Depuis le dossier rpg, lancer npm test pour les règles et le récit. Ces tests couvrent les règles existantes, le prologue, la mémoire des choix, l'artefact, les retours temporels et l'anomalie ×100. La compatibilité et le rendu réels Safari/iPhone 11 restent à vérifier manuellement sur l'appareil.
+
+La diffusion conserve l'URL :
+https://mehdiunot-netizen.github.io/balato-remix/rpg/jouer.html
