@@ -13,12 +13,16 @@ export function initialiserHistoire() {
     mortsObservees:0,
     viesPartageesPrincesse:0,
     donjonsTermines:0,
+    enfance:{visites:[],personnalite:{empathie:0,audace:0,curiosite:0,prudence:0},magieVue:false,terminee:false},
+    branchesDecouvertes:[],
+    indices:{symbole:false},
     chroniques:[]
   };
 }
 export function createStorySystem(config={}) {
   const onChange=config.onChange||(()=>{});
   const onFirstDeath=config.onFirstDeath||(()=>{});
+  const onGrandir=config.onGrandir||(()=>{});
   let state=initialiserHistoire();
   let active=false, journalOpen=false;
   const panel=document.createElement("section");
@@ -58,6 +62,24 @@ export function createStorySystem(config={}) {
     onChange();
   }
   function modifier(fn){fn(state);onChange();}
+  function branche(id,description){
+    if(!state.branchesDecouvertes.some(x=>x.id===id)){
+      state.branchesDecouvertes.push({id,description,vie:state.mortsObservees+1});
+      onChange();
+    }
+  }
+  function trait(nom,lieu,description){
+    modifier(s=>{
+      s.enfance.personnalite[nom]+=1;
+      s.enfance.visites.push(lieu);
+    });
+    branche("enfance-"+lieu,description);
+    noter("Enfance : "+description+".");
+  }
+  function personnaliteDominante(){
+    const traits=state.enfance.personnalite;
+    return Object.keys(traits).sort((a,b)=>traits[b]-traits[a])[0];
+  }
   function show(chapitre,locuteur,texte,choices){
     active=true;
     panel.hidden=false;
@@ -100,6 +122,17 @@ export function createStorySystem(config={}) {
       "Première mort : "+(state.prologueTermine?"survenue à 20 ans dans le monde humain.":"à découvrir."),
       "Les souvenirs traversent les retours temporels ; les capacités doivent être reconquises."
     ]);
+    if(state.enfance.visites.length){
+      const traits={empathie:"attention aux autres",audace:"audace",curiosite:"curiosité",prudence:"prudence"};
+      sectionJournal("ENFANCE ET CARACTÈRE",[
+        "Caractère forgé par tes actes : "+traits[personnaliteDominante()]+".",
+        "Souvenirs vécus : "+state.enfance.visites.length+" événement(s)."
+      ]);
+    }
+    if(state.branchesDecouvertes.length){
+      sectionJournal("CHEMINS DÉCOUVERTS",state.branchesDecouvertes.map(x=>
+        "Vie "+x.vie+" : "+x.description+"."));
+    }
     sectionJournal("CHOIX PERSONNELS",[
       "Première réaction : "+(state.choix.premiereVie||"inconnue")+".",
       "Face au secret : "+(state.choix.revelation||"indécis")+".",
@@ -151,6 +184,11 @@ export function createStorySystem(config={}) {
         artefacts:{...fresh.artefacts,...data.artefacts},
         evenements:{...fresh.evenements,...data.evenements},
         rencontres:{...fresh.rencontres,...data.rencontres},
+        enfance:{...fresh.enfance,...data.enfance,
+          visites:Array.isArray(data.enfance?.visites)?data.enfance.visites:[],
+          personnalite:{...fresh.enfance.personnalite,...data.enfance?.personnalite}},
+        branchesDecouvertes:Array.isArray(data.branchesDecouvertes)?data.branchesDecouvertes.slice(-120):[],
+        indices:{...fresh.indices,...data.indices},
         chroniques:Array.isArray(data.chroniques)?data.chroniques.slice(-120):[]
       };
     }else if(existingRun>=2){
@@ -162,47 +200,162 @@ export function createStorySystem(config={}) {
       state=fresh;
     }else state=fresh;
   }
+  function enfanceActive(){
+    return !state.prologueTermine && !state.enfance.terminee;
+  }
   function debutPremiereVie() {
-    if(state.prologueTermine)return;
-    show("PROLOGUE · PREMIÈRE VIE","LA CITÉ DES PORTAILS",
-      "Tu as vingt ans. Dans cette ville moderne, les Chasseurs traversent chaque jour des portails vers des donjons. Ce soir-là, un bruit étrange retentit au bout de la rue. Personne ne sait encore qu'il changera ton destin.",
+    if(!enfanceActive())return;
+    show("PROLOGUE · UNE ENFANCE ORDINAIRE","LA CITÉ · 10 ANS",
+      "Tu as dix ans. Dans la ville, humains et androïdes vivent côte à côte. Tu peux te déplacer librement, parler aux habitants et découvrir trois lieux : le marché, l'hôpital et la Guilde. Tes décisions forgeront ta personnalité. Pour l'instant, la magie n'existe que dans les vieilles histoires, et aucune fenêtre de statut n'apparaît.",
+      [{label:"Sortir explorer la ville",action:()=>{
+        branche("premier-pas","Premiers pas dans la cité");
+        noter("À dix ans, le héros a commencé à explorer sa ville.");
+      }}]);
+  }
+  function visiterLieuEnfance(id){
+    if(!enfanceActive())return false;
+    const lieux=["marche","hopital","guilde"];
+    if(!lieux.includes(id))return false;
+    if(state.enfance.visites.includes(id)){
+      show("ENFANCE · SOUVENIR","UN LIEU DÉJÀ VISITÉ",
+        "Tu connais déjà cet endroit. Tes décisions y ont laissé une trace. Tu peux encore explorer la ville.",
+        [{label:"Reprendre la promenade",action:close}]);
+      return true;
+    }
+    if(id==="marche"){
+      show("ENFANCE · LE MARCHÉ","UN ANDROÏDE DÉSEMPARÉ",
+        "Un androïde de livraison renverse la caisse d'un commerçant. Les passants protestent. L'androïde répète qu'il n'a pas été programmé pour résoudre un conflit humain. Que fais-tu ?",
+        [
+          {label:"Aider le commerçant à ramasser les marchandises",action:()=>{
+            trait("empathie","marche","Tu as aidé un inconnu au marché");
+          }},
+          {label:"Demander à l'androïde pourquoi il ne sait pas s'excuser",action:()=>{
+            trait("curiosite","marche","Tu as interrogé un androïde sur ses émotions");
+          }}
+        ]);
+    }else if(id==="hopital"){
+      show("ENFANCE · L'HÔPITAL","LA PEUR D'UN CAMARADE",
+        "Un camarade attend seul devant l'hôpital. Sa famille tarde à venir. Il essaie de cacher qu'il a peur. La ville continue de vivre autour de vous.",
+        [
+          {label:"Rester avec lui jusqu'à l'arrivée d'un proche",action:()=>{
+            trait("empathie","hopital","Tu es resté auprès de ton camarade");
+          }},
+          {label:"Aller prévenir un adulte pour le mettre en sécurité",action:()=>{
+            trait("prudence","hopital","Tu as choisi de demander de l'aide");
+          }}
+        ]);
+    }else{
+      show("ENFANCE · LA GUILDE","LE PORTAIL INTERDIT",
+        "Devant la Guilde, des Chasseurs examinent une porte scellée. Un agent te demande de ne pas t'approcher. Une lueur étrange traverse pourtant le métal.",
+        [
+          {label:"T'approcher pour découvrir d'où vient la lumière",action:()=>{
+            trait("audace","guilde","Tu as bravé l'interdiction de la Guilde");
+            modifier(s=>s.indices.symbole=true);
+          }},
+          {label:"Observer les relevés des Chasseurs à distance",action:()=>{
+            trait("curiosite","guilde","Tu as étudié les relevés mystérieux");
+          }}
+        ]);
+    }
+    return true;
+  }
+  function declencherMagieEnfance(){
+    if(!enfanceActive())return false;
+    if(state.enfance.visites.length<3){
+      show("ENFANCE · LE TEMPS DE GRANDIR","LA PLACE CENTRALE",
+        "Quelque chose t'attend, mais tu as encore des souvenirs à construire. Visite le marché, l'hôpital et la Guilde avant de revenir vers le portail de la place.",
+        [{label:"Explorer davantage",action:close}]);
+      return true;
+    }
+    if(!state.enfance.magieVue){
+      show("CHAPITRE I · L'IMPOSSIBLE","LA PREMIÈRE MAGIE",
+        "Une fissure lumineuse fend le ciel au-dessus de la place. Les diagnostics des androïdes s'affolent. Des racines brillantes surgissent d'un portail pourtant désactivé. Tu as dix ans. Rien de tout cela ne ressemble à une technologie connue. Tu n'as toujours aucune fenêtre de statut.",
+        [
+          {label:"Aider les habitants à quitter la place",action:()=>{
+            modifier(s=>s.enfance.personnalite.empathie++);
+            branche("magie-secours","Tu as protégé des habitants lors de la première magie");
+            conclureEnfance();
+          }},
+          {label:"Observer la fissure pour comprendre son origine",action:()=>{
+            modifier(s=>s.enfance.personnalite.curiosite++);
+            branche("magie-observation","Tu as observé la première magie");
+            conclureEnfance();
+          }},
+          ...(state.indices.symbole?[{label:"Toucher la rune que tu as vue à la Guilde",action:()=>{
+            modifier(s=>{s.indices.symbole=true;s.enfance.personnalite.audace++;});
+            branche("magie-secret","Tu as reconnu une rune avant les Chasseurs");
+            conclureEnfance(true);
+          }}]:[])
+        ]);
+      return true;
+    }
+    sceneTransitionAdulte();
+    return true;
+  }
+  function conclureEnfance(secret=false){
+    modifier(s=>s.enfance.magieVue=true);
+    noter(secret?
+      "Une rune cachée a réagi à ta présence. Personne d'autre ne l'a vue.":
+      "À dix ans, tu as assisté à l'irruption de la magie.");
+    show(secret?"SCÈNE SECRÈTE · LA RUNE":"ENFANCE · APRÈS L'IMPOSSIBLE",
+      secret?"UN MURMURE SOUS LE PORTAIL":"LE MONDE A CHANGÉ",
+      secret?
+        "Une voix inconnue prononce un nom : Vaelthar. Au même instant, la rune s'efface. Tu es le seul à avoir entendu ce nom.":
+        "Les experts se disputent sur l'origine de l'événement. Des années passent, mais tes souvenirs et tes choix d'enfant restent avec toi. Le monde de ton enfance ne sera plus jamais tout à fait ordinaire.",
       [
-        {label:"Aller voir ce qui se passe",action:()=>{
+        {label:"Continuer à explorer avant de grandir",action:close},
+        {label:"Avancer dans l'histoire jusqu'à vingt ans",action:sceneTransitionAdulte}
+      ]);
+  }
+  function sceneTransitionAdulte(){
+    modifier(s=>s.enfance.terminee=true);
+    branche("adulte","Tu as traversé les années après la première magie");
+    onGrandir();
+    show("CHAPITRE II · DIX ANS PLUS TARD","LA CITÉ · 20 ANS",
+      "Tu es devenu adulte. La magie s'est répandue, les androïdes tentent de la comprendre et des portails s'ouvrent dans toute la ville. Tes choix d'enfant ont façonné ton caractère. Mais tu ne peux toujours ni voyager dans le temps ni prévoir ce qui t'attend.",
+      [
+        {label:"Accourir pour aider lors d'une nouvelle alarme",action:()=>{
           modifier(s=>s.choix.premiereVie="courageux");
+          branche("adulte-secours","Tu es accouru vers l'alarme");
           scenePremiereMort();
         }},
-        {label:"Passer par une autre rue",action:()=>{
+        {label:"Chercher l'origine de la défaillance des portails",action:()=>{
           modifier(s=>s.choix.premiereVie="prudent");
+          branche("adulte-enquete","Tu as enquêté sur l'alarme");
           scenePremiereMort();
         }}
       ]);
   }
   function scenePremiereMort() {
-    show("PROLOGUE · LE DERNIER INSTANT","UNE PRÉSENCE INHUMAINE",
-      "Quelque chose de trop rapide pour être un humain surgit devant toi. Tu essaies de réagir. Une douleur brutale, puis le silence... À vingt ans, ta première vie s'achève. Pourtant, tes souvenirs refusent de disparaître.",
+    const dominant=personnaliteDominante();
+    show("CHAPITRE II · LE DERNIER INSTANT","UNE PRÉSENCE INHUMAINE",
+      "Une créature jaillit du portail. Malgré tout ce que tu as appris depuis ton enfance, tu n'es pas prêt. À vingt ans, ta première vie prend fin. Dans l'obscurité, tu retrouves un souvenir de tes dix ans : "+
+      ({empathie:"la personne à qui tu as tendu la main.",audace:"la lumière interdite.",
+        curiosite:"les questions restées sans réponse.",prudence:"le choix de protéger les autres."}[dominant]),
       [{label:"Ouvrir les yeux",action:()=>{
         modifier(s=>{
           s.prologueTermine=true;
           s.mortsObservees=Math.max(1,s.mortsObservees);
-          s.chroniques.push({vie:1,texte:"Mort à vingt ans. Une bénédiction inconnue a réécrit le temps."});
+          s.chroniques.push({vie:1,texte:"Mort à vingt ans. La mémoire de l'enfance a traversé le temps."});
         });
         onFirstDeath();
         sceneReveil();
       }}]);
   }
   function sceneReveil() {
-    show("CHAPITRE I · LA DEUXIÈME VIE","LE HÉROS · 10 ANS",
-      "Tu te réveilles dans le passé, dix années plus tôt. Tes mains sont celles d'un enfant de dix ans. Mais ton esprit se souvient du monstre, de la douleur, de tout. Devant toi, une fenêtre lumineuse apparaît : « STATUT ». Personne d'autre ne semble la voir.",
+    const souvenir=state.indices.symbole?" Le symbole de la Guilde te revient en mémoire.":"";
+    show("CHAPITRE III · LA DEUXIÈME VIE","LE HÉROS · 10 ANS",
+      "Tu te réveilles dix ans plus tôt. Tu te souviens de ton enfance, de la magie, de ta mort à vingt ans et de chacun de tes choix. Une fenêtre lumineuse « STATUT » apparaît pour la première fois. Personne d'autre ne semble la voir."+souvenir,
       [
-        {label:"Garder cette bénédiction secrète",action:()=>{
+        {label:"Garder ta deuxième vie secrète",action:()=>{
           modifier(s=>s.choix.revelation="secret");
+          branche("retour-secret","Tu as choisi le silence après ton premier retour");
           noter("Le héros a choisi de cacher son retour temporel.");
-          close();
         }},
-        {label:"Chercher quelqu'un à qui en parler",action:()=>{
+        {label:"Chercher une personne de confiance",action:()=>{
           modifier(s=>s.choix.revelation="confiance");
-          noter("Le héros cherche à comprendre son retour temporel avec de l'aide.");
-          close();
+          branche("retour-confiance","Tu as décidé de chercher un confident");
+          noter("Le héros cherche de l'aide pour comprendre son retour temporel.");
         }}
       ]);
   }
@@ -387,7 +540,16 @@ export function createStorySystem(config={}) {
       }}]);
   }
   function objectif(region){
-    if(!state.prologueTermine)return "Premier chapitre : découvrir le destin du héros.";
+    if(!state.prologueTermine){
+      const e=state.enfance;
+      if(e.terminee)return "Chapitre II : le destin de ta première vie.";
+      if(e.magieVue)return "Retourne au portail de la place pour faire avancer l'histoire.";
+      const noms={marche:"marché",hopital:"hôpital",guilde:"Guilde"};
+      const reste=["marche","hopital","guilde"].filter(x=>!e.visites.includes(x));
+      return reste.length?
+        "Enfance : explore le "+reste.map(x=>noms[x]).join(", le ")+".":
+        "Enfance : retourne vers le portail de la place centrale.";
+    }
     if(region==="foret"){
       if(!state.evenements.foret)return "Une rencontre inattendue t'attend dans la forêt.";
       if(!state.evenements.princesseRencontree)return "Rencontrer la princesse elfique.";
@@ -397,7 +559,7 @@ export function createStorySystem(config={}) {
     return "";
   }
   return {
-    debutPremiereVie,retourTemporel,entrerMondeElfique,parlerVaelthar,
+    debutPremiereVie,visiterLieuEnfance,declencherMagieEnfance,enfanceActive,retourTemporel,entrerMondeElfique,parlerVaelthar,
     parlerPrincesse,examinerTour,victoireDonjon,objectif,show,close,
     isOpen:()=>active||journalOpen,snapshot:()=>JSON.parse(JSON.stringify(state)),
     restore:restored,afficherJournal,fermerJournal,
