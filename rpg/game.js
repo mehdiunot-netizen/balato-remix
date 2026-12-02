@@ -751,6 +751,8 @@ function interagir() {
       sauvegarderProgression();
       return;
     }
+    const paysage=city.nearestScenic(heros.position,8);
+    if(paysage){message(paysage.name+" · "+paysage.info,7);return;}
     const pnj=city.nearestCitizen(heros.position,3.8);
     if(pnj){message(pnj.name+" · "+pnj.role+" : « "+pnj.dialogue+" »",6);return;}
     message("Explore la ville : Guilde, commerces, quartiers et forêt extérieure.",3.5);
@@ -1154,6 +1156,14 @@ function dessinerGrandeCarte(){
     c.fillStyle="#294d3f";c.beginPath();c.arc(p.x,p.y,r/1800*247,0,6.283);c.fill();
     c.strokeStyle="#719075";c.lineWidth=1.6;c.stroke();
   }
+  // La carte reproduit la rivière réellement traversable, non un décor fictif.
+  c.strokeStyle="#68b6bd";c.lineWidth=3.2;c.lineCap="round";
+  c.beginPath();
+  for(let z=-1480,i=0;z<=-610;z+=16,i++){
+    const p=cartePoint(city.riverAxis(z),z);
+    if(!i)c.moveTo(p.x,p.y);else c.lineTo(p.x,p.y);
+  }
+  c.stroke();
   const cit=cartePoint(-480,-480),cit2=cartePoint(480,480);
   c.fillStyle="#929388";c.fillRect(cit.x,cit.y,cit2.x-cit.x,cit2.y-cit.y);
   c.strokeStyle="#d6c3a0";c.lineWidth=1.5;c.strokeRect(cit.x,cit.y,cit2.x-cit.x,cit2.y-cit.y);
@@ -1167,6 +1177,19 @@ function dessinerGrandeCarte(){
   }
   route([[-1720,0],[1720,0]]);
   route([[0,-1720],[0,1720]]);
+  c.strokeStyle="#b7b69d";c.lineWidth=2;
+  const ceinture=[];
+  for(let i=0;i<=112;i++){
+    const a=i/112*Math.PI*2;
+    ceinture.push([Math.cos(a)*(625+10*Math.sin(4*a)),
+      Math.sin(a)*(615+14*Math.cos(3*a))]);
+  }
+  route(ceinture);
+  c.strokeStyle="#c5b08b";c.lineWidth=1.6;c.setLineDash([4,4]);
+  route([[-1210,0],[-1255,94],[-1260,185],[-1230,286],[-1210,380]]);
+  route([[1080,-880],[1020,-916],[945,-953],[855,-993],
+    [city.riverAxis(-1060)+33,-1060]]);
+  c.setLineDash([]);c.strokeStyle="#d4c8a9";c.lineWidth=3.1;
   for(const town of city.settlements){
     route([[town.x,0],[town.x,town.z]]);
     const p=cartePoint(town.x,town.z);
@@ -1190,6 +1213,11 @@ function dessinerGrandeCarte(){
   }
   label("CITÉ DES PORTAILS",0,0,"#f8e5bc",-20);
   for(const town of city.settlements)label(town.name,town.x,town.z,"#f3d9b2",20);
+  for(const site of city.scenicSites){
+    const p=cartePoint(site.x,site.z);
+    c.fillStyle="#a9daca";c.beginPath();c.arc(p.x,p.y,4,0,Math.PI*2);c.fill();
+    label(site.name,site.x,site.z,"#d3f0e2",18);
+  }
   for(const l of city.landmarks){
     const p=cartePoint(l.x,l.z);
     c.fillStyle="#ebc47e";c.beginPath();c.arc(p.x,p.y,2.4,0,6.283);c.fill();
@@ -1243,6 +1271,7 @@ carteEcran.querySelector("#carteGlobaleCanvas").addEventListener("pointerdown",e
     {name:"Ruines anciennes",x:-11,z:-13}
   ]:[
     ...city.settlements.map(t=>({...t})),
+    ...city.scenicSites.map(t=>({...t})),
     ...city.landmarks.map(l=>({name:l.name,x:l.x,z:l.z})),
     {name:"Passage vers la forêt elfique",...city.props.forestGate},
     {name:"Portail de la cité",...city.props.portal}
@@ -1297,6 +1326,19 @@ function dessinerMiniCarte() {
   c.save();
   c.beginPath();c.arc(half,half,78,0,Math.PI*2);c.clip();
   c.fillStyle="#283c36";c.fillRect(0,0,C,C);
+  if(heros.position.x>390&&heros.position.x<1000&&
+      heros.position.z>-1520&&heros.position.z<-550){
+    c.strokeStyle="#408da0";c.lineWidth=18*scale;c.beginPath();
+    let premier=true;
+    const begin=Math.max(-1480,heros.position.z-range);
+    const end=Math.min(-610,heros.position.z+range);
+    for(let z=begin;z<=end;z+=8){
+      const px=half+(city.riverAxis(z)-heros.position.x)*scale;
+      const py=half+(z-heros.position.z)*scale;
+      if(premier){c.moveTo(px,py);premier=false;}else c.lineTo(px,py);
+    }
+    c.stroke();
+  }
   c.strokeStyle="#657970";c.lineWidth=7*scale;c.beginPath();
   const startX=Math.floor((heros.position.x-range)/48)*48;
   const endX=heros.position.x+range;
@@ -1320,6 +1362,7 @@ function dessinerMiniCarte() {
   }
   point(0,-24,"#bfa6ff",4);
   point(city.props.forestGate.x,city.props.forestGate.z,"#a4eac5",4);
+  for(const site of city.scenicSites)point(site.x,site.z,"#8ecfc2",3);
   for(const lieu of city.landmarks){
     const cible=(missionGuilde===0||missionGuilde===2) && lieu.id==="guilde" ||
       missionGuilde===1 && lieu.id==="marche";
