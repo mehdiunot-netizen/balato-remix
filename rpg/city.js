@@ -12,6 +12,33 @@ export function createCityWorld(THREE, scene) {
   const mapRadius = 450;
   const cityLimit = 255;
   const block = 48;
+  // Fonction unique de relief en mètres. Même valeur pour le terrain, les
+  // rues, les bâtiments, les PNJ et les pieds du héros.
+  const smooth=(min,max,t)=>{
+    const u=Math.max(0,Math.min(1,(t-min)/(max-min)));
+    return u*u*(3-2*u);
+  };
+  const hill=(x,z,cx,cz,sx,sz,h)=>{
+    const a=(x-cx)/sx,bb=(z-cz)/sz;
+    return h*Math.exp(-.5*(a*a+bb*bb));
+  };
+  function elevationAt(x,z){
+    const fromSquare=Math.hypot(x,z);
+    const natural=2.85*Math.sin(x/79)+2.35*(Math.cos(z/96)-1)
+      +1.45*Math.sin((x+z)/63)+.95*(Math.cos((x-2*z)/58)-1)
+      +.017*x-.011*z;
+    // Le cœur de la ville possède une place stable, puis des quartiers en
+    // pente. Les abords prennent du relief plus marqué, sans falaise brutale.
+    const center=smooth(23,54,fromSquare);
+    const outskirts=smooth(215,330,Math.max(Math.abs(x),Math.abs(z)));
+    const ridges=hill(x,z,-340,180,80,115,15)
+      +hill(x,z,330,-290,85,115,20)
+      +hill(x,z,245,325,90,90,13)
+      +hill(x,z,-320,-320,110,100,14);
+    const countryside=(.7*Math.sin(x/27)*Math.cos(z/33)
+      +.55*Math.cos((x+z)/45))*outskirts;
+    return natural*center+ridges*outskirts+countryside;
+  }
   const tmp = new THREE.Vector3();
   const seeded = n => {
     const v = Math.sin(n * 197.783 + 40.629) * 43758.54531;
@@ -41,7 +68,7 @@ export function createCityWorld(THREE, scene) {
   };
   const add=(geometry,mat,x=0,y=0,z=0,parent=group)=>{
     const mesh=new THREE.Mesh(geometry,mat);
-    mesh.position.set(x,y,z);
+    mesh.position.set(x,y+(parent===group?elevationAt(x,z):0),z);
     parent.add(mesh);
     return mesh;
   };
@@ -52,7 +79,7 @@ export function createCityWorld(THREE, scene) {
     mesh.frustumCulled=false;
     for(let i=0;i<items.length;i++){
       const it=items[i];
-      dummy.position.set(it.x,it.y||0,it.z);
+      dummy.position.set(it.x,(it.y||0)+elevationAt(it.x,it.z),it.z);
       dummy.rotation.set(0,it.rotation||0,it.tilt||0);
       dummy.scale.set(it.sx||1,it.sy||1,it.sz||1);
       dummy.updateMatrix();
@@ -98,10 +125,60 @@ export function createCityWorld(THREE, scene) {
   tex.colorSpace=THREE.SRGBColorSpace;
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
   tex.repeat.set(28,28);tex.anisotropy=4;
-  const ground=add(new THREE.PlaneGeometry(950,950),
-    new THREE.MeshStandardMaterial({map:tex,color:0xbbd8c0,roughness:1}),0,-.10,0);
-  ground.rotation.x=-Math.PI/2;
+  // Réel mesh 3D sculpté, résolution ≈ 7 m : adapté à l'iPhone 11.
+  const groundGeo=new THREE.PlaneGeometry(950,950,132,132);
+  groundGeo.rotateX(-Math.PI/2);
+  const pos=groundGeo.attributes.position;
+  const vertColors=[];
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),h=elevationAt(x,z);
+    pos.setY(i,h-.14);
+    const slope=Math.hypot(elevationAt(x+3,z)-h,elevationAt(x,z+3)-h);
+    const tint=new THREE.Color().setRGB(
+      Math.max(.52,1-slope*.085),Math.max(.63,1-slope*.060),Math.max(.56,1-slope*.070)
+    );
+    vertColors.push(tint.r,tint.g,tint.b);
+  }
+  groundGeo.setAttribute("color",new THREE.Float32BufferAttribute(vertColors,3));
+  groundGeo.computeVertexNormals();
+  const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({
+    map:tex,color:0xbad8bf,vertexColors:true,roughness:1
+  }));
+  group.add(ground);
   ground.receiveShadow=true;
+  // Un seul mesh par type pour les chaussées en pente. Les surfaces sont
+  // triangulées en segments de 5 m et ne flottent pas au-dessus des collines.
+  function terrainStrips(rectangles,mat,heightOffset=0){
+    const positions=[],indices=[];
+    for(const r of rectangles){
+      const alongX=r.sx>r.sz;
+      const len=alongX?r.sx:r.sz,width=alongX?r.sz:r.sx;
+      const segments=Math.max(2,Math.ceil(len/5));
+      const start=positions.length/3;
+      for(let j=0;j<=segments;j++){
+        const along=(j/segments-.5)*len;
+        for(const cross of [-1,0,1]){
+          const sideways=cross*width*.5;
+          const x=r.x+(alongX?along:sideways);
+          const z=r.z+(alongX?sideways:along);
+          positions.push(x,elevationAt(x,z)+heightOffset,z);
+        }
+      }
+      for(let j=0;j<segments;j++){
+        const i=start+j*3,next=i+3;
+        for(let k=0;k<2;k++){
+          indices.push(i+k,next+k,i+k+1,i+k+1,next+k,next+k+1);
+        }
+      }
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+    geo.setIndex(indices);geo.computeVertexNormals();
+    const surface=new THREE.Mesh(geo,mat);
+    surface.material.side=THREE.DoubleSide;
+    group.add(surface);
+    return surface;
+  }
   const roads=[],pavements=[],crossings=[],markings=[],parkTiles=[];
   for(let i=-5;i<=5;i++){
     const c=i*block;
@@ -125,8 +202,8 @@ export function createCityWorld(THREE, scene) {
       crossings.push({x:x-7.2,y:.012,z:z+c*.87,sx:3.3,sy:.017,sz:.55});
     }
   }
-  instances(new THREE.BoxGeometry(1,1,1),materials.road,roads);
-  instances(new THREE.BoxGeometry(1,1,1),materials.sidewalk,pavements);
+  terrainStrips(roads,materials.road,-.035);
+  terrainStrips(pavements,materials.sidewalk,.025);
   instances(new THREE.BoxGeometry(1,1,1),materials.roadMark,crossings);
   instances(new THREE.BoxGeometry(1,1,1),materials.roadMark,markings);
   // Deterministic city blocks, with four different architectural neighborhoods.
@@ -274,7 +351,7 @@ export function createCityWorld(THREE, scene) {
       });
     }
   }
-  instances(new THREE.BoxGeometry(1,1,1),materials.park,parkParcels);
+  terrainStrips(parkParcels,materials.park,.012);
   // Gabled roofs instead of the previous pyramidal cones.
   // Normalized model: ridge spans z, eaves sit at y=0.
   function gableGeometry() {
@@ -565,10 +642,9 @@ export function createCityWorld(THREE, scene) {
   const grassBlade=new THREE.ConeGeometry(1,1,4);
   instances(grassBlade,materials.grass,grassTufts);
   // Paths from city to wilderness and an ancient forest gateway.
-  const outerPath=add(new THREE.PlaneGeometry(12,155),materials.sidewalk,0,.006,-322);
-  outerPath.rotation.x=-Math.PI/2;
+  terrainStrips([{x:0,z:-322,sx:12,sz:155}],materials.sidewalk,.032);
   const arch= new THREE.Group();
-  arch.position.set(0,0,-330);group.add(arch);
+  arch.position.set(0,elevationAt(0,-330),-330);group.add(arch);
   for(const side of [-1,1]){
     cube(1.3,7,1.5,materials.stone,side*3.1,3.5,0,arch);
     cube(1.7,.6,1.85,materials.concrete,side*3.1,7.1,0,arch);
@@ -604,7 +680,9 @@ export function createCityWorld(THREE, scene) {
     const line=avenue*block+side*9.5;
     const start=(seeded(i*67)*2-1)*190;
     const npc=new THREE.Group();
-    npc.position.set(alongX?start:line,0,alongX?line:start);
+    npc.position.set(alongX?start:line,
+      elevationAt(alongX?start:line,alongX?line:start),
+      alongX?line:start);
     const skin=faces[i%faces.length];
     const torso=add(trunkGeo,bodies[i%bodies.length],0,1.25,0,npc);
     const head=add(headGeo,skin,0,2.19,0,npc);
@@ -699,6 +777,7 @@ export function createCityWorld(THREE, scene) {
         if(Math.abs(n.position.z)>224)c.sign*=-1;
         n.position.x=c.line;
       }
+      n.position.y=elevationAt(n.position.x,n.position.z);
       n.rotation.y=c.alongX?(c.sign>0?-Math.PI*.5:Math.PI*.5):(c.sign>0?Math.PI:0);
       c.phase+=dt*c.speed*7;
       c.legs[0].rotation.x=Math.sin(c.phase)*.32;
@@ -707,5 +786,5 @@ export function createCityWorld(THREE, scene) {
   }
   function show(visible){group.visible=visible;}
   function stats(){return {width:mapRadius*2,buildings:buildings.length,citizens:citizens.length,roads:roads.length};}
-  return {show,update,canMoveTo,nearestCitizen,nearestLandmark,districtAt,landmarks,props,stats};
+  return {show,update,canMoveTo,nearestCitizen,nearestLandmark,districtAt,landmarks,props,stats,elevationAt};
 }
