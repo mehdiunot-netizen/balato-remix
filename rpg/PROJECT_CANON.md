@@ -16,6 +16,7 @@ Mise à jour : 3 décembre 2026. Ce dossier ne concerne que le RPG sous `rpg/`, 
 ## Personnages et relations
 - **Le héros** : faible au départ, mais susceptible de dépasser les plafonds ordinaires grâce aux retours et au bug.
 - **Le père du héros** : Chasseur, perdu lors de la première irruption magique. Son nom, ses capacités exactes et les circonstances détaillées de sa perte restent à écrire.
+- **Branche où le père est sauvé** : avec les monstres désormais présents, il est inquiet pour son fils et hésite à le laisser sortir, mais il ne le prive pas automatiquement de liberté. Il finit par lui dire : « Vas-y… mais doucement. » Il peut recommander de rester prudent, de revenir avant la nuit ou de prévenir en cas de danger. Ce sont des dialogues et conséquences familiales, pas un verrou artificiel empêchant le joueur d'explorer. Cette branche est **validée en conception, mais pas encore implémentée dans le jeu**.
 - **La mère** : la relation familiale subsiste à travers les vies. Après énormément de retours, elle peut percevoir que son enfant porte des souvenirs impossibles.
 - **Vaelthar** : roi elfe de la forêt éternelle; il rencontre le héros inconscient. Le Cœur de la Forêt éternelle peut lui être confié, montré ou conservé.
 - **La princesse elfique** : guerrière puissante à la magie des racines et au sabre invoqué; indépendante des choix du héros, pas une romance automatique. Elle peut percevoir le chiffre des vies et, selon les relations vécues, retrouver des fragments de souvenirs.
