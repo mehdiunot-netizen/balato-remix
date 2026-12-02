@@ -13,7 +13,7 @@ export function initialiserHistoire() {
     mortsObservees:0,
     viesPartageesPrincesse:0,
     donjonsTermines:0,
-    enfance:{visites:[],personnalite:{empathie:0,audace:0,curiosite:0,prudence:0},magieVue:false,terminee:false},
+    enfance:{visites:[],personnalite:{empathie:0,audace:0,curiosite:0,prudence:0},magieVue:false,terminee:false,modeLibre:false},
     branchesDecouvertes:[],
     indices:{symbole:false},
     chroniques:[]
@@ -289,8 +289,52 @@ export function createStorySystem(config={}) {
         ]);
       return true;
     }
-    sceneTransitionAdulte();
+    choixApresMagie();
     return true;
+  }
+  function choixApresMagie(){
+    show("ENFANCE · CHOISIR SA VOIE","TON HISTOIRE, TON RYTHME",
+      "La magie a surgi, mais tu n'es pas obligé de devenir adulte. Tu peux faire une vie entière en enfant, explorer, commercer et combattre.",
+      [{label:"Jouer toute cette vie en restant enfant",action:entrerVieLibreEnfant},
+       {label:"Passer volontairement à vingt ans",action:sceneTransitionAdulte}]);
+  }
+  function entrerVieLibreEnfant(){
+    modifier(s=>{s.enfance.terminee=true;s.enfance.modeLibre=true;});
+    branche("vie-enfant","Tu as choisi une aventure complète à dix ans");
+    noter("Enfant aventurier : la Guilde, les portails, les marchands et les donjons deviennent accessibles.");
+    show("CHAPITRE I · UNE VIE D'ENFANT","AVENTURE LIBRE",
+      "Tu restes enfant. Tu peux désormais jouer toutes les activités du monde. Ta force, pas ton âge, détermine l'équipement utilisable. Tu grandiras seulement si tu le choisis.",
+      [{label:"Commencer ma run enfant",action:close}]);
+  }
+  function proposerGrandir(){
+    if(!state.enfance.modeLibre)return false;
+    show("CHOIX LIBRE · LE TEMPS","GRANDIR OU RESTER ENFANT",
+      "Aucun événement ne t'oblige à grandir. Tu peux continuer cette vie à dix ans, ou décider de passer à vingt ans.",
+      [{label:"Rester enfant",action:close},
+       {label:"Choisir de grandir à vingt ans",action:()=>{
+         if(state.prologueTermine){
+           modifier(s=>s.enfance.modeLibre=false);
+           branche("grandir-libre","Tu as grandi de ton propre choix");
+           onGrandir();
+           show("DIX ANS PLUS TARD","UN ADULTE",
+             "Tu as grandi et gardé tous tes souvenirs. Ta run continue sans mort imposée.",
+             [{label:"Continuer",action:close}]);
+         }else sceneTransitionAdulte();
+       }}]);
+    return true;
+  }
+  function premiereMortEnfant(run){
+    if(state.prologueTermine)return;
+    modifier(s=>{
+      s.prologueTermine=true;
+      s.mortsObservees=Math.max(s.mortsObservees,run-1);
+      s.enfance.terminee=true;s.enfance.modeLibre=true;
+    });
+    branche("mort-enfant","Premier retour temporel après une mort à dix ans");
+    noter("La boucle a commencé en pleine enfance, sans passage obligé à l'âge adulte.");
+    show("UNE SECONDE VIE · DIX ANS","UNE FENÊTRE INCONNUE",
+      "Tu es mort dans ton aventure d'enfant. Tu reviens à dix ans avec tes souvenirs et, pour la première fois, une fenêtre de statut apparaît. Tu peux encore jouer cette nouvelle vie en restant enfant.",
+      [{label:"Reprendre l'aventure à dix ans",action:close}]);
   }
   function conclureEnfance(secret=false){
     modifier(s=>s.enfance.magieVue=true);
@@ -303,12 +347,12 @@ export function createStorySystem(config={}) {
         "Une voix inconnue prononce un nom : Vaelthar. Au même instant, la rune s'efface. Tu es le seul à avoir entendu ce nom.":
         "Les experts se disputent sur l'origine de l'événement. Des années passent, mais tes souvenirs et tes choix d'enfant restent avec toi. Le monde de ton enfance ne sera plus jamais tout à fait ordinaire.",
       [
-        {label:"Continuer à explorer avant de grandir",action:close},
+        {label:"Rester enfant et explorer le monde",action:entrerVieLibreEnfant},
         {label:"Avancer dans l'histoire jusqu'à vingt ans",action:sceneTransitionAdulte}
       ]);
   }
   function sceneTransitionAdulte(){
-    modifier(s=>s.enfance.terminee=true);
+    modifier(s=>{s.enfance.terminee=true;s.enfance.modeLibre=false;});
     branche("adulte","Tu as traversé les années après la première magie");
     onGrandir();
     show("CHAPITRE II · DIX ANS PLUS TARD","LA CITÉ · 20 ANS",
@@ -542,6 +586,7 @@ export function createStorySystem(config={}) {
   function objectif(region){
     if(!state.prologueTermine){
       const e=state.enfance;
+      if(e.modeLibre)return "Vie libre à dix ans : explore la ville, les royaumes et les donjons.";
       if(e.terminee)return "Chapitre II : le destin de ta première vie.";
       if(e.magieVue)return "Retourne au portail de la place pour faire avancer l'histoire.";
       const noms={marche:"marché",hopital:"hôpital",guilde:"Guilde"};
@@ -559,7 +604,7 @@ export function createStorySystem(config={}) {
     return "";
   }
   return {
-    debutPremiereVie,visiterLieuEnfance,declencherMagieEnfance,enfanceActive,retourTemporel,entrerMondeElfique,parlerVaelthar,
+    debutPremiereVie,visiterLieuEnfance,declencherMagieEnfance,enfanceActive,proposerGrandir,premiereMortEnfant,retourTemporel,entrerMondeElfique,parlerVaelthar,
     parlerPrincesse,examinerTour,victoireDonjon,objectif,show,close,
     isOpen:()=>active||journalOpen,snapshot:()=>JSON.parse(JSON.stringify(state)),
     restore:restored,afficherJournal,fermerJournal,
