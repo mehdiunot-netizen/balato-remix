@@ -138,3 +138,8 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
 .chroniqueTexte ol{padding-left:21px;color:#c9d5d9}
 .chroniqueTexte li{padding:4px 0;border-bottom:1px solid #b2c7c133}
 @media (max-width:660px){.recitCadre{width:calc(100vw - 18px);margin:0 9px max(8px,env(safe-area-inset-bottom));max-height:72dvh;padding:14px 15px}.recitLocuteur{margin:3px 0 8px}.recitContenu{font-size:14px;line-height:1.43;margin-bottom:12px}.recitOption{min-height:42px;flex-basis:100%;font-size:12px;padding:10px}.recitChoix{gap:6px}#chroniqueBouton{width:36px;height:36px;font-size:23px}}
+
+/* Répartition des statistiques sans rafraîchissement permanent. */
+.pointsStats{grid-column:1/-1;color:#e5ca9c;font-size:12px;font-weight:700;margin:5px 0 8px}
+.ligne{align-items:center;gap:4px}
+.ajouterStat{width:26px;height:26px;flex-shrink:0;border-radius:50%;border:1px solid #c8d6a5a9;background:#344d55;color:#fff4d8;font-size:16px;touch-action:manipulation}
