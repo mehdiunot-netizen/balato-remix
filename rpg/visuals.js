@@ -3,7 +3,7 @@
 export function createVisualWorld(THREE, scene) {
   const visual = new THREE.Group();
   scene.add(visual);
-  let region = "foret", skyTime=0, particles=null, pond=null, glow=null;
+  let region = "foret", skyTime=0, particles=null, pond=null, glow=null, stream=null;
   const d = new THREE.Object3D();
   const forestRadius=890;
   const renderChunks=[];
@@ -90,7 +90,7 @@ export function createVisualWorld(THREE, scene) {
         }
       });
     }
-    particles=null;pond=null;glow=null;
+    particles=null;pond=null;glow=null;stream=null;
     renderChunks.length=0;
     lastCull=-1;
   }
@@ -247,6 +247,121 @@ export function createVisualWorld(THREE, scene) {
       depthWrite:false,side:THREE.DoubleSide
     }),shade);
   }
+
+  function ribbon(point,steps,width,material,height=.035){
+    const verts=[],uv=[],indices=[];
+    for(let i=0;i<=steps;i++){
+      const t=i/steps,{x,z}=point(t);
+      const prev=point(Math.max(0,t-.005)),next=point(Math.min(1,t+.005));
+      const dx=next.x-prev.x,dz=next.z-prev.z,den=Math.max(.001,Math.hypot(dx,dz));
+      const nx=-dz/den,nz=dx/den;
+      for(const side of [-1,1]){
+        const xx=x+nx*side*width*.5,zz=z+nz*side*width*.5;
+        verts.push(xx,elevationAt(xx,zz)+height,zz);
+        uv.push(side<0?0:1,t*70);
+      }
+      if(i<steps){const off=i*2;indices.push(off,off+2,off+1,off+1,off+2,off+3);}
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));
+    geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+    geo.setIndex(indices);geo.computeVertexNormals();
+    material.side=THREE.DoubleSide;
+    return place(geo,material,0,0,0);
+  }
+  function pathsAndRiver(){
+    const trail=new THREE.MeshStandardMaterial({color:0x9d987b,roughness:1,side:THREE.DoubleSide});
+    ribbon(t=>({x:10+300*t+Math.sin(t*15.7)*1.6,
+      z:7-225*t+Math.sin(t*12.56)*1.2}),125,4.0,trail,.018);
+    ribbon(t=>({x:310+210*t+Math.sin(t*7)*3,
+      z:-218-260*t+Math.sin(t*6)*4}),115,2.7,trail,.023);
+    const water=new THREE.ShaderMaterial({
+      uniforms:{uTime:{value:0}},
+      vertexShader:"varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader:"precision mediump float;varying vec2 vUv;uniform float uTime;void main(){float foam=sin(vUv.y*1.9+uTime*1.1+sin(vUv.x*10.0))*.5+.5;float ripples=sin(vUv.x*26.+vUv.y*2.7-uTime*1.5)*.5+.5;vec3 water=mix(vec3(.05,.20,.22),vec3(.11,.38,.36),.24+.32*foam+.18*ripples);gl_FragColor=vec4(water,.88);}",
+      transparent:true,depthWrite:false,side:THREE.DoubleSide
+    });
+    water.userData.local=true;
+    stream=ribbon(t=>{const z=-790+1580*t;
+      return {x:-270+Math.sin(z/85)*34,z};},270,11.5,water,.05);
+    const rocks=[];
+    for(let i=0;i<195;i++){
+      const z=-765+rnd(i*23.4)*1530;
+      const x=-270+Math.sin(z/85)*34+(i%2===0?-1:1)*(7+rnd(i*7)*6);
+      if(Math.hypot(x,z)<22)continue;
+      rocks.push({x,y:elevationAt(x,z)+.2,z,
+        sx:.4+rnd(i*11)*.85,sy:.2+rnd(i*19)*.35,sz:.55+rnd(i*31)*1.1,
+        rot:rnd(i*3)*6.28,color:i%3===0?0x7d877f:0x62766b});
+    }
+    inst(new THREE.DodecahedronGeometry(1,0),pierre,rocks);
+  }
+  function elvenSettlement(){
+    const mainX=310,mainZ=-218;
+    const wood=mat(0x756146),roofMat=mat(0x4d7366),
+      detail=mat(0xabb9a1),shimmer=new THREE.MeshBasicMaterial({color:0xb1e5c7});
+    const gold=mat(0xa6a27a),stone=mat(0x626e65);
+    const stairs=[],posts=[],banners=[];
+    for(let i=0;i<14;i++){
+      const a=i*2.39996323,r=29+Math.sqrt((i+.5)/14)*55;
+      const x=mainX+Math.cos(a)*r,z=mainZ+Math.sin(a)*r,yy=elevationAt(x,z);
+      const size=.85+rnd(i*11)*.5;
+      const group=new THREE.Group();
+      group.position.set(x,yy,z);visual.add(group);
+      place(new THREE.CylinderGeometry(3.55*size,3.8*size,.44,12),
+        wood,0,1.55,0,group);
+      place(new THREE.CylinderGeometry(3.1*size,3.35*size,3.7*size,12),
+        wood,0,3.2*size,0,group);
+      const cap=place(new THREE.ConeGeometry(4.5*size,2.8*size,12),
+        roofMat,0,5.25*size,0,group);
+      cap.rotation.y=i*.4;
+      for(let j=0;j<5;j++){
+        const angle=j*Math.PI*2/5,gx=Math.cos(angle)*2.7*size,gz=Math.sin(angle)*2.7*size;
+        place(new THREE.CylinderGeometry(.13,.16,3.7*size,6),
+          detail,gx,3.3*size,gz,group);
+        const w=place(new THREE.SphereGeometry(.37,9,7),shimmer,
+          gx,3.8*size,gz,group);
+        w.scale.set(.73,1.2,.25);
+      }
+      for(let j=0;j<4;j++)stairs.push({x:x-.45+j*.28,
+        y:yy+.20+j*.24,z:z-3.85-j*.66,sx:2.1,sy:.22,sz:.62});
+    }
+    inst(new THREE.BoxGeometry(1,1,1),stone,stairs);
+    const gx=mainX+14,gz=mainZ-24,gh=elevationAt(gx,gz);
+    place(new THREE.CylinderGeometry(2.4,4.8,27,13),wood,gx,gh+13.5,gz);
+    for(let j=0;j<10;j++){
+      const a=j*2.39996,height=gh+21+rnd(j*9)*7;
+      const branch=place(new THREE.CylinderGeometry(.5,.8,10,7),wood,
+        gx+Math.cos(a)*4,height-1,gz+Math.sin(a)*4);
+      branch.rotation.z=-Math.cos(a)*.88;
+      branch.rotation.x=Math.sin(a)*.64;
+      const crown=place(new THREE.SphereGeometry(4+rnd(j*7)*2,10,8),
+        roofMat,gx+Math.cos(a)*8,height+2,gz+Math.sin(a)*8);
+      crown.scale.y=.7;
+    }
+    for(let level=0;level<3;level++){
+      const height=gh+8+level*6.4;
+      place(new THREE.CylinderGeometry(9-level,9.3-level,.58,20),
+        stone,gx,height,gz);
+      place(new THREE.TorusGeometry(8.7-level,.16,6,36),
+        gold,gx,height+.38,gz).rotation.x=Math.PI/2;
+    }
+    place(new THREE.ConeGeometry(7.5,4.8,12),roofMat,gx,gh+30,gz);
+    for(let i=0;i<9;i++){
+      const a=i*2.39996323;
+      const x=mainX+Math.cos(a)*15,z=mainZ+Math.sin(a)*15;
+      posts.push({x,y:elevationAt(x,z)+2.5,z,sx:.18,sy:5,sz:.18});
+      place(new THREE.OctahedronGeometry(.31,0),shimmer,
+        x,elevationAt(x,z)+5.2,z);
+      banners.push({x:x+.4,y:elevationAt(x,z)+3.6,z,
+        sx:.12,sy:1.75,sz:.9,rot:a,color:i%2?0x577d72:0x708d75});
+    }
+    inst(new THREE.CylinderGeometry(.5,.6,1,6),wood,posts);
+    inst(new THREE.BoxGeometry(1,1,1),roofMat,banners);
+    const circle=place(new THREE.RingGeometry(9.1,9.5,50),
+      new THREE.MeshBasicMaterial({color:0x8bc4af,side:THREE.DoubleSide}),
+      mainX,elevationAt(mainX,mainZ)+.13,mainZ);
+    circle.rotation.x=-Math.PI/2;
+  }
   function cobblestones() {
     const tiles=[],rim=[];
     for(let i=0;i<24;i++){
@@ -361,18 +476,27 @@ export function createVisualWorld(THREE, scene) {
     skyUniforms.dark.value=region==="donjon"?1:0;
     lune.visible=region==="foret";aura.visible=region==="foret";
     floor();
-    if(region==="foret"){cobblestones();plants();canopy();shrine();pondArea();motes();}
+    if(region==="foret"){
+      pathsAndRiver();plants();canopy();elvenSettlement();
+      cobblestones();shrine();pondArea();motes();
+    }
     else dungeon();
   }
   function update(time,dt,player) {
-    sky.position.copy(player.position);sky.position.y=0;
+    sky.position.copy(player.position);
+    if(region==="foret"&&(lastCull<0||time-lastCull>.5)){
+      lastCull=time;
+      const px=player.position.x,pz=player.position.z;
+      for(const c of renderChunks)c.mesh.visible=Math.hypot(c.x-px,c.z-pz)<365;
+    }
     if(particles){particles.rotation.y=Math.sin(time*.06)*.06;particles.material.opacity=.58+Math.sin(time*1.3)*.12;}
     if(pond?.material?.uniforms)pond.material.uniforms.t.value=time;
+    if(stream?.material?.uniforms)stream.material.uniforms.uTime.value=time;
     if(glow)glow.intensity=(region==="foret"?5.2:3)+Math.sin(time*2.4)*.7;
   }
   function show(visible){
     visual.visible=visible;
     sky.visible=visible;
   }
-  return {rebuild,update,show};
+  return {rebuild,update,show,elevationAt,forestRadius,elfVillage:{x:310,z:-218,name:"Cité sylvestre d’Aeloria"}};
 }
