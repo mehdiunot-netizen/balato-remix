@@ -245,6 +245,7 @@ export function createCityWorld(THREE, scene) {
   instances(new THREE.BoxGeometry(1,1,1),materials.roadMark,markings);
   // Deterministic city blocks, with four different architectural neighborhoods.
   const buildings=[],foundations=[],roofs=[],windowInstances=[],windowGlow=[],balconies=[],doors=[];
+  const windowSills=[],windowLintels=[],windowSides=[],shutters=[],shopColumns=[],shopSigns=[];
   const pitchedRoofs=[],cornices=[],awning=[],shopWindows=[],chimneys=[],roofTanks=[],roofUnits=[],wallPanels=[],ivy=[],fence=[],streetTrees=[];
   const awningColors=[0x9c5e4d,0xc3a575,0x598677,0x667b97,0x7e667e];
   const brickColors=[0xbba38c,0x9d7e73,0x968579,0x8c9990,0x9a8175];
@@ -288,6 +289,22 @@ export function createCityWorld(THREE, scene) {
         roofUnits.push({x:cx+w*.2,y:h+1.1,z:cz-d*.22,sx:w*.26,sy:1.8,sz:d*.2});
       }
     }
+    // Ground-floor variations: shops have frames, projecting cornices,
+    // thresholds and small colored signs. Repeating the exact same facade
+    // on every block is intentionally avoided.
+    const facadeFront=cz-d*.5;
+    const commercial=(kind==="centre"||kind==="ancien")&&seeded(seed*9)>.19;
+    if(commercial){
+      const storefronts=Math.max(1,Math.floor(w/5));
+      for(let q=0;q<storefronts;q++){
+        const px=cx-w*.5+(q+.5)*w/storefronts;
+        if(Math.abs(px-cx)<1.9)continue;
+        shopColumns.push({x:px,y:1.55,z:facadeFront-.18,sx:.12,sy:2.95,sz:.26,
+          color:0x4c585b});
+        shopSigns.push({x:px,y:3.64,z:facadeFront-.18,sx:w/storefronts-.65,sy:.48,sz:.18,
+          color:[0x636f81,0xa08561,0x628577,0x90737c][Math.floor(seeded(seed+q*7)*4)]});
+      }
+    }
     // Awnings, storefronts, colored facade trims give each block its own identity.
     if(kind==="centre" || kind==="ancien"){
       const shopColor=awningColors[Math.floor(seeded(seed*17)*awningColors.length)];
@@ -319,6 +336,20 @@ export function createCityWorld(THREE, scene) {
         const out=lit?windowGlow:windowInstances;
         out.push({x,y,z:cz-d*.5-.045,sx:1.04,sy:1.45,sz:1});
         out.push({x,y,z:cz+d*.5+.045,sx:1.04,sy:1.45,sz:1});
+        if(level<3){
+          for(const direction of [-1,1]){
+            const zz=cz+direction*(d*.5+.10);
+            windowSills.push({x,y:y-.82,z:zz,sx:1.34,sy:.13,sz:.27,
+              color:kind==="ancien"?0xd4c4a8:0xb8c3c0});
+            windowLintels.push({x,y:y+.79,z:zz,sx:1.24,sy:.12,sz:.22});
+            for(const side of [-1,1]){
+              windowSides.push({x:x+side*.59,y,z:zz,sx:.10,sy:1.65,sz:.21});
+              if(kind==="riche"&&level<2)
+                shutters.push({x:x+side*.84,y,z:zz,sx:.30,sy:1.42,sz:.10,
+                  color:seeded(seed*5)>.5?0x5d7979:0x877b6b});
+            }
+          }
+        }
       }
       for(let j=0;j<colsZ;j++){
         const z=cz-d*.5+(j+1)*d/(colsZ+1);
@@ -326,6 +357,14 @@ export function createCityWorld(THREE, scene) {
         const out=lit?windowGlow:windowInstances;
         out.push({x:cx-w*.5-.048,y,z,sx:1.05,sy:1.45,sz:1,rotation:Math.PI*.5});
         out.push({x:cx+w*.5+.048,y,z,sx:1.05,sy:1.45,sz:1,rotation:Math.PI*.5});
+        if(level<3){
+          for(const direction of [-1,1]){
+            const xx=cx+direction*(w*.5+.1);
+            windowSills.push({x:xx,y:y-.82,z,sx:.27,sy:.13,sz:1.34,
+              color:kind==="ancien"?0xd4c4a8:0xb8c3c0});
+            windowLintels.push({x:xx,y:y+.79,z,sx:.22,sy:.12,sz:1.24});
+          }
+        }
       }
     }
     const doorX=cx;
@@ -427,6 +466,13 @@ export function createCityWorld(THREE, scene) {
   chunkedInstances(windowPlane,materials.litWindows,windowGlow);
   instances(new THREE.BoxGeometry(1,1,1),materials.concrete,balconies);
   instances(new THREE.BoxGeometry(1,1,1),materials.base,doors);
+  const windowTrim=material(0xb7c0bd), storefront=material(0x4d565b);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),windowTrim,windowSills);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),windowTrim,windowLintels);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),windowTrim,windowSides);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.base,shutters);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),storefront,shopColumns);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.base,shopSigns);
   // Plaza, fountains, guild headquarters, market and green areas.
   const square=add(new THREE.PlaneGeometry(64,64),material(0x8a9b91),0,.035,0);
   square.rotation.x=-Math.PI/2;
