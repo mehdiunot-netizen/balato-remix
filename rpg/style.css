@@ -107,3 +107,9 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
   .boutonEntree{width:53px;height:53px}
   .jauges{width:116px}
 }
+
+/* Mini-carte circulaire intégrée au HUD, sans éléments de page web. */
+#radar{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(9px,env(safe-area-inset-top));width:132px;height:151px;z-index:3;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:4px}
+#miniCarte{width:128px;height:128px;border-radius:50%;border:1px solid #d6e5d58b;background:#081e23b9;box-shadow:0 3px 13px #0008}
+#nomQuartier{color:#eaf1e4;font:600 10px Georgia,serif;text-shadow:0 2px 6px black;text-align:center;max-width:139px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:660px){#radar{width:101px;height:117px;top:max(9px,env(safe-area-inset-top));right:max(7px,env(safe-area-inset-right))}#miniCarte{width:99px;height:99px}#nomQuartier{font-size:9px;max-width:106px}}
