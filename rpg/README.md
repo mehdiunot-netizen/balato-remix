@@ -108,3 +108,15 @@ La région humaine passe d'environ 900 × 900 unités de jeu à **3 600 × 3 600
 - Pour tenir sur mobile, bâtiments, fenêtres, arbres et mobilier urbain sont regroupés par zones de visibilité. Cela n'est **pas une preuve de performance sur un iPhone 11**, qui reste à tester.
 
 Limites : les villages sont encore des environnements extérieurs simplifiés, sans intérieur de bâtiments ni routines complexes ; la carte est beaucoup plus grande, mais n'est pas encore un monde AAA rempli de quêtes. Les modifications portent uniquement sur le RPG et préservent les autres jeux du dépôt.
+
+
+## V13 — Forêt elfique réellement explorable et gestion des détails
+
+L'ancien décor elfique de 74 × 74 unités est désormais une forêt de **1 840 × 1 840 unités** avec relief continu (les clairières centrales restent praticables), une végétation répartie en massifs, des chemins qui mènent à la cité sylvestre d'Aeloria (x=310, z=-218), et une rivière animée à l'ouest. Aeloria possède quatorze habitations circulaires et un grand palais-arbre en décor 3D.
+
+- Les déplacements dans la forêt ne sont plus bloqués à ±16 unités. Le personnage, les sauts et la caméra suivent le relief, sans zoom.
+- La carte générale et la mini-carte prennent en charge la forêt (sentiers, rivière, Aeloria, retour à la cité et ruines), et la carte humaine garde le portail vers la forêt à sa position réelle.
+- Des détails forestiers sont rendus seulement à proximité : groupes d'arbres et végétaux cullés en fonction de la distance ; dans le monde humain, les groupes de maisons, fenêtres et arbres éloignés sont également masqués.
+- Les choix narratifs, la rencontre avec Vaelthar et la princesse, les statistiques et les sauvegardes sont préservés.
+
+**Limites honnêtes :** Aeloria est pour le moment une zone extérieure décorée et explorable, pas une ville entièrement simulée avec des intérieurs et des interactions autonomes. Les bâtiments et personnages restent majoritairement procéduraux ; un véritable saut visuel vers les images de référence nécessitera des modèles et textures 3D plus travaillés. Les tests de syntaxe et les vérifications des hauteurs ne remplacent pas un test FPS/Safari sur iPhone 11.
