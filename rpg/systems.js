@@ -95,7 +95,7 @@ export function obtenirRang(etat, id) {
 }
 
 export function attribuerPointStat(etat,id) {
-  if(!STATS.some(([code])=>code===id)||!(etat.pointsStats>0))return false;
+  if(!STATS.some(([code])=>code===id)||!(etat.pointsStats>0)||(etat.statistiques[id]||0)>=100)return false;
   etat.statistiques[id]=Math.min(100,(etat.statistiques[id]||0)+1);
   if(etat.statistiques[id]>=100) {
     // At 100, the visible score stops; beyond the threshold, the hidden
