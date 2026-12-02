@@ -70,6 +70,7 @@ export function creerEtat(run = 2, age = 10) {
   return {
     run, age, niveau: 1, xp: 0, or: 0, vie: 100, vieMax: 100,
     endurance: 100, magie: 100, alerte: false,
+    pointsStats:0, multiplicateurStats:1, cyclesAnomalie:0,
     statistiques: {
       force: 3, resistance: 2, agilite: 5, endurance: 4,
       intelligence: 8, perception: 6, magie: 1,
@@ -93,6 +94,32 @@ export function obtenirRang(etat, id) {
   return competence ? nomRang(rangEffectif(competence.rang, etat.alerte)) : "Verrouillé";
 }
 
+export function attribuerPointStat(etat,id) {
+  if(!STATS.some(([code])=>code===id)||!(etat.pointsStats>0))return false;
+  etat.statistiques[id]=Math.min(100,(etat.statistiques[id]||0)+1);
+  if(etat.statistiques[id]>=100) {
+    // At 100, the visible score stops; beyond the threshold, the hidden
+    // anomaly can reset the whole sheet to launch another progression cycle.
+  }
+  etat.pointsStats-=1;
+  verifierAnomalieStatut(etat);
+  return true;
+}
+export function verifierAnomalieStatut(etat) {
+  if(etat.niveau<100)return false;
+  if(!STATS.every(([id])=>(etat.statistiques[id]||0)>=100))return false;
+  const competences=Object.values(etat.competences||{});
+  if(!competences.length||!competences.every(c=>c.maitrise>=100))return false;
+  etat.cyclesAnomalie=(etat.cyclesAnomalie||0)+1;
+  etat.multiplicateurStats=(etat.multiplicateurStats||1)*100;
+  etat.niveau=1;
+  etat.xp=0;
+  etat.pointsStats=0;
+  for(const [id] of STATS)etat.statistiques[id]=0;
+  for(const c of competences)c.maitrise=0;
+  etat.historique.push("ANOMALIE : seuil impossible. Efficacité des statistiques ×100.");
+  return true;
+}
 export function progresserMaitrise(etat, id, points = 10) {
   const entree = etat.competences[id];
   if (!entree) return false;
@@ -122,9 +149,11 @@ export function vaincreEnnemi(etat) {
   while (etat.xp >= etat.niveau * 80) {
     etat.xp -= etat.niveau * 80;
     etat.niveau += 1;
+    etat.pointsStats=(etat.pointsStats||0)+10;
     etat.vieMax += 5;
     etat.vie = Math.min(etat.vieMax, etat.vie + 15);
   }
+  verifierAnomalieStatut(etat);
   // Assimilation : le héros peut obtenir la technique propre à l'ennemi.
   // Cinq victoires constituent une épreuve de démonstration (pas une règle canonique).
   if (etat.victoires >= 5 && !aCompetence(etat, "griffeOmbre")) {
@@ -159,6 +188,10 @@ export function terminerDonjon(etat, hasard = Math.random) {
 export function retourTemporel(etat) {
   const prochain = creerEtat(etat.run + 1, Math.max(10, etat.age - 10));
   prochain.morts = etat.morts + 1;
+  // The soul retains its anomaly milestones, but not its ordinary stats,
+  // equipment or acquired skills; those still have to be reconquered.
+  prochain.cyclesAnomalie=etat.cyclesAnomalie||0;
+  prochain.multiplicateurStats=etat.multiplicateurStats||1;
   prochain.historique = etat.historique.concat([
     "Anomalie : retour temporel. Les pouvoirs doivent être reconquis."
   ]);
