@@ -1397,11 +1397,12 @@ function createCityWorld(THREE, scene) {
         color:[0x457553,0x59895f,0x477f5c][i]});
     }
   }
-  instances(new THREE.CylinderGeometry(.55,.75,1,6),materials.trunk,trunks);
-  instances(new THREE.CylinderGeometry(.5,.8,1,6),materials.trunk,branches);
-  // Volumes de feuillage arrondis plutôt que polyèdres anguleux visibles.
-  instances(new THREE.SphereGeometry(1,10,8),materials.leaves,crowns);
-  instances(new THREE.DodecahedronGeometry(1,1),materials.stone,rocks);
+  // Réduire le nombre de triangles réellement visibles : les groupes
+  // de 110 m hors du champ de caméra sont masqués automatiquement.
+  chunkedInstances(new THREE.CylinderGeometry(.55,.75,1,6),materials.trunk,trunks,110);
+  chunkedInstances(new THREE.CylinderGeometry(.5,.8,1,6),materials.trunk,branches,110);
+  chunkedInstances(new THREE.SphereGeometry(1,10,8),materials.leaves,crowns,110);
+  chunkedInstances(new THREE.DodecahedronGeometry(1,1),materials.stone,rocks,110);
   const grassBlade=new THREE.ConeGeometry(1,1,4);
   instances(grassBlade,materials.grass,grassTufts);
   // Paths from city to wilderness and an ancient forest gateway.
@@ -1464,7 +1465,7 @@ function createCityWorld(THREE, scene) {
   }
   // Atmosphere sky follows the player; a sunlit blue-grey horizon.
   const skyUniforms={night:{value:0}};
-  const sky=new THREE.Mesh(new THREE.SphereGeometry(290,28,18),new THREE.ShaderMaterial({
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(230,28,18),new THREE.ShaderMaterial({
     uniforms:skyUniforms,
     vertexShader:"varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader:"precision mediump float;varying vec3 v;uniform float night;void main(){float h=normalize(v).y;vec3 sky=mix(vec3(.30,.46,.54),vec3(.07,.20,.31),smoothstep(-.05,.8,h));sky+=exp(-pow((h-.06)*9.,2.))*vec3(.13,.10,.045);gl_FragColor=vec4(sky,1.);}",
@@ -1521,7 +1522,7 @@ function createCityWorld(THREE, scene) {
       marker.rotation.y+=dt*.4;
       marker.position.y=3.25+Math.sin(time*1.3+marker.userData.floatSeed)*.16;
     }
-    sky.position.set(player.position.x,0,player.position.z);
+    sky.position.set(player.position.x,player.position.y,player.position.z);
     archAura.material.opacity=.29+Math.sin(time*1.8)*.11;
     emblem.rotation.z=time*.1;
     // Citizens follow the public sidewalk on a square network.
