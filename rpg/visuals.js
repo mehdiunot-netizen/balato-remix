@@ -3,7 +3,7 @@
 export function createVisualWorld(THREE, scene) {
   const visual = new THREE.Group();
   scene.add(visual);
-  let region = "foret", skyTime=0, particles=null, pond=null, glow=null, stream=null;
+  let region = "foret", skyTime=0, particles=null, pond=null, glow=null, stream=null, villageLight=null;
   const d = new THREE.Object3D();
   const forestRadius=890;
   const renderChunks=[];
@@ -90,7 +90,7 @@ export function createVisualWorld(THREE, scene) {
         }
       });
     }
-    particles=null;pond=null;glow=null;stream=null;
+    particles=null;pond=null;glow=null;stream=null;villageLight=null;
     renderChunks.length=0;
     lastCull=-1;
   }
@@ -357,6 +357,9 @@ export function createVisualWorld(THREE, scene) {
     }
     inst(new THREE.CylinderGeometry(.5,.6,1,6),wood,posts);
     inst(new THREE.BoxGeometry(1,1,1),roofMat,banners);
+    villageLight=new THREE.PointLight(0xc0e2b9,0,52,2);
+    villageLight.position.set(mainX,elevationAt(mainX,mainZ)+8,mainZ);
+    visual.add(villageLight);
     const circle=place(new THREE.RingGeometry(9.1,9.5,50),
       new THREE.MeshBasicMaterial({color:0x8bc4af,side:THREE.DoubleSide}),
       mainX,elevationAt(mainX,mainZ)+.13,mainZ);
@@ -482,14 +485,23 @@ export function createVisualWorld(THREE, scene) {
     }
     else dungeon();
   }
-  function update(time,dt,player) {
+  function update(time,dt,player,daylight=1) {
+    const dark=Math.max(0,Math.min(1,1-daylight));
+    skyUniforms.dark.value=region==="foret"?dark:1;
+    lune.visible=region==="foret"&&dark>.28;
+    aura.visible=lune.visible;
+    if(villageLight)villageLight.intensity=2.7*dark+.35;
     sky.position.copy(player.position);
     if(region==="foret"&&(lastCull<0||time-lastCull>.5)){
       lastCull=time;
       const px=player.position.x,pz=player.position.z;
       for(const c of renderChunks)c.mesh.visible=Math.hypot(c.x-px,c.z-pz)<365;
     }
-    if(particles){particles.rotation.y=Math.sin(time*.06)*.06;particles.material.opacity=.58+Math.sin(time*1.3)*.12;}
+    if(particles){
+      particles.rotation.y=Math.sin(time*.06)*.06;
+      particles.material.opacity=(region==="foret"?.22+.64*dark:.75)
+        +Math.sin(time*1.3)*.06;
+    }
     if(pond?.material?.uniforms)pond.material.uniforms.t.value=time;
     if(stream?.material?.uniforms)stream.material.uniforms.uTime.value=time;
     if(glow)glow.intensity=(region==="foret"?5.2:3)+Math.sin(time*2.4)*.7;
