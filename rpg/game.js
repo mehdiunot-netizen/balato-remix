@@ -1,5 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js";
 import { createVisualWorld } from "./visuals.js";
+import { createCityWorld } from "./city.js";
 import {
   STATS, COMPETENCES, creerEtat, aCompetence, obtenirRang,
   progresserMaitrise, vaincreEnnemi, terminerDonjon, retourTemporel
@@ -7,7 +8,7 @@ import {
 
 const canvas = document.querySelector("#scene");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -21,11 +22,12 @@ const soleil = new THREE.DirectionalLight(0xf9d9a8, 2.45);
 soleil.position.set(-7, 15, -12);
 scene.add(soleil);
 
-const camera = new THREE.PerspectiveCamera(57, 1, .1, 110);
+const camera = new THREE.PerspectiveCamera(61, 1, .1, 265);
 const horloge = new THREE.Clock();
 const monde = new THREE.Group();
 scene.add(monde);
 const visuals = createVisualWorld(THREE, scene);
+const city = createCityWorld(THREE, scene);
 
 const mat = (couleur, emissive = 0x000000) =>
   new THREE.MeshStandardMaterial({ color: couleur, roughness: .8, emissive, emissiveIntensity: .4 });
@@ -48,7 +50,10 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const limite = (n, min, max) => Math.min(max, Math.max(min, n));
 
 let etat = creerEtat();
-let region = "foret";
+let region = "ville";
+let origineDonjon = "ville";
+let portailRetour = null;
+let dernierQuartier = "";
 let ennemis = [];
 let mortsDonjon = 0;
 let portail = null;
@@ -220,6 +225,7 @@ function effacerMonde() {
   }
   ennemis = [];
   portail = null;
+  portailRetour = null;
 }
 
 // Textures créées localement : aucun fichier payant ni asset tiers.
@@ -393,15 +399,35 @@ function ruine(x,z) {
   boite(4.2,.65,.85,materiaux.pierre,g,0,2.4,0);
   mesh(new THREE.OctahedronGeometry(.27),materiaux.cristal,g,0,3.2,0);
 }
+function genererVille(apparition = {x: 0, z: 20}) {
+  region = "ville";
+  effacerMonde();
+  city.show(true);
+  visuals.show(false);
+  scene.background.setHex(0x7394a5);
+  scene.fog.color.setHex(0x7794a1);
+  scene.fog.density = .0052;
+  soleil.position.set(-65,125,-85);
+  portail = creerPortail(city.props.portal.x,city.props.portal.z);
+  portailRetour = creerPortail(city.props.forestGate.x,city.props.forestGate.z);
+  heros.position.set(apparition.x,0,apparition.z);
+  heros.rotation.y=0;
+  dernierQuartier="";
+  message("La Cité des Portails — explore les quartiers, la Guilde et les terres au-delà.",6);
+}
+
 function genererForet() {
   region = "foret";
   effacerMonde();
+  city.show(false);
+  visuals.show(true);
   scene.background.setHex(0x102b32);
   scene.fog.color.setHex(0x102b32);
   scene.fog.density = .019;
   visuals.rebuild("foret");
   portail = creerPortail(0, -11);
-  heros.position.set(0, 0, 6);
+  portailRetour = creerPortail(12, 12);
+  heros.position.set(11, 0, 7);
   heros.rotation.y = 0;
   message("La forêt inconnue. Une présence magique t'attire vers les ruines.", 5);
 }
@@ -441,9 +467,12 @@ function creerOmbre(x,z) {
 }
 
 function genererDonjon() {
+  origineDonjon = region;
   region = "donjon";
   mortsDonjon = 0;
   effacerMonde();
+  city.show(false);
+  visuals.show(true);
   scene.background.setHex(0x171625);
   scene.fog.color.setHex(0x171625);
   scene.fog.density = .017;
@@ -459,17 +488,29 @@ function genererDonjon() {
 
 function interagir() {
   if (panneauOuvert) return;
-  if (region === "foret" && distance(heros.position, { x: 0, z: -11 }) < 4.2) {
-    genererDonjon();
-  } else if (region === "donjon" && mortsDonjon >= 3 &&
+  if (region === "ville") {
+    if(distance(heros.position,city.props.portal)<5.4) {genererDonjon();return;}
+    if(distance(heros.position,city.props.forestGate)<5.7) {genererForet();return;}
+    const pnj=city.nearestCitizen(heros.position,3.8);
+    if(pnj){message(pnj.name+" · "+pnj.role+" : « "+pnj.dialogue+" »",6);return;}
+    message("Explore la ville : Guilde, commerces, quartiers et forêt extérieure.",3.5);
+    return;
+  }
+  if(region === "foret") {
+    if(distance(heros.position,{x:12,z:12})<4.2){genererVille({x:0,z:-310});return;}
+    if(distance(heros.position,{x:0,z:-11})<4.2){genererDonjon();return;}
+    message("Explore la forêt ou approche d'un portail.");
+    return;
+  }
+  if (region === "donjon" && mortsDonjon >= 3 &&
              distance(heros.position, { x: 0, z: 14 }) < 4.2) {
     const recompense = terminerDonjon(etat);
-    genererForet();
-    message(recompense, 7);
-  } else {
-    message(region === "donjon" ? "Il faut vaincre les trois Ombres avant de sortir." :
-      "Approche du portail dans la clairière.");
+    if(origineDonjon==="ville")genererVille();
+    else genererForet();
+    message(recompense,7);
+    return;
   }
+  message("Il faut vaincre les trois Ombres avant de sortir.");
 }
 
 function viserCible(distanceMax) {
@@ -575,7 +616,7 @@ function esquiver() {
 function mourir() {
   etat = retourTemporel(etat);
   selection = "frappeConcentree";
-  genererForet();
+  genererVille();
   message("ANOMALIE — Retour temporel : RUN " + etat.run +
     ". Pouvoirs à récupérer par des épreuves.", 8);
 }
@@ -700,24 +741,31 @@ function afficherStatut(ouvert) {
 }
 
 function miseAJourInterface() {
-  document.querySelector("#vie").style.width = (100 * etat.vie / etat.vieMax) + "%";
-  document.querySelector("#endurance").style.width = etat.endurance + "%";
-  document.querySelector("#santeTexte").textContent = Math.ceil(etat.vie) + "/" + etat.vieMax;
-  document.querySelector("#niveau").textContent = "Niv. " + etat.niveau;
-  document.querySelector("#run").textContent = "RUN " + etat.run + " · " + etat.age + " ans";
-  document.querySelector("#zone").textContent = region === "foret" ? "Forêt des premiers pas" : "Donjon E";
-  document.querySelector("#rang").textContent = obtenirRang(etat, selection);
-  document.querySelector("#nomPouvoir").textContent = COMPETENCES[selection].nom;
-  document.querySelector("#alerte").hidden = !etat.alerte;
-  document.querySelector("#objectif").textContent = region === "donjon" ?
-    "Épreuve : Ombres " + mortsDonjon + "/3 — " +
-      (mortsDonjon >= 3 ? "sortie ouverte" : "vaincre les ennemis") :
-    "Rejoindre le portail · Donjons terminés : " + etat.donjons +
-      " · Ombres vaincues : " + etat.victoires;
-  const pres = portail && distance(heros.position,
-    region === "foret" ? { x: 0, z: -11 } : { x: 0, z: 14 }) < 4.2;
-  document.querySelector("#entrer").hidden = !pres || (region === "donjon" && mortsDonjon < 3);
-  if (panneauOuvert) afficherStatut(true);
+  document.querySelector("#vie").style.width=(100*etat.vie/etat.vieMax)+"%";
+  document.querySelector("#endurance").style.width=etat.endurance+"%";
+  document.querySelector("#santeTexte").textContent=Math.ceil(etat.vie)+"/"+etat.vieMax;
+  document.querySelector("#niveau").textContent="Niv. "+etat.niveau;
+  document.querySelector("#run").textContent="RUN "+etat.run+" · "+etat.age+" ans";
+  document.querySelector("#zone").textContent=region==="ville"?city.districtAt(heros.position):
+    region==="foret"?"Forêt ancienne":"Donjon E";
+  document.querySelector("#rang").textContent=obtenirRang(etat,selection);
+  document.querySelector("#nomPouvoir").textContent=COMPETENCES[selection].nom;
+  document.querySelector("#alerte").hidden=!etat.alerte;
+  const presVille=region==="ville" && (
+    distance(heros.position,city.props.portal)<5.4 ||
+    distance(heros.position,city.props.forestGate)<5.7);
+  const dialogue=region==="ville" && city.nearestCitizen(heros.position,3.8);
+  const presForet=region==="foret" && (
+    distance(heros.position,{x:0,z:-11})<4.2 ||
+    distance(heros.position,{x:12,z:12})<4.2);
+  const sortie=region==="donjon" && mortsDonjon>=3 &&
+    distance(heros.position,{x:0,z:14})<4.2;
+  document.querySelector("#entrer").hidden=!(presVille||presForet||sortie||dialogue);
+  document.querySelector("#objectif").textContent=region==="ville"?
+    city.districtAt(heros.position)+" · Donjons terminés : "+etat.donjons:
+    region==="foret"?"Forêt ancienne · Portail et chemin de retour vers la ville":
+    "Épreuve : Ombres "+mortsDonjon+"/3";
+  if(panneauOuvert)afficherStatut(true);
 }
 
 function actualiser(dt) {
@@ -737,8 +785,20 @@ function actualiser(dt) {
   mouvementCourse += Math.hypot(dx,dz)*dt*11;
   brasGauche.rotation.x = Math.sin(mouvementCourse)*.24;
   brasDroit.rotation.x = -Math.sin(mouvementCourse)*.22;
-  heros.position.x = limite(heros.position.x + dx * vitesse * dt, -16, 16);
-  heros.position.z = limite(heros.position.z + dz * vitesse * dt, -18, 19);
+  const px=heros.position.x+dx*vitesse*dt;
+  const pz=heros.position.z+dz*vitesse*dt;
+  if(region==="ville"){
+    if(city.canMoveTo(px,heros.position.z))heros.position.x=px;
+    if(city.canMoveTo(heros.position.x,pz))heros.position.z=pz;
+    const quartier=city.districtAt(heros.position);
+    if(quartier!==dernierQuartier){
+      dernierQuartier=quartier;
+      if(temps>5)message(quartier,2.4);
+    }
+  }else{
+    heros.position.x=limite(px,-16,16);
+    heros.position.z=limite(pz,-18,19);
+  }
   const bouge=Math.hypot(dx,dz)>.05;
   if(bouge){
     heros.rotation.y=Math.atan2(-dx,-dz);
@@ -782,7 +842,8 @@ function actualiser(dt) {
 }
 
 function afficher(dt) {
-  visuals.update(temps,dt,heros);
+  if(region==="ville")city.update(temps,dt,heros);
+  else visuals.update(temps,dt,heros);
   if(animationHero)animationHero.update(dt);
   for(const e of ennemis)if(e.animation?.mixer)e.animation.mixer.update(dt);
   const hauteur = 2.85;
@@ -794,12 +855,13 @@ function afficher(dt) {
   );
   camera.position.lerp(cible, 1 - Math.exp(-7 * dt));
   camera.lookAt(heros.position.x, 1.46, heros.position.z);
-  if(portail){
-    portail.children[1].rotation.z+=dt*.16;
-    portail.userData.vortex.material.uniforms.uTime.value=temps;
-    portail.userData.halo.scale.setScalar(1+Math.sin(temps*1.6)*.028);
-    portail.userData.vortex.material.uniforms.uActive.value =
-      region==="foret" || mortsDonjon>=3 ? 1 : 0;
+  for(const p of [portail,portailRetour]){
+    if(!p)continue;
+    p.children[1].rotation.z+=dt*.16;
+    p.userData.vortex.material.uniforms.uTime.value=temps;
+    p.userData.halo.scale.setScalar(1+Math.sin(temps*1.6)*.028);
+    p.userData.vortex.material.uniforms.uActive.value =
+      region!=="donjon" || mortsDonjon>=3 ? 1 : 0;
   }
   renderer.render(scene, camera);
 }
@@ -823,7 +885,7 @@ window.addEventListener("resize", () => {
 });
 camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
-genererForet();
+genererVille();
 chargerModelesLibres();
 miseAJourInterface();
 boucle();
