@@ -4,7 +4,7 @@ import { createCityWorld } from "./city.js";
 import { createStorySystem } from "./story.js";
 import {
   STATS, COMPETENCES, creerEtat, aCompetence, obtenirRang,
-  progresserMaitrise, vaincreEnnemi, terminerDonjon, retourTemporel
+  progresserMaitrise, vaincreEnnemi, terminerDonjon, retourTemporel, attribuerPointStat
 } from "./systems.js";
 
 const canvas = document.querySelector("#scene");
@@ -756,7 +756,8 @@ function frapper(special = false) {
   const rang = etat.competences[selection]?.rang ?? 0;
   const rangAlerte = rang + (etat.alerte ? 1 : 0);
   const base = special ? (selection === "griffeOmbre" ? 37 : 30) : 18;
-  const degats = Math.round((base + rangAlerte * 4 + etat.statistiques.force * .8) * degatsEndurance());
+  const forceEffective=etat.statistiques.force*(etat.multiplicateurStats||1);
+  const degats = Math.round((base + rangAlerte * 4 + forceEffective * .8) * degatsEndurance());
   etat.endurance = Math.max(0, etat.endurance - cout);
   dernierCoup = temps;
   animationAttaque = .22;
@@ -907,14 +908,35 @@ function afficherStatut(ouvert) {
   if (!ouvert) return;
   const liste = document.querySelector("#listeStats");
   liste.replaceChildren();
+  const points=document.createElement("p");
+  points.className="pointsStats";
+  points.textContent="Points disponibles : "+(etat.pointsStats||0);
+  liste.append(points);
   for (const [id, nom] of STATS) {
     const div = document.createElement("div");
     div.className = "ligne";
     const label = document.createElement("span");
     label.textContent = nom;
     const valeur = document.createElement("b");
-    valeur.textContent = String(etat.statistiques[id]);
+    valeur.textContent = String(etat.statistiques[id]||0);
     div.append(label, valeur);
+    if((etat.pointsStats||0)>0 && (etat.statistiques[id]||0)<100){
+      const plus=document.createElement("button");
+      plus.type="button";
+      plus.className="ajouterStat";
+      plus.textContent="+";
+      plus.setAttribute("aria-label","Augmenter "+nom);
+      plus.addEventListener("click",()=>{
+        const oldCycles=etat.cyclesAnomalie||0;
+        if(attribuerPointStat(etat,id)){
+          if((etat.cyclesAnomalie||0)>oldCycles)
+            message("ANOMALIE : tes statistiques semblent réinitialisées, mais leur puissance a été multipliée.",7);
+          sauvegarderProgression();
+          afficherStatut(true);
+        }
+      });
+      div.append(plus);
+    }
     liste.append(div);
   }
   const capacites = document.querySelector("#listePouvoirs");
@@ -1021,7 +1043,7 @@ function miseAJourInterface() {
     "Épreuve : Ombres "+mortsDonjon+"/3";
   const storyObjectif=story.objectif(region);
   if(storyObjectif && region!=="donjon")document.querySelector("#objectif").textContent=storyObjectif;
-  if(panneauOuvert)afficherStatut(true);
+  // Do not replace stat buttons every 130 ms: mobile taps need stable DOM.
 }
 
 function actualiser(dt) {
