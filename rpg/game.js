@@ -488,9 +488,9 @@ function restaurerProgression() {
 // Figures en jeu : personnages du royaume elfique distincts des habitants de ville.
 // Des silhouettes procédurales sont conservées comme secours mobile (assets
 // haute définition encore à créer). Chaque figure est interactive dans le monde.
-function creerPersonnageElfique(nom,x,z,princesse=false){
+function creerPersonnageElfique(nom,x,z,princesse=false,role="habitant"){
   const grp=new THREE.Group();
-  grp.position.set(x,0,z);
+  grp.position.set(x,visuals.elevationAt(x,z),z);
   grp.rotation.y=Math.PI;
   monde.add(grp);
   const robe=mat(princesse?0x3e7464:0x38435a);
@@ -519,7 +519,7 @@ function creerPersonnageElfique(nom,x,z,princesse=false){
     mesh(new THREE.BoxGeometry(.35,.07,.07),or,grp,.59,.79,-.32);
     const bracelet=mesh(new THREE.TorusGeometry(.15,.04,7,14),or,grp,.4,1.22,-.13);
     bracelet.rotation.x=Math.PI*.5;
-  }else{
+  }else if(role==="roi"){
     mesh(new THREE.CylinderGeometry(.34,.38,.15,12),or,grp,0,2.68,.04);
     for(let i=0;i<5;i++){
       const a=i/5*Math.PI*2;
@@ -528,6 +528,10 @@ function creerPersonnageElfique(nom,x,z,princesse=false){
     const baton=mesh(new THREE.CylinderGeometry(.055,.078,2.25,8),or,grp,.77,1.25,0);
     mesh(new THREE.OctahedronGeometry(.22,0),
       new THREE.MeshBasicMaterial({color:0xb3efd9}),grp,.77,2.56,0);
+  }else{
+    // Ordinary residents carry satchels rather than the royal crown.
+    mesh(new THREE.SphereGeometry(.23,10,8),soie,grp,.44,.98,.18);
+    mesh(new THREE.CylinderGeometry(.15,.16,.30,8),metal,grp,-.38,1.2,-.08);
   }
   const marqueur=mesh(new THREE.OctahedronGeometry(.23),new THREE.MeshBasicMaterial({
     color:princesse?0xb5e7cc:0xf3dfaa}),grp,0,3.27,0);
@@ -536,8 +540,29 @@ function creerPersonnageElfique(nom,x,z,princesse=false){
   return grp;
 }
 function creerRoyaumeElfique(){
-  const vaelthar=creerPersonnageElfique("Vaelthar",-4,-1,false);
+  const vaelthar=creerPersonnageElfique("Vaelthar",-4,-1,false,"roi");
   const princesse=creerPersonnageElfique("Princesse",4,-2,true);
+  const habitants=[];
+  const noms=["Elrien","Thalis","Liraël","Naëva","Fëlor","Sylwen","Arandel","Méris"];
+  const paroles=[
+    "Les racines du palais poussent encore. On dit qu'elles se souviennent des anciens rois.",
+    "La rivière vient des montagnes. Ne t'y aventure pas pendant la nuit.",
+    "Vaelthar veille sur le peuple, mais les portails inquiètent les anciens.",
+    "Le Cœur de la Forêt éternelle... je pensais que ce n'était qu'une légende.",
+    "Notre cité est née autour des arbres sacrés, pas l'inverse.",
+    "Prends le sentier : il te ramènera vers la clairière du roi.",
+    "Les ruines anciennes sont plus vieilles que notre royaume.",
+    "On raconte que les étoiles cachent d'autres mondes."
+  ];
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI*.75;
+    const cx=visuals.elfVillage.x+Math.cos(a)*(16+i%3*9);
+    const cz=visuals.elfVillage.z+Math.sin(a)*(16+i%3*9);
+    const personnage=creerPersonnageElfique(noms[i],cx,cz,false,"habitant");
+    personnage.scale.setScalar(.78+(i%3)*.07);
+    habitants.push({groupe:personnage,nom:noms[i],dialogue:paroles[i],
+      x:cx,z:cz,vitesse:.24+i*.04,phase:i*1.7});
+  }
   // A sealed inscription hints at the Tower without unveiling later worlds.
   const tour=new THREE.Group();
   tour.position.set(-11,0,-13);
@@ -551,7 +576,7 @@ function creerRoyaumeElfique(){
   const sigle=mesh(new THREE.TorusGeometry(.42,.055,8,22),
     new THREE.MeshBasicMaterial({color:0xb8e6d7}),tour,0,2.35,-.53);
   const vertical=boite(.11,.98,.12,mousse,tour,0,2.33,-.56);
-  figuresElfiques={vaelthar,princesse,tour};
+  figuresElfiques={vaelthar,princesse,tour,habitants};
 }
 function tailleAge(){
   // Same fixed-distance camera, only the model's proportions change with age.
@@ -705,6 +730,14 @@ function interagir() {
     if(distance(heros.position,{x:-4,z:-1})<3.8){story.parlerVaelthar();return;}
     if(distance(heros.position,{x:4,z:-2})<3.8){story.parlerPrincesse(etat.run,etat.age);return;}
     if(distance(heros.position,{x:-11,z:-13})<3.9){story.examinerTour();return;}
+    if(figuresElfiques?.habitants){
+      const habitant=figuresElfiques.habitants.find(h=>
+        distance(heros.position,h.groupe.position)<3.5);
+      if(habitant){
+        message(habitant.nom+" · « "+habitant.dialogue+" »",6);
+        return;
+      }
+    }
     if(distance(heros.position,{x:0,z:-11})<4.2){genererDonjon();return;}
     if(distance(heros.position,visuals.elfVillage)<64){
       message("Aeloria · la cité elfique est bâtie autour des arbres sacrés. Le palais-arbre s'élève au-dessus des maisons.",6);
@@ -1292,7 +1325,9 @@ function miseAJourInterface() {
     distance(heros.position,{x:-4,z:-1})<3.8 ||
     distance(heros.position,{x:4,z:-2})<3.8 ||
     distance(heros.position,{x:-11,z:-13})<3.9 ||
-    distance(heros.position,visuals.elfVillage)<64);
+    distance(heros.position,visuals.elfVillage)<64 ||
+    !!figuresElfiques?.habitants?.some(h=>
+      distance(heros.position,h.groupe.position)<3.5));
   const sortie=region==="donjon" && mortsDonjon>=3 &&
     distance(heros.position,{x:0,z:14})<4.2;
   document.querySelector("#entrer").hidden=!(presVille||presForet||sortie||dialogue||lieu||avantPoste);
@@ -1387,6 +1422,14 @@ function actualiser(dt) {
 function afficher(dt) {
   coeurPorte.visible=story.artefact==="héros";
   if(figuresElfiques){
+    for(const habitant of figuresElfiques.habitants||[]){
+      const g=habitant.groupe;
+      const a=temps*habitant.vitesse+habitant.phase;
+      g.position.x=habitant.x+Math.cos(a)*2.5;
+      g.position.z=habitant.z+Math.sin(a)*2.5;
+      g.position.y=visuals.elevationAt(g.position.x,g.position.z);
+      g.rotation.y=-a;
+    }
     for(const elf of [figuresElfiques.vaelthar,figuresElfiques.princesse]){
       const marker=elf.userData.marqueur;
       if(marker){marker.position.y=3.27+Math.sin(temps*1.6+elf.position.x)*.14;marker.rotation.y+=dt*.4;}
