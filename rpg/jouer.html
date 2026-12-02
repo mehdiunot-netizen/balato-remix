@@ -2328,7 +2328,7 @@ function createStorySystem(config={}) {
     "premiere-magie":{titre:"Le jour où le ciel s'est ouvert",plans:[
       "Le trafic ralentit. Les panneaux publicitaires s'éteignent l'un après l'autre.",
       "Une déchirure lumineuse ouvre le ciel; les androïdes signalent une anomalie impossible.",
-      "Des racines d'un autre monde traversent les rues. Tu n'as que dix ans."
+      "Ton père, Chasseur, intervient pour protéger les habitants. La lumière l'engloutit. Tu n'as que dix ans lorsque tu le perds."
     ]},
     "rune-secrete":{titre:"Le murmure de la rune",plans:[
       "Au centre de la fissure, une rune s'allume dans une teinte que personne d'autre ne remarque.",
@@ -2614,7 +2614,7 @@ function createStorySystem(config={}) {
   function debutPremiereVie() {
     if(!enfanceActive())return;
     show("PROLOGUE · UNE ENFANCE ORDINAIRE","LA CITÉ · 10 ANS",
-      "Tu as dix ans. Dans la ville, humains et androïdes vivent côte à côte. Tu peux te déplacer librement, parler aux habitants et découvrir trois lieux : le marché, l'hôpital et la Guilde. Tes décisions forgeront ta personnalité. Pour l'instant, la magie n'existe que dans les vieilles histoires, et aucune fenêtre de statut n'apparaît.",
+      "Tu as dix ans. Dans la ville, humains et androïdes vivent côte à côte. Ton père est Chasseur : il affronte les dangers que les autres habitants préfèrent ignorer. Tu peux explorer le marché, l'hôpital et la Guilde, où son métier est connu. Tes décisions forgeront ta personnalité. Pour l'instant, la magie n'existe que dans les vieilles histoires, et aucune fenêtre de statut n'apparaît.",
       [{label:"Sortir explorer la ville",action:()=>{
         branche("premier-pas","Premiers pas dans la cité");
         noter("À dix ans, le héros a commencé à explorer sa ville.");
@@ -2677,7 +2677,7 @@ function createStorySystem(config={}) {
     }
     if(!state.enfance.magieVue){
       const ouvrirChoix=()=>show("CHAPITRE I · L'IMPOSSIBLE","LA PREMIÈRE MAGIE",
-        "Une fissure lumineuse fend le ciel au-dessus de la place. Les diagnostics des androïdes s'affolent. Des racines brillantes surgissent d'un portail pourtant désactivé. Tu as dix ans. Rien de tout cela ne ressemble à une technologie connue. Tu n'as toujours aucune fenêtre de statut.",
+        "Une fissure lumineuse fend le ciel au-dessus de la place. Les diagnostics des androïdes s'affolent. Des racines brillantes surgissent d'un portail pourtant désactivé. Ton père, Chasseur, se précipite pour protéger les habitants. Tu le vois disparaître dans l'éclat de la faille. Après la catastrophe, il ne revient pas. Tu viens de perdre ton père à dix ans. Tu n'as toujours aucune fenêtre de statut.",
         [
           {label:"Aider les habitants à quitter la place",action:()=>{
             modifier(s=>s.enfance.personnalite.empathie++);
@@ -2705,7 +2705,7 @@ function createStorySystem(config={}) {
   }
   function choixApresMagie(){
     show("ENFANCE · CHOISIR SA VOIE","TON HISTOIRE, TON RYTHME",
-      "La magie a surgi, mais tu n'es pas obligé de devenir adulte. Tu peux faire une vie entière en enfant, explorer, commercer et combattre.",
+      "La magie a surgi et ton père, Chasseur, n'est pas revenu. Mais tu n'es pas obligé de devenir adulte pour continuer à vivre cette histoire. Tu peux faire une vie entière en enfant, explorer, commercer et combattre.",
       [{label:"Jouer toute cette vie en restant enfant",action:entrerVieLibreEnfant},
        {label:"Passer volontairement à vingt ans",action:sceneTransitionAdulte}]);
   }
@@ -2747,7 +2747,7 @@ function createStorySystem(config={}) {
     debloquerCinematique("premier-statut");
     noter("La boucle a commencé en pleine enfance, sans passage obligé à l'âge adulte.");
     show("UNE SECONDE VIE · DIX ANS","UNE FENÊTRE INCONNUE",
-      "Tu es mort dans ton aventure d'enfant. Tu reviens à dix ans avec tes souvenirs et, pour la première fois, une fenêtre de statut apparaît. Tu peux encore jouer cette nouvelle vie en restant enfant.",
+      "Tu es mort dans ton aventure d'enfant. Tu reviens à dix ans avec tes souvenirs, y compris celui de la perte de ton père pendant l'irruption de la magie. À cette date, il est encore vivant. Pour la première fois, une fenêtre de statut apparaît. Tu peux jouer cette nouvelle vie en restant enfant.",
       [{label:"Reprendre l'aventure à dix ans",action:close}]);
   }
   function conclureEnfance(secret=false){
@@ -2755,13 +2755,13 @@ function createStorySystem(config={}) {
     debloquerCinematique("premiere-magie");
     if(secret)debloquerCinematique("rune-secrete");
     noter(secret?
-      "Une rune cachée a réagi à ta présence. Personne d'autre ne l'a vue.":
-      "À dix ans, tu as assisté à l'irruption de la magie.");
+      "Ton père, Chasseur, a été perdu lors de l'irruption de la magie. Une rune cachée a réagi à ta présence. Personne d'autre ne l'a vue.":
+      "À dix ans, tu as perdu ton père, Chasseur, lors de l'irruption de la magie.");
     show(secret?"SCÈNE SECRÈTE · LA RUNE":"ENFANCE · APRÈS L'IMPOSSIBLE",
       secret?"UN MURMURE SOUS LE PORTAIL":"LE MONDE A CHANGÉ",
       secret?
-        "Une voix inconnue prononce un nom : Vaelthar. Au même instant, la rune s'efface. Tu es le seul à avoir entendu ce nom.":
-        "Les experts se disputent sur l'origine de l'événement. Des années passent, mais tes souvenirs et tes choix d'enfant restent avec toi. Le monde de ton enfance ne sera plus jamais tout à fait ordinaire.",
+        "Une voix inconnue prononce un nom : Vaelthar. Au même instant, la rune s'efface. Tu es le seul à avoir entendu ce nom. Pourtant, une seule pensée t'obsède : ton père n'est pas revenu de la faille.":
+        "Les experts se disputent sur l'origine de l'événement. Mais pour toi, la catastrophe porte d'abord un nom : la perte de ton père, un Chasseur parti protéger les autres. Tu gardes cette blessure et les souvenirs de tes choix. Le monde de ton enfance ne sera plus jamais ordinaire.",
       [
         {label:"Rester enfant et explorer le monde",action:entrerVieLibreEnfant},
         {label:"Avancer dans l'histoire jusqu'à vingt ans",action:sceneTransitionAdulte}
@@ -2773,7 +2773,7 @@ function createStorySystem(config={}) {
     debloquerCinematique("dix-ans-plus-tard");
     onGrandir();
     show("CHAPITRE II · DIX ANS PLUS TARD","LA CITÉ · 20 ANS",
-      "Tu es devenu adulte. La magie s'est répandue, les androïdes tentent de la comprendre et des portails s'ouvrent dans toute la ville. Tes choix d'enfant ont façonné ton caractère. Mais tu ne peux toujours ni voyager dans le temps ni prévoir ce qui t'attend.",
+      "Tu es devenu adulte. Dix ans ont passé depuis que ton père, Chasseur, a disparu lors de l'irruption de la magie. Les androïdes tentent de comprendre les portails qui s'ouvrent dans toute la ville. Tes choix d'enfant et cette perte ont façonné ton caractère. Mais tu ne peux toujours ni voyager dans le temps ni prévoir ce qui t'attend.",
       [
         {label:"Accourir pour aider lors d'une nouvelle alarme",action:()=>{
           modifier(s=>s.choix.premiereVie="courageux");
@@ -2808,7 +2808,7 @@ function createStorySystem(config={}) {
     debloquerCinematique("premier-statut");
     const souvenir=state.indices.symbole?" Le symbole de la Guilde te revient en mémoire.":"";
     show("CHAPITRE III · LA DEUXIÈME VIE","LE HÉROS · 10 ANS",
-      "Tu te réveilles dix ans plus tôt. Tu te souviens de ton enfance, de la magie, de ta mort à vingt ans et de chacun de tes choix. Une fenêtre lumineuse « STATUT » apparaît pour la première fois. Personne d'autre ne semble la voir."+souvenir,
+      "Tu te réveilles dix ans plus tôt. Tu te souviens de la magie, de la perte de ton père et de ta mort à vingt ans. À cette date, ton père est encore vivant : tu connais désormais le danger qui l'attend. Une fenêtre lumineuse « STATUT » apparaît pour la première fois. Personne d'autre ne semble la voir."+souvenir,
       [
         {label:"Garder ta deuxième vie secrète",action:()=>{
           modifier(s=>s.choix.revelation="secret");
@@ -3405,7 +3405,7 @@ function animerCinematiqueMagie3D(dt){
   const legende=t<2?"Les panneaux de la cité s’éteignent.":
     t<5?"Une déchirure apparaît dans le ciel.":
     t<8.5?"Des racines impossibles traversent la place.":
-    "À dix ans, tu viens de voir l’impossible.";
+    "Ton père, Chasseur, ne reviendra pas.";
   // Actualiser le texte seulement quand le plan change évite 60 écritures DOM/s.
   if(legende!==c.derniereLegende){
     c.legend.textContent=legende;
