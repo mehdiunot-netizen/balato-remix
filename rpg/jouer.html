@@ -1571,6 +1571,25 @@ function createCityWorld(THREE, scene) {
       });
     }
   }
+  // Boulevards plantés et promenade de ceinture : les quartiers ne se
+  // terminent plus brutalement aux dernières maisons.
+  for(const avenue of [-288,-96,96,288]){
+    for(let x=-440;x<=440;x+=48){
+      if(Math.abs(x)<55&&Math.abs(avenue)<145)continue;
+      streetTrees.push({x:x+17,z:avenue+8.6,r:1.6+seeded(x+avenue)*.65});
+      if((Math.round(x/48)+Math.round(avenue/48))%3===0)
+        streetTrees.push({x:x+17,z:avenue-8.6,r:1.45+seeded(x-avenue)*.6});
+    }
+  }
+  for(let n=0;n<96;n++){
+    const a=n/96*Math.PI*2;
+    if(n%2!==0)continue;
+    streetTrees.push({
+      x:Math.cos(a)*(648+10*Math.sin(4*a)),
+      z:Math.sin(a)*(639+14*Math.cos(3*a)),
+      r:2.15+seeded(n*5)*.65
+    });
+  }
   // Chaque bourg est une vraie agglomération avec bâtiments, jardins,
   // ruelles et petites maisons, et non un simple point sur une carte.
   for(let t=0;t<settlements.length;t++){
