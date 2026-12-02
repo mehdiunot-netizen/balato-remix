@@ -142,9 +142,24 @@ mesh(new THREE.CylinderGeometry(.055,.068,.8,8),cuir,heros,.73,.77,-.32);
 const lame=mesh(new THREE.BoxGeometry(.095,1.06,.045),acier,heros,.76,1.36,-.37);
 mesh(new THREE.ConeGeometry(.14,.27,4),acier,heros,.76,1.97,-.37).rotation.y=Math.PI/4;
 mesh(new THREE.BoxGeometry(.42,.08,.14),bronze,heros,.76,.9,-.37);
-const ombreSol=mesh(new THREE.CircleGeometry(.55,24),new THREE.MeshBasicMaterial({
- color:0x060d13,transparent:true,opacity:.27,depthWrite:false,side:THREE.DoubleSide
-}),heros,0,.015,0);
+// Soft contact shadow anchors the character in the terrain without costly
+// realtime shadow maps; the shadow remains on the ground during jumps.
+const ombreImage=document.createElement("canvas");
+ombreImage.width=ombreImage.height=64;
+const contexteOmbre=ombreImage.getContext("2d");
+const degradeOmbre=contexteOmbre.createRadialGradient(32,32,1,32,32,31);
+degradeOmbre.addColorStop(0,"rgba(4,8,13,.75)");
+degradeOmbre.addColorStop(.4,"rgba(4,8,13,.42)");
+degradeOmbre.addColorStop(1,"rgba(4,8,13,0)");
+contexteOmbre.fillStyle=degradeOmbre;
+contexteOmbre.fillRect(0,0,64,64);
+const textureOmbre=new THREE.CanvasTexture(ombreImage);
+const materiauOmbre=new THREE.MeshBasicMaterial({
+  map:textureOmbre,transparent:true,opacity:.58,
+  depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1
+});
+const ombreSol=mesh(new THREE.PlaneGeometry(1.7,1.7),
+  materiauOmbre,heros,0,.035,0);
 ombreSol.rotation.x=-Math.PI/2;
 const coeurPorte=mesh(new THREE.IcosahedronGeometry(.2,1),
   new THREE.MeshStandardMaterial({color:0xb8dbb0,emissive:0x5ddda5,emissiveIntensity:1.6,
@@ -189,7 +204,9 @@ function installerModele(parent,asset,taille,estHero=false){
   objet.position.y-= mesure.min.y;
   objet.position.z-= (mesure.min.z+mesure.max.z)*.5;
   objet.rotation.y=Math.PI;
-  for(const ancien of [...parent.children])ancien.visible=false;
+  for(const ancien of [...parent.children]){
+    if(ancien!==ombreSol && ancien!==coeurPorte)ancien.visible=false;
+  }
   parent.add(objet);
   parent.userData.modeleInstalle=true;
   return preparerAnimation(objet,asset.animations,estHero);
@@ -547,6 +564,8 @@ function creerPersonnageElfique(nom,x,z,princesse=false,role="habitant"){
     color:princesse?0xb5e7cc:0xf3dfaa}),grp,0,3.27,0);
   grp.userData.marqueur=marqueur;
   grp.userData.nom=nom;
+  const ombre=mesh(new THREE.PlaneGeometry(1.6,1.6),materiauOmbre,grp,0,.032,0);
+  ombre.rotation.x=-Math.PI/2;
   return grp;
 }
 function creerRoyaumeElfique(){
@@ -1390,6 +1409,9 @@ function actualiser(dt) {
   }
   // Le héros suit les rues et les pentes (et conserve la hauteur du saut).
   heros.position.y=solActuel()+hauteurSaut;
+  ombreSol.position.y=.035-hauteurSaut;
+  materiauOmbre.opacity=.28+.3*Math.exp(-hauteurSaut*.38);
+  ombreSol.scale.setScalar(1+hauteurSaut*.12);
   const bouge=Math.hypot(dx,dz)>.05;
   if(bouge){
     heros.rotation.y=Math.atan2(-dx,-dz);
