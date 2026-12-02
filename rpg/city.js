@@ -134,8 +134,8 @@ export function createCityWorld(THREE, scene) {
     const roofColor=roofColors[Math.floor(seeded(seed*41)*4)];
     if(kind==="riche" || (kind==="ancien"&&seeded(seed+117)>.38)){
       const slope=kind==="riche"?3.0:2.2;
-      pitchedRoofs.push({x:cx,y:h+slope*.48,z:cz,sx:w*.73,sy:slope,sz:d*.73,
-        rotation:Math.PI*.25,color:kind==="riche"?0x6e5450:0x6a6d72});
+      pitchedRoofs.push({x:cx,y:h+.1,z:cz,sx:w+.5,sy:slope,sz:d+.5,
+        color:kind==="riche"?0x6e5450:0x6a6d72});
       cornices.push({x:cx,y:h+.14,z:cz,sx:w+.6,sy:.35,sz:d+.6,color:roofColor});
       if(kind==="riche"){
         for(let side of [-1,1])chimneys.push({x:cx+side*w*.3,y:h+1.6,z:cz+d*.19,
@@ -202,9 +202,12 @@ export function createCityWorld(THREE, scene) {
   // Parcels no longer repeat the same two towers. Urban parks, warehouses,
   // courtyard villas and narrow old-town storefronts are distributed per district.
   const parkParcels=[];
+  // Seven unique anchor locations, reserved rather than hidden under random towers.
+  const reservedBlocks=new Set(["-2,-2","1,-2","1,1","-2,1","-4,0","3,-3","3,2"]);
   for(let bx=-5;bx<5;bx++)for(let bz=-5;bz<5;bz++){
     const cx=(bx+.5)*block,cz=(bz+.5)*block;
     if(Math.abs(cx)<30&&Math.abs(cz)<30)continue;
+    if(reservedBlocks.has(bx+","+bz))continue;
     const seed=bx*137+bz*17+987;
     const rich=cx< -75&&cz<95;
     const industrial=cz>105;
@@ -253,7 +256,23 @@ export function createCityWorld(THREE, scene) {
     }
   }
   instances(new THREE.BoxGeometry(1,1,1),materials.park,parkParcels);
-  instances(new THREE.ConeGeometry(1,1,4),materials.base,pitchedRoofs);
+  // Gabled roofs instead of the previous pyramidal cones.
+  // Normalized model: ridge spans z, eaves sit at y=0.
+  function gableGeometry() {
+    const p=[
+      -.5,0,-.5, .5,0,-.5, 0,1,-.5,
+      -.5,0,.5, 0,1,.5, .5,0,.5,
+      -.5,0,-.5, 0,1,-.5, 0,1,.5,
+      -.5,0,-.5, 0,1,.5, -.5,0,.5,
+      0,1,-.5, .5,0,-.5, .5,0,.5,
+      0,1,-.5, .5,0,.5, 0,1,.5
+    ];
+    const g=new THREE.BufferGeometry();
+    g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));
+    g.computeVertexNormals();
+    return g;
+  }
+  instances(gableGeometry(),materials.base,pitchedRoofs);
   instances(new THREE.BoxGeometry(1,1,1),materials.base,cornices);
   instances(new THREE.BoxGeometry(1,1,1),awningMaterial,awning);
   instances(new THREE.BoxGeometry(1,1,1),windowFront,shopWindows);
