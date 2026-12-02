@@ -203,6 +203,23 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
 }
 @keyframes apparitionCinematique{from{opacity:.1;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#recitRPG[data-cinematique="oui"] .recitCadre{animation:none}}
+/* Véritable cinématique 3D : on garde le canvas WebGL visible, sans menus de jeu. */
+body.cinematique-magie #hud,body.cinematique-magie #radar,
+body.cinematique-magie #interfaceMobile,body.cinematique-magie #notification{display:none!important}
+#cinematiqueMagie[hidden]{display:none!important}
+#cinematiqueMagie{position:fixed;inset:0;z-index:47;pointer-events:none;
+  display:flex;flex-direction:column;justify-content:space-between;
+  padding:max(18px,env(safe-area-inset-top)) 18px max(25px,env(safe-area-inset-bottom));
+  color:#fbf4e9;text-shadow:0 2px 8px #000,0 1px 18px #000;
+  background:linear-gradient(#02041180,transparent 35%,transparent 60%,#020411a0)}
+#cinematiqueMagie .titre{font:600 clamp(11px,2.7vw,16px) system-ui,sans-serif;letter-spacing:.26em;text-align:center}
+#cinematiqueMagie .bas{display:flex;justify-content:space-between;gap:16px;align-items:flex-end}
+#cinematiqueMagie .legende{font:500 clamp(16px,4.7vw,24px)/1.35 Georgia,serif;max-width:min(630px,74vw)}
+#cinematiqueMagie button{pointer-events:auto;min-height:44px;padding:9px 14px;border-radius:8px;
+  font:650 12px system-ui,sans-serif;background:#101e33b9;border:1px solid #e5cfad88;touch-action:manipulation}
+@media(max-width:550px){#cinematiqueMagie .bas{align-items:flex-end}
+  #cinematiqueMagie .legende{max-width:72vw}}
+
 </style>
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
 </head>
@@ -2286,6 +2303,8 @@ function createStorySystem(config={}) {
   const onChange=config.onChange||(()=>{});
   const onFirstDeath=config.onFirstDeath||(()=>{});
   const onGrandir=config.onGrandir||(()=>{});
+  const onMagicArrival=config.onMagicArrival||null;
+  const onReplayMagic3D=config.onReplayMagic3D||null;
   let state=initialiserHistoire();
   let active=false, journalOpen=false;
   // Seules les séquences dont le joueur a vécu les événements sont révélées.
@@ -2372,6 +2391,10 @@ function createStorySystem(config={}) {
         state.cinematiquesVisionnees.push(id);
         onChange();
       }
+    }
+    // Le premier contact avec la magie se rejoue dans le vrai monde 3D.
+    if(id==="premiere-magie"&&plan===0&&onReplayMagic3D){
+      if(onReplayMagic3D()!==false)return true;
     }
     const dernier=plan===sequence.plans.length-1;
     show("CINÉMATIQUE · PLAN "+(plan+1)+"/"+sequence.plans.length,
@@ -2653,7 +2676,7 @@ function createStorySystem(config={}) {
       return true;
     }
     if(!state.enfance.magieVue){
-      show("CHAPITRE I · L'IMPOSSIBLE","LA PREMIÈRE MAGIE",
+      const ouvrirChoix=()=>show("CHAPITRE I · L'IMPOSSIBLE","LA PREMIÈRE MAGIE",
         "Une fissure lumineuse fend le ciel au-dessus de la place. Les diagnostics des androïdes s'affolent. Des racines brillantes surgissent d'un portail pourtant désactivé. Tu as dix ans. Rien de tout cela ne ressemble à une technologie connue. Tu n'as toujours aucune fenêtre de statut.",
         [
           {label:"Aider les habitants à quitter la place",action:()=>{
@@ -2672,6 +2695,9 @@ function createStorySystem(config={}) {
             conclureEnfance(true);
           }}]:[])
         ]);
+      // Cinématique avant les décisions : la fenêtre de statut reste inexistante.
+      if(onMagicArrival && onMagicArrival(ouvrirChoix)!==false)return true;
+      ouvrirChoix();
       return true;
     }
     choixApresMagie();
@@ -3190,6 +3216,8 @@ let selection = "frappeConcentree";
 let messageEffacement = 0;
 let temps = 0;
 const story=createStorySystem({
+  onMagicArrival:terminer=>lancerCinematiqueMagie3D(terminer),
+  onReplayMagic3D:()=>lancerCinematiqueMagie3D(),
   onChange:()=>sauvegarderProgression(),
   onGrandir:()=>{
     etat.age=20;
@@ -3210,6 +3238,149 @@ const story=createStorySystem({
     sauvegarderProgression();
   }
 });
+
+
+// Chapitre I : cinématique 3D temps réel, légère pour Safari sur iPhone 11.
+// Pas de vidéo, pas d'accès à la fenêtre buggée, pas de changement de run.
+let magie3D=null;
+const ecranMagie=document.createElement("section");
+ecranMagie.id="cinematiqueMagie";
+ecranMagie.hidden=true;
+ecranMagie.setAttribute("aria-label","Cinématique 3D : apparition de la magie");
+ecranMagie.innerHTML='<div class="titre">CHAPITRE I · L’IMPOSSIBLE</div>'+
+  '<div class="bas"><div class="legende" aria-live="polite"></div>'+
+  '<button type="button" aria-label="Passer la cinématique">Passer</button></div>';
+document.body.appendChild(ecranMagie);
+ecranMagie.querySelector("button").addEventListener("click",terminerCinematiqueMagie3D);
+function lancerCinematiqueMagie3D(onTerminee=()=>{}){
+  if(magie3D||region!=="ville")return false;
+  const racine=new THREE.Group(),dechirure=new THREE.Group();
+  const p=city.props.portal;
+  const effet=new THREE.Group();
+  effet.position.set(p.x,0,p.z);
+  scene.add(effet);
+  effet.add(racine,dechirure);
+  dechirure.position.y=23;
+  const matLueur=new THREE.MeshBasicMaterial({color:0x9c79ff,side:THREE.DoubleSide,
+    transparent:true,opacity:.88,depthWrite:false,blending:THREE.AdditiveBlending});
+  const forme=new THREE.Shape();
+  forme.moveTo(-.45,-12);
+  forme.lineTo(-1.2,-7);forme.lineTo(-.5,-3);forme.lineTo(-2.6,0);
+  forme.lineTo(-.9,5);forme.lineTo(-2.1,11);forme.lineTo(.75,8);
+  forme.lineTo(2,3);forme.lineTo(1.1,-2);forme.lineTo(2.5,-7);
+  forme.lineTo(.45,-12);forme.closePath();
+  const faille=new THREE.Mesh(new THREE.ShapeGeometry(forme),
+    new THREE.MeshBasicMaterial({color:0x6b3dcc,side:THREE.DoubleSide,
+      transparent:true,opacity:.77,depthWrite:false}));
+  dechirure.add(faille);
+  // Contour irrégulier : fissure visible depuis la rue même sur écran mobile.
+  for(const signe of [-1,1]){
+    const points=[];
+    for(let i=0;i<=9;i++){
+      const y=-11.7+i*2.6;
+      points.push(new THREE.Vector3(signe*(.4+Math.sin(i*2.4)*.7+Math.sin(i*4)*.4),y,.32));
+    }
+    const contour=new THREE.Mesh(new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3(points),50,.12,5,false),matLueur.clone());
+    dechirure.add(contour);
+  }
+  const racinesMat=new THREE.MeshStandardMaterial({color:0x64cbb8,
+    emissive:0x34a4ac,emissiveIntensity:1.2,roughness:.6});
+  for(let n=0;n<4;n++){
+    const angle=n*Math.PI/2+.45;
+    const extremite=new THREE.Vector3(Math.cos(angle)*6,0,Math.sin(angle)*6);
+    const courbe=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0,.08,0),
+      new THREE.Vector3(extremite.x*.35,.65,extremite.z*.35),
+      new THREE.Vector3(extremite.x*.65,1.2,extremite.z*.65),
+      new THREE.Vector3(extremite.x,2.9+n*.6,extremite.z)
+    ]);
+    racine.add(new THREE.Mesh(new THREE.TubeGeometry(courbe,18,.18,6,false),racinesMat));
+  }
+  racine.scale.y=.001;
+  // Un seul nuage de particules, géométrie réutilisée à chaque image.
+  const total=115,positions=new Float32Array(total*3);
+  const particulesGeom=new THREE.BufferGeometry();
+  particulesGeom.setAttribute("position",new THREE.BufferAttribute(positions,3));
+  const particules=new THREE.Points(particulesGeom,new THREE.PointsMaterial({
+    color:0xc6b2ff,size:.48,transparent:true,opacity:.83,depthWrite:false,
+    blending:THREE.AdditiveBlending,sizeAttenuation:true
+  }));
+  effet.add(particules);
+  const eclairage=new THREE.PointLight(0x9c7bff,0,58,2);
+  eclairage.position.set(0,21,0);effet.add(eclairage);
+  dechirure.scale.set(.001,.001,.001);
+  const bouton=ecranMagie.querySelector("button");
+  bouton.hidden=false;
+  const legend=ecranMagie.querySelector(".legende");
+  legend.textContent="Les machines signalent une anomalie…";
+  ecranMagie.hidden=false;
+  document.body.classList.add("cinematique-magie");
+  // Tous les mouvements clavier/tactiles cessent pendant la séquence.
+  for(const key of Object.keys(touches))touches[key]=false;
+  joystick.x=0;joystick.y=0;
+  stick.style.transform="translate(0,0)";
+  magie3D={effet,dechirure,racine,particules,positions,total,eclairage,
+    legend,elapsed:0,duree:12.5,onTerminee,ancienneFocale:camera.fov};
+  return true;
+}
+function terminerCinematiqueMagie3D(){
+  const c=magie3D;
+  if(!c)return;
+  magie3D=null;
+  c.effet.traverse(obj=>{
+    if(obj.geometry)obj.geometry.dispose();
+    if(obj.material){
+      for(const material of [].concat(obj.material))material.dispose();
+    }
+  });
+  scene.remove(c.effet);
+  ecranMagie.hidden=true;
+  document.body.classList.remove("cinematique-magie");
+  camera.fov=c.ancienneFocale;
+  camera.updateProjectionMatrix();
+  c.onTerminee();
+}
+function animerCinematiqueMagie3D(dt){
+  const c=magie3D;
+  if(!c)return;
+  c.elapsed=Math.min(c.duree,c.elapsed+dt);
+  const t=c.elapsed;
+  const monter=Math.min(1,Math.max(.001,(t-1.3)/4.1));
+  const progres=monter*monter*(3-2*monter);
+  c.dechirure.scale.set(Math.max(.001,progres),Math.max(.001,progres),1);
+  c.dechirure.rotation.z=Math.sin(t*2)*.015;
+  c.racine.scale.y=Math.max(.001,Math.min(1,(t-5)/4));
+  c.eclairage.intensity=progres*(2.1+Math.sin(t*8)*.6);
+  const p=city.props.portal;
+  const a=Math.min(1,t/9.5);
+  // Contre-plongée depuis la place, puis approche de la fissure.
+  camera.position.set(p.x+16-a*5,11+a*14,p.z+34-a*14);
+  camera.lookAt(p.x,8+a*19,p.z);
+  camera.fov=61-a*6;
+  camera.updateProjectionMatrix();
+  for(let i=0;i<c.total;i++){
+    const k=i*3;
+    const phase=i*2.39996;
+    const radius=2+(i%13)*.6;
+    c.positions[k]=p.x+Math.cos(phase+t*.8)*radius;
+    c.positions[k+1]=4+((i*11)%31)+(t*2.7+i*.23)%8;
+    c.positions[k+2]=p.z+Math.sin(phase+t*.7)*radius;
+  }
+  // Les positions de particules sont relatives au groupe ancré au portail.
+  for(let i=0;i<c.total;i++){
+    const k=i*3;
+    c.positions[k]-=p.x;c.positions[k+2]-=p.z;
+  }
+  c.particules.geometry.attributes.position.needsUpdate=true;
+  if(t<2)c.legend.textContent="Les panneaux de la cité s’éteignent.";
+  else if(t<5)c.legend.textContent="Une déchirure apparaît dans le ciel.";
+  else if(t<8.5)c.legend.textContent="Des racines impossibles traversent la place.";
+  else c.legend.textContent="À dix ans, tu viens de voir l’impossible.";
+  // Fluctuation violette dans la brume, conservée uniquement pendant l'effet.
+  scene.fog.color.lerp(new THREE.Color(0x414277),progres*.42);
+  if(t>=c.duree)terminerCinematiqueMagie3D();
+}
 
 // Voyageur : silhouette d'apprenti, cape de tissu et équipement de cuir, matériaux doux.
 const heros = new THREE.Group();
@@ -3821,7 +3992,7 @@ function genererDonjon() {
 }
 
 function interagir() {
-  if (panneauOuvert || story.isOpen() || carteMondeOuverte) return;
+  if (magie3D || panneauOuvert || story.isOpen() || carteMondeOuverte) return;
   if (region === "ville") {
     if(story.enfanceActive?.()){
       if(distance(heros.position,city.props.portal)<5.4){
@@ -4557,7 +4728,7 @@ function miseAJourInterface() {
 }
 
 function actualiser(dt) {
-  if (panneauOuvert || story.isOpen() || carteMondeOuverte) return;
+  if (magie3D || panneauOuvert || story.isOpen() || carteMondeOuverte) return;
   roulade = Math.max(0, roulade - dt);
   invulnerabilite = Math.max(0, invulnerabilite - dt);
   animationAttaque = Math.max(0, animationAttaque - dt);
@@ -4684,6 +4855,11 @@ function afficher(dt) {
   else visuals.update(temps,dt,heros,light);
   if(animationHero)animationHero.update(dt);
   for(const e of ennemis)if(e.animation?.mixer)e.animation.mixer.update(dt);
+  if(magie3D){
+    animerCinematiqueMagie3D(dt);
+    renderer.render(scene,camera);
+    return;
+  }
   const hauteur = CAMERA_HAUTEUR - 2.2;
   const recul = CAMERA_RECUL;
   const cible = new THREE.Vector3(
@@ -4708,7 +4884,7 @@ function boucle() {
   requestAnimationFrame(boucle);
   const dt = Math.min(horloge.getDelta(), .045);
   temps += dt;
-  if(!story.isOpen()&&!panneauOuvert&&!carteMondeOuverte){
+  if(!magie3D&&!story.isOpen()&&!panneauOuvert&&!carteMondeOuverte){
     heureMonde=avancerHeure(heureMonde,dt);
     const phase=phaseDuJour(heureMonde);
     if(dernierePhase!==phase){
