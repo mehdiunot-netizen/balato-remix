@@ -120,3 +120,8 @@ L'ancien décor elfique de 74 × 74 unités est désormais une forêt de **1 840
 - Les choix narratifs, la rencontre avec Vaelthar et la princesse, les statistiques et les sauvegardes sont préservés.
 
 **Limites honnêtes :** Aeloria est pour le moment une zone extérieure décorée et explorable, pas une ville entièrement simulée avec des intérieurs et des interactions autonomes. Les bâtiments et personnages restent majoritairement procéduraux ; un véritable saut visuel vers les images de référence nécessitera des modèles et textures 3D plus travaillés. Les tests de syntaxe et les vérifications des hauteurs ne remplacent pas un test FPS/Safari sur iPhone 11.
+
+
+### V13.1 — Aeloria habitée
+
+Huit habitants elfiques aux noms et répliques différents se déplacent à proximité de la cité sylvestre ; ils sont abordables par l'action d'interaction. Ce sont encore des silhouettes 3D simplifiées et non des PNJ dotés d'un véritable emploi du temps complet.
