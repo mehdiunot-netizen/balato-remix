@@ -1006,11 +1006,76 @@ carteEcran.innerHTML='<div class="carteCadre"><header class="carteEntete"><div><
 document.body.appendChild(carteEcran);
 let destinationCarte=null;
 function cartePoint(x,z){
-  const r=city.mapRadius;
+  const r=region==="foret"?visuals.forestRadius:city.mapRadius;
   return {x:280+x/r*247,y:280+z/r*247};
+}
+function dessinerCarteElfique(c){
+  c.clearRect(0,0,560,560);
+  c.fillStyle="#294a41";c.fillRect(0,0,560,560);
+  const grad=c.createRadialGradient(240,240,40,280,280,400);
+  grad.addColorStop(0,"#50765b");grad.addColorStop(.64,"#365c4b");
+  grad.addColorStop(1,"#243e38");
+  c.fillStyle=grad;c.fillRect(0,0,560,560);
+  for(let i=0;i<175;i++){
+    const angle=i*2.39996,rr=Math.sqrt((i+.5)/175)*238;
+    const px=280+Math.cos(angle)*rr,pz=280+Math.sin(angle)*rr;
+    const r=5+((i*17)%9);
+    c.fillStyle=i%4===0?"#416b4f":"#2b5445";
+    c.beginPath();c.arc(px,pz,r,0,6.283);c.fill();
+  }
+  // Curving stream beyond the clearing.
+  c.strokeStyle="#77b6b5";c.lineWidth=5;c.beginPath();
+  for(let i=0;i<=85;i++){
+    const z=-790+1580*(i/85),x=-270+Math.sin(z/85)*34;
+    const p=cartePoint(x,z);
+    if(i===0)c.moveTo(p.x,p.y);else c.lineTo(p.x,p.y);
+  }
+  c.stroke();
+  function line(a,b,color,width=2){
+    const p=cartePoint(a.x,a.z),q=cartePoint(b.x,b.z);
+    c.strokeStyle=color;c.lineWidth=width;c.setLineDash([6,3]);
+    c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke();
+    c.setLineDash([]);
+  }
+  line({x:10,z:7},visuals.elfVillage,"#d4c69f",3.3);
+  line(visuals.elfVillage,{x:520,z:-478},"#aa9d80",2);
+  const places=[
+    {name:"Clairière du roi",x:0,z:0,color:"#f3dcaa"},
+    {name:visuals.elfVillage.name,...visuals.elfVillage,color:"#dbd89b"},
+    {name:"Belvédère des racines",x:520,z:-478,color:"#a9ddd1"},
+    {name:"Portail de la cité humaine",x:12,z:12,color:"#a3b8f5"},
+    {name:"Ruines anciennes",x:-11,z:-13,color:"#b6d2d3"}
+  ];
+  c.textAlign="center";c.font="bold 13px system-ui";
+  for(const place of places){
+    const p=cartePoint(place.x,place.z);
+    c.fillStyle=place.color;c.beginPath();c.arc(p.x,p.y,5,0,6.283);c.fill();
+    c.fillStyle="#101e20bd";
+    const textWidth=Math.min(190,c.measureText(place.name).width+14);
+    c.fillRect(p.x-textWidth/2,p.y+9,textWidth,18);
+    c.fillStyle="#f5e8ce";c.fillText(place.name,p.x,p.y+23);
+  }
+  const me=cartePoint(heros.position.x,heros.position.z);
+  c.fillStyle="#fff7d5";c.strokeStyle="#1d3534";c.lineWidth=2;
+  c.beginPath();c.arc(me.x,me.y,7,0,6.283);c.fill();c.stroke();
+  if(destinationCarte){
+    const p=cartePoint(destinationCarte.x,destinationCarte.z);
+    c.strokeStyle="#ffe5a0";c.lineWidth=2.5;
+    c.beginPath();c.arc(p.x,p.y,11,0,6.283);c.stroke();
+    c.beginPath();c.moveTo(me.x,me.y);c.lineTo(p.x,p.y);
+    c.setLineDash([6,6]);c.stroke();c.setLineDash([]);
+    const km=Math.hypot(destinationCarte.x-heros.position.x,
+      destinationCarte.z-heros.position.z)/1000;
+    carteEcran.querySelector("#carteLegende").textContent=
+      "Destination : "+destinationCarte.name+" · "+km.toFixed(2)+" km · à pied";
+  }else{
+    carteEcran.querySelector("#carteLegende").textContent=
+      "Suivre les sentiers jusqu'à Aeloria, explorer la rivière et les ruines.";
+  }
 }
 function dessinerGrandeCarte(){
   const c=carteEcran.querySelector("#carteGlobaleCanvas").getContext("2d");
+  if(region==="foret"){dessinerCarteElfique(c);return;}
   c.clearRect(0,0,560,560);
   c.fillStyle="#364f47";c.fillRect(0,0,560,560);
   const relief=c.createLinearGradient(0,0,560,560);
@@ -1088,10 +1153,17 @@ function dessinerGrandeCarte(){
   }
 }
 function changerCarte(){
-  if(region!=="ville"||story.isOpen()||panneauOuvert)return;
+  if(region==="donjon"||story.isOpen()||panneauOuvert)return;
   carteMondeOuverte=!carteMondeOuverte;
   carteEcran.hidden=!carteMondeOuverte;
-  if(carteMondeOuverte)dessinerGrandeCarte();
+  if(carteMondeOuverte){
+    const elf=region==="foret";
+    carteEcran.querySelector(".carteEntete strong").textContent=
+      elf?"ROYAUME ELFIQUE":"RÉGION HUMAINE";
+    carteEcran.querySelector(".carteEntete small").textContent=
+      elf?"FORÊT ÉTERNELLE · 1,8 × 1,8 km":"MONDE OUVERT · 3,6 × 3,6 km";
+    dessinerGrandeCarte();
+  }
 }
 carteBouton.addEventListener("click",changerCarte);
 carteEcran.querySelector("#fermerGrandeCarte").addEventListener("click",changerCarte);
@@ -1099,7 +1171,13 @@ carteEcran.querySelector("#carteGlobaleCanvas").addEventListener("pointerdown",e
   const c=e.currentTarget,rect=c.getBoundingClientRect();
   const x=(e.clientX-rect.left)*560/rect.width;
   const y=(e.clientY-rect.top)*560/rect.height;
-  const choices=[
+  const choices=region==="foret"?[
+    {...visuals.elfVillage},
+    {name:"Belvédère des racines",x:520,z:-478},
+    {name:"Clairière du roi",x:0,z:0},
+    {name:"Portail de la cité humaine",x:12,z:12},
+    {name:"Ruines anciennes",x:-11,z:-13}
+  ]:[
     ...city.settlements.map(t=>({...t})),
     ...city.landmarks.map(l=>({name:l.name,x:l.x,z:l.z})),
     {name:"Passage vers la forêt elfique",...city.props.forestGate},
@@ -1125,9 +1203,28 @@ const carteCanvas=document.querySelector("#miniCarte");
 const carteCtx=carteCanvas.getContext("2d");
 function dessinerMiniCarte() {
   const cadre=document.querySelector("#radar");
-  cadre.hidden=region!=="ville";
-  if(region!=="ville")return;
+  cadre.hidden=region==="donjon";
+  if(region==="donjon")return;
   const c=carteCtx,C=160,half=C/2,range=90,scale=C/(range*2);
+  if(region==="foret"){
+    document.querySelector("#nomQuartier").textContent=
+      Math.hypot(heros.position.x-visuals.elfVillage.x,
+        heros.position.z-visuals.elfVillage.z)<90?"Aeloria":"Forêt éternelle";
+    c.clearRect(0,0,C,C);
+    c.save();c.beginPath();c.arc(half,half,78,0,Math.PI*2);c.clip();
+    c.fillStyle="#284b3e";c.fillRect(0,0,C,C);
+    c.strokeStyle="#c2ad8c";c.lineWidth=3.5;
+    const a=visuals.elfVillage;
+    c.beginPath();c.moveTo(half-heros.position.x*scale,half-heros.position.z*scale);
+    c.lineTo(half+(a.x-heros.position.x)*scale,
+      half+(a.z-heros.position.z)*scale);c.stroke();
+    const cx=half+(a.x-heros.position.x)*scale,cz=half+(a.z-heros.position.z)*scale;
+    c.fillStyle="#d9e3ac";c.beginPath();c.arc(cx,cz,5,0,Math.PI*2);c.fill();
+    c.translate(half,half);c.rotate(heros.rotation.y);
+    c.fillStyle="#fff2cd";c.beginPath();c.moveTo(0,-10);
+    c.lineTo(6,7);c.lineTo(-6,7);c.closePath();c.fill();
+    c.restore();return;
+  }
   const endroit=city.districtAt(heros.position);
   document.querySelector("#nomQuartier").textContent=destinationCarte?
     endroit+" · "+Math.round(Math.hypot(destinationCarte.x-heros.position.x,
@@ -1140,13 +1237,13 @@ function dessinerMiniCarte() {
   const startX=Math.floor((heros.position.x-range)/48)*48;
   const endX=heros.position.x+range;
   for(let x=startX;x<=endX;x+=48){
-    if(Math.abs(x)>240)continue;
+    if(Math.abs(x)>480)continue;
     const px=half+(x-heros.position.x)*scale;
     c.moveTo(px,0);c.lineTo(px,C);
   }
   const startZ=Math.floor((heros.position.z-range)/48)*48;
   for(let z=startZ;z<=heros.position.z+range;z+=48){
-    if(Math.abs(z)>240)continue;
+    if(Math.abs(z)>480)continue;
     const py=half+(z-heros.position.z)*scale;
     c.moveTo(0,py);c.lineTo(C,py);
   }
@@ -1158,7 +1255,7 @@ function dessinerMiniCarte() {
     c.fillStyle=color;c.beginPath();c.arc(px,py,r,0,Math.PI*2);c.fill();
   }
   point(0,-24,"#bfa6ff",4);
-  point(0,-330,"#a4eac5",4);
+  point(city.props.forestGate.x,city.props.forestGate.z,"#a4eac5",4);
   for(const lieu of city.landmarks){
     const cible=(missionGuilde===0||missionGuilde===2) && lieu.id==="guilde" ||
       missionGuilde===1 && lieu.id==="marche";
