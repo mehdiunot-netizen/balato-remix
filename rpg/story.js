@@ -16,6 +16,8 @@ export function initialiserHistoire() {
     enfance:{visites:[],personnalite:{empathie:0,audace:0,curiosite:0,prudence:0},magieVue:false,terminee:false,modeLibre:false},
     branchesDecouvertes:[],
     indices:{symbole:false},
+    cinematiquesDebloquees:[],
+    cinematiquesVisionnees:[],
     chroniques:[]
   };
 }
@@ -25,6 +27,105 @@ export function createStorySystem(config={}) {
   const onGrandir=config.onGrandir||(()=>{});
   let state=initialiserHistoire();
   let active=false, journalOpen=false;
+  // Seules les séquences dont le joueur a vécu les événements sont révélées.
+  // Les plans sont de courtes cinématiques narratives, pas des vidéos pré-rendues.
+  const CINEMATIQUES={
+    "enfance-marche":{titre:"L'incident du marché",plans:[
+      "Au milieu des voix des marchands, une caisse s'écrase sur les pavés.",
+      "L'androïde de livraison reste immobile tandis que la foule se retourne.",
+      "Ton geste à dix ans marque le début d'un caractère que tu construis toi-même."
+    ]},
+    "enfance-hopital":{titre:"Le camarade oublié",plans:[
+      "La pluie trace des reflets sur les vitres de l'hôpital.",
+      "Un enfant attend, seul, sous la lumière pâle de l'entrée.",
+      "Il se rappellera peut-être de la manière dont tu as réagi."
+    ]},
+    "enfance-guilde":{titre:"La porte scellée",plans:[
+      "La Guilde paraît immense vue à hauteur d'enfant.",
+      "Derrière les gardes, une porte interdite émet une lumière inexplicable.",
+      "Ce que tu as choisi de faire restera dans ton histoire."
+    ]},
+    "premiere-magie":{titre:"Le jour où le ciel s'est ouvert",plans:[
+      "Le trafic ralentit. Les panneaux publicitaires s'éteignent l'un après l'autre.",
+      "Une déchirure lumineuse ouvre le ciel; les androïdes signalent une anomalie impossible.",
+      "Des racines d'un autre monde traversent les rues. Tu n'as que dix ans."
+    ]},
+    "rune-secrete":{titre:"Le murmure de la rune",plans:[
+      "Au centre de la fissure, une rune s'allume dans une teinte que personne d'autre ne remarque.",
+      "La lumière te répond. Une voix venue d'ailleurs prononce un nom : Vaelthar.",
+      "Quand tu te retournes, les témoins parlent de l'orage. Pas de la voix."
+    ]},
+    "vie-enfant":{titre:"Le monde à hauteur d'enfant",plans:[
+      "Les avenues paraissent immenses, mais leurs portes ne te sont plus fermées.",
+      "Un jeune aventurier pousse la porte du marché, une arme à sa taille.",
+      "Cette vie peut continuer ici : c'est toi qui décides quand elle change."
+    ]},
+    "dix-ans-plus-tard":{titre:"La ville après la magie",plans:[
+      "Les années passent. Les premières fissures deviennent des portails surveillés.",
+      "Les experts humains et androïdes discutent sous les enseignes de la Guilde.",
+      "Tu as grandi, mais rien de ce que tu as vécu enfant n'a disparu."
+    ]},
+    "premiere-mort":{titre:"La première boucle",plans:[
+      "Une alarme éclate. Une créature traverse le portail devant toi.",
+      "Le monde s'éteint sur un souvenir de ton enfance.",
+      "Dans le noir, le temps refuse de s'arrêter."
+    ]},
+    "mort-enfant":{titre:"Une enfance qui recommence",plans:[
+      "Le combat est fini. Le décor s'efface, mais les souvenirs persistent.",
+      "Tu ouvres les yeux : ta chambre, ton corps de dix ans, le même soleil.",
+      "Pour la première fois, quelque chose d'impossible flotte devant toi."
+    ]},
+    "premier-statut":{titre:"La fenêtre qui ne devrait pas exister",plans:[
+      "Dans la chambre, un reflet traverse le mur sans laisser de trace.",
+      "Une fenêtre translucide s'affiche; ses chiffres sont incomplets.",
+      "Tout en haut, un symbole semble clignoter pour un spectateur invisible."
+    ]},
+    "premiere-foret":{titre:"Le royaume derrière le portail",plans:[
+      "Les bruits de la ville disparaissent derrière des arbres immenses.",
+      "Un roi elfe s'arrête près de l'endroit où tu es tombé.",
+      "Le Cœur de la Forêt pulse; ce monde ignore encore ton histoire."
+    ]},
+    "premier-donjon":{titre:"L'épreuve des Ombres",plans:[
+      "La dernière Ombre s'effondre dans une poussière noire.",
+      "Le portail change de couleur et le silence gagne la salle.",
+      "Ta victoire laisse une trace dans le système qui te suit."
+    ]},
+    "observatrices":{titre:"Les regards au-delà du temps",plans:[
+      "Entre deux battements de cœur, le monde s'immobilise.",
+      "Des silhouettes se reflètent dans une surface sans fond.",
+      "Une voix murmure : « Les mortels ne devraient pas pouvoir recommencer. »"
+    ]}
+  };
+  function debloquerCinematique(id){
+    if(!CINEMATIQUES[id]||state.cinematiquesDebloquees.includes(id))return false;
+    state.cinematiquesDebloquees.push(id);
+    onChange();
+    return true;
+  }
+  function jouerCinematique(id,plan=0){
+    if(!state.cinematiquesDebloquees.includes(id))return false;
+    const sequence=CINEMATIQUES[id];
+    if(!sequence)return false;
+    if(plan===0){
+      if(!state.cinematiquesVisionnees.includes(id)){
+        state.cinematiquesVisionnees.push(id);
+        onChange();
+      }
+    }
+    const dernier=plan===sequence.plans.length-1;
+    show("CINÉMATIQUE · PLAN "+(plan+1)+"/"+sequence.plans.length,
+      sequence.titre,sequence.plans[plan],
+      [{label:dernier?"Reprendre l'aventure":"Plan suivant",
+        action:dernier?close:()=>jouerCinematique(id,plan+1)}]);
+    panel.setAttribute("data-cinematique","oui");
+    return true;
+  }
+  function cinematiquesDisponibles(){
+    return state.cinematiquesDebloquees
+      .filter(id=>!!CINEMATIQUES[id])
+      .map(id=>({id,titre:CINEMATIQUES[id].titre,
+        visionnee:state.cinematiquesVisionnees.includes(id)}));
+  }
   const panel=document.createElement("section");
   panel.id="recitRPG";
   panel.hidden=true;
@@ -74,6 +175,7 @@ export function createStorySystem(config={}) {
       s.enfance.visites.push(lieu);
     });
     branche("enfance-"+lieu,description);
+    debloquerCinematique("enfance-"+lieu);
     noter("Enfance : "+description+".");
   }
   function personnaliteDominante(){
@@ -102,7 +204,7 @@ export function createStorySystem(config={}) {
       container.appendChild(b);
     });
   }
-  function close(){active=false;panel.hidden=true;}
+  function close(){active=false;panel.hidden=true;panel.setAttribute("data-cinematique","non");}
   function texteLibre(t){
     if(!Array.isArray(t))return "";
     return t.map(x=>typeof x==="string"?x:"").filter(Boolean).join(" ");
@@ -128,6 +230,23 @@ export function createStorySystem(config={}) {
         "Caractère forgé par tes actes : "+traits[personnaliteDominante()]+".",
         "Souvenirs vécus : "+state.enfance.visites.length+" événement(s)."
       ]);
+    }
+    const visibles=cinematiquesDisponibles();
+    if(visibles.length){
+      sectionJournal("CINÉMATIQUES DÉCOUVERTES",[
+        visibles.length+" souvenir(s) filmés débloqué(s). Aucune scène encore inconnue n'est affichée."
+      ]);
+      for(const film of visibles){
+        const bouton=document.createElement("button");
+        bouton.type="button";
+        bouton.className="recitOption";
+        bouton.textContent=(film.visionnee?"Revoir : ":"Visionner : ")+film.titre;
+        bouton.addEventListener("click",()=>{
+          fermerJournal();
+          jouerCinematique(film.id);
+        });
+        target.append(bouton);
+      }
     }
     if(state.branchesDecouvertes.length){
       sectionJournal("CHEMINS DÉCOUVERTS",state.branchesDecouvertes.map(x=>
@@ -168,7 +287,7 @@ export function createStorySystem(config={}) {
     revivre.type="button";
     revivre.textContent="Revoir le souvenir de la première mort";
     revivre.addEventListener("click",revoirPremiereVie);
-    target.append(revivre);
+    if(state.prologueTermine)target.append(revivre);
     journal.hidden=false;
     journalOpen=true;
   }
@@ -188,6 +307,11 @@ export function createStorySystem(config={}) {
           visites:Array.isArray(data.enfance?.visites)?data.enfance.visites:[],
           personnalite:{...fresh.enfance.personnalite,...data.enfance?.personnalite}},
         branchesDecouvertes:Array.isArray(data.branchesDecouvertes)?data.branchesDecouvertes.slice(-120):[],
+        cinematiquesDebloquees:Array.isArray(data.cinematiquesDebloquees)?
+          [...new Set(data.cinematiquesDebloquees.filter(id=>Object.hasOwn(CINEMATIQUES,id)))]:[],
+        cinematiquesVisionnees:Array.isArray(data.cinematiquesVisionnees)?
+          [...new Set(data.cinematiquesVisionnees.filter(id=>
+            data.cinematiquesDebloquees?.includes(id)&&Object.hasOwn(CINEMATIQUES,id)))]:[],
         indices:{...fresh.indices,...data.indices},
         chroniques:Array.isArray(data.chroniques)?data.chroniques.slice(-120):[]
       };
@@ -301,6 +425,7 @@ export function createStorySystem(config={}) {
   function entrerVieLibreEnfant(){
     modifier(s=>{s.enfance.terminee=true;s.enfance.modeLibre=true;});
     branche("vie-enfant","Tu as choisi une aventure complète à dix ans");
+    debloquerCinematique("vie-enfant");
     noter("Enfant aventurier : la Guilde, les portails, les marchands et les donjons deviennent accessibles.");
     show("CHAPITRE I · UNE VIE D'ENFANT","AVENTURE LIBRE",
       "Tu restes enfant. Tu peux désormais jouer toutes les activités du monde. Ta force, pas ton âge, détermine l'équipement utilisable. Tu grandiras seulement si tu le choisis.",
@@ -331,6 +456,8 @@ export function createStorySystem(config={}) {
       s.enfance.terminee=true;s.enfance.modeLibre=true;
     });
     branche("mort-enfant","Premier retour temporel après une mort à dix ans");
+    debloquerCinematique("mort-enfant");
+    debloquerCinematique("premier-statut");
     noter("La boucle a commencé en pleine enfance, sans passage obligé à l'âge adulte.");
     show("UNE SECONDE VIE · DIX ANS","UNE FENÊTRE INCONNUE",
       "Tu es mort dans ton aventure d'enfant. Tu reviens à dix ans avec tes souvenirs et, pour la première fois, une fenêtre de statut apparaît. Tu peux encore jouer cette nouvelle vie en restant enfant.",
@@ -338,6 +465,8 @@ export function createStorySystem(config={}) {
   }
   function conclureEnfance(secret=false){
     modifier(s=>s.enfance.magieVue=true);
+    debloquerCinematique("premiere-magie");
+    if(secret)debloquerCinematique("rune-secrete");
     noter(secret?
       "Une rune cachée a réagi à ta présence. Personne d'autre ne l'a vue.":
       "À dix ans, tu as assisté à l'irruption de la magie.");
@@ -354,6 +483,7 @@ export function createStorySystem(config={}) {
   function sceneTransitionAdulte(){
     modifier(s=>{s.enfance.terminee=true;s.enfance.modeLibre=false;});
     branche("adulte","Tu as traversé les années après la première magie");
+    debloquerCinematique("dix-ans-plus-tard");
     onGrandir();
     show("CHAPITRE II · DIX ANS PLUS TARD","LA CITÉ · 20 ANS",
       "Tu es devenu adulte. La magie s'est répandue, les androïdes tentent de la comprendre et des portails s'ouvrent dans toute la ville. Tes choix d'enfant ont façonné ton caractère. Mais tu ne peux toujours ni voyager dans le temps ni prévoir ce qui t'attend.",
@@ -382,11 +512,13 @@ export function createStorySystem(config={}) {
           s.mortsObservees=Math.max(1,s.mortsObservees);
           s.chroniques.push({vie:1,texte:"Mort à vingt ans. La mémoire de l'enfance a traversé le temps."});
         });
+        debloquerCinematique("premiere-mort");
         onFirstDeath();
         sceneReveil();
       }}]);
   }
   function sceneReveil() {
+    debloquerCinematique("premier-statut");
     const souvenir=state.indices.symbole?" Le symbole de la Guilde te revient en mémoire.":"";
     show("CHAPITRE III · LA DEUXIÈME VIE","LE HÉROS · 10 ANS",
       "Tu te réveilles dix ans plus tôt. Tu te souviens de ton enfance, de la magie, de ta mort à vingt ans et de chacun de tes choix. Une fenêtre lumineuse « STATUT » apparaît pour la première fois. Personne d'autre ne semble la voir."+souvenir,
@@ -422,6 +554,7 @@ export function createStorySystem(config={}) {
     noter("Retour temporel, vie "+run+" : le monde oublie le héros, mais pas ses souvenirs.");
     if(run>=5&&!state.evenements.regardDivin){
       modifier(s=>s.evenements.regardDivin=true);
+      debloquerCinematique("observatrices");
       show("ENTRE LES VIES","UNE VOIX INCONNUE",
         "Pendant un instant hors du temps, des murmures résonnent : « Les mortels ne devraient pas pouvoir recommencer... » Puis tout disparaît. Il y a peut-être des spectateurs derrière ta bénédiction.",
         [{label:"Se réveiller",action:close}]);
@@ -483,6 +616,7 @@ export function createStorySystem(config={}) {
       s.rencontres.vaelthar+=1;
     });
     noter("Rencontre avec Vaelthar. Cœur de la Forêt éternelle : "+state.artefacts.coeurForet+".");
+    debloquerCinematique("premiere-foret");
     show("CHAPITRE II · UN ACCUEIL INCERTAIN","VAELTHAR",reponse+
       " Plus loin, une jeune guerrière elfe traverse la clairière. Il s'agit de sa cousine, la princesse du royaume.",
       [{label:"Explorer la clairière",action:close}]);
@@ -568,6 +702,7 @@ export function createStorySystem(config={}) {
     state.donjonsTermines++;
     noter("Un donjon a été terminé. Les épreuves peuvent modifier les compétences acquises.");
     if(state.donjonsTermines===1){
+      debloquerCinematique("premier-donjon");
       show("CHAPITRE I · LE PREMIER DONJON","UNE VICTOIRE QUI COMPTE",
         "Les trois Ombres sont tombées. Le portail s'ouvre enfin. Tu comprends que la force ne vient pas seulement du nombre inscrit dans la Fenêtre de statut, mais aussi de ce que tu décides d'apprendre.",
         [{label:"Revenir dans le monde humain",action:close}]);
@@ -608,7 +743,7 @@ export function createStorySystem(config={}) {
     parlerPrincesse,examinerTour,victoireDonjon,objectif,show,close,
     isOpen:()=>active||journalOpen,snapshot:()=>JSON.parse(JSON.stringify(state)),
     restore:restored,afficherJournal,fermerJournal,
-    revoirPremiereVie,
+    revoirPremiereVie,jouerCinematique,cinematiquesDisponibles,
     get artefact(){return state.artefacts.coeurForet;},
     get donnees(){return state;}
   };
