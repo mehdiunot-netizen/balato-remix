@@ -1,6 +1,7 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js";
 import { createVisualWorld } from "./visuals.js";
 import { createCityWorld } from "./city.js";
+import { createStorySystem } from "./story.js";
 import {
   STATS, COMPETENCES, creerEtat, aCompetence, obtenirRang,
   progresserMaitrise, vaincreEnnemi, terminerDonjon, retourTemporel
@@ -70,6 +71,7 @@ let missionGuilde = 0;
 const SAVE_KEY = "rpg-cite-v9";
 let dernierSauvegarde = 0;
 let ennemis = [];
+let figuresElfiques = null;
 let mortsDonjon = 0;
 let portail = null;
 let cameraAngle = 0;
@@ -84,6 +86,16 @@ let panneauOuvert = false;
 let selection = "frappeConcentree";
 let messageEffacement = 0;
 let temps = 0;
+const story=createStorySystem({
+  onChange:()=>sauvegarderProgression(),
+  onFirstDeath:()=>{
+    // First fatal encounter is fixed by the story; subsequent deaths
+    // use exactly the same core temporal-return mechanic.
+    etat=retourTemporel(etat);
+    genererVille();
+    sauvegarderProgression();
+  }
+});
 
 // Voyageur : silhouette d'apprenti, cape de tissu et équipement de cuir, matériaux doux.
 const heros = new THREE.Group();
@@ -127,6 +139,10 @@ const ombreSol=mesh(new THREE.CircleGeometry(.55,24),new THREE.MeshBasicMaterial
  color:0x060d13,transparent:true,opacity:.27,depthWrite:false,side:THREE.DoubleSide
 }),heros,0,.015,0);
 ombreSol.rotation.x=-Math.PI/2;
+const coeurPorte=mesh(new THREE.IcosahedronGeometry(.2,1),
+  new THREE.MeshStandardMaterial({color:0xb8dbb0,emissive:0x5ddda5,emissiveIntensity:1.6,
+    metalness:.16,roughness:.22}),heros,.73,1.0,-.26);
+coeurPorte.visible=false;
 scene.add(heros);
 
 // Les géométries primitives ci-dessus servent uniquement de secours si les modèles libres ne chargent pas.
@@ -218,7 +234,7 @@ async function chargerModelesLibres(){
 let vitesseVerticale = 0;
 let mouvementCourse = 0;
 function sauter() {
-  if (panneauOuvert || heros.position.y > .025) return;
+  if (panneauOuvert || story.isOpen() || heros.position.y > .025) return;
   vitesseVerticale = 6.8;
   message("Saut", .6);
 }
@@ -241,6 +257,7 @@ function effacerMonde() {
   ennemis = [];
   portail = null;
   portailRetour = null;
+  figuresElfiques=null;
 }
 
 // Textures créées localement : aucun fichier payant ni asset tiers.
@@ -420,6 +437,7 @@ function sauvegarderProgression() {
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({
       version:1,etat,region,missionGuilde,
+      histoire:story.snapshot(),
       position:{x:heros.position.x,z:heros.position.z}
     }));
   }catch(err){console.warn("Sauvegarde locale indisponible",err);}
@@ -432,6 +450,7 @@ function restaurerProgression() {
     if(donnees.version!==1||!donnees.etat?.statistiques||!donnees.etat?.competences ||
         !["ville","foret"].includes(donnees.region))return false;
     etat=donnees.etat;
+    story.restore(donnees.histoire,etat.run);
     missionGuilde=Math.max(0,Math.min(3,Number(donnees.missionGuilde)||0));
     const pos=donnees.position||{x:0,z:20};
     const x=Number.isFinite(pos.x)?pos.x:0;
@@ -446,12 +465,86 @@ function restaurerProgression() {
     }
     recadrerCamera();
     message("Partie retrouvée · RUN "+etat.run+" · "+etat.or+" pièces",4);
+    if(!story.donnees.prologueTermine && etat.run===1)story.debutPremiereVie();
     return true;
   }catch(err){
     console.warn("Impossible de reprendre cette sauvegarde",err);
     return false;
   }
 }
+// Figures en jeu : personnages du royaume elfique distincts des habitants de ville.
+// Des silhouettes procédurales sont conservées comme secours mobile (assets
+// haute définition encore à créer). Chaque figure est interactive dans le monde.
+function creerPersonnageElfique(nom,x,z,princesse=false){
+  const grp=new THREE.Group();
+  grp.position.set(x,0,z);
+  grp.rotation.y=Math.PI;
+  monde.add(grp);
+  const robe=mat(princesse?0x3e7464:0x38435a);
+  const soie=mat(princesse?0x729b88:0x6a7790);
+  const peau=mat(0xe4cbaa),or=mat(0xcab58c),metal=mat(0x9abdc5),
+    cheveux=mat(princesse?0xc2b98e:0xc2cad4),yeux=mat(0x2b6b66);
+  const cape=mesh(new THREE.ConeGeometry(princesse?.64:.88,2.1,14),robe,grp,0,1.14,.18);
+  cape.rotation.y=Math.PI/14;
+  mesh(new THREE.CylinderGeometry(.24,.34,1.03,12),soie,grp,0,1.57,-.03);
+  for(const cote of [-1,1]){
+    mesh(new THREE.CylinderGeometry(.12,.13,.86,8),robe,grp,cote*.39,1.51,-.08);
+    const ear=mesh(new THREE.ConeGeometry(.15,.55,8),peau,grp,cote*.45,2.34,-.03);
+    ear.rotation.z=cote*Math.PI*.43;
+    mesh(new THREE.SphereGeometry(.038,8,7),yeux,grp,cote*.12,2.31,-.34);
+  }
+  mesh(new THREE.SphereGeometry(.33,14,12),peau,grp,0,2.3,-.03);
+  mesh(new THREE.SphereGeometry(.34,12,10),cheveux,grp,0,2.48,.06).scale.set(1,.51,1.09);
+  for(const cote of [-1,1]){
+    mesh(new THREE.CylinderGeometry(.095,.12,.87,8),cheveux,grp,cote*.26,1.97,.24);
+  }
+  if(princesse){
+    mesh(new THREE.TorusGeometry(.24,.065,7,18),or,grp,0,2.64,.01).rotation.x=.12;
+    const sabre=mesh(new THREE.BoxGeometry(.07,1.16,.045),metal,grp,.78,1.24,-.34);
+    sabre.rotation.z=-.26;
+    mesh(new THREE.ConeGeometry(.11,.2,6),metal,grp,.97,1.82,-.34).rotation.z=-.25;
+    mesh(new THREE.BoxGeometry(.35,.07,.07),or,grp,.59,.79,-.32);
+    const bracelet=mesh(new THREE.TorusGeometry(.15,.04,7,14),or,grp,.4,1.22,-.13);
+    bracelet.rotation.x=Math.PI*.5;
+  }else{
+    mesh(new THREE.CylinderGeometry(.34,.38,.15,12),or,grp,0,2.68,.04);
+    for(let i=0;i<5;i++){
+      const a=i/5*Math.PI*2;
+      mesh(new THREE.ConeGeometry(.10,.30,8),or,grp,Math.cos(a)*.24,2.84,Math.sin(a)*.24);
+    }
+    const baton=mesh(new THREE.CylinderGeometry(.055,.078,2.25,8),or,grp,.77,1.25,0);
+    mesh(new THREE.OctahedronGeometry(.22,0),
+      new THREE.MeshBasicMaterial({color:0xb3efd9}),grp,.77,2.56,0);
+  }
+  const marqueur=mesh(new THREE.OctahedronGeometry(.23),new THREE.MeshBasicMaterial({
+    color:princesse?0xb5e7cc:0xf3dfaa}),grp,0,3.27,0);
+  grp.userData.marqueur=marqueur;
+  grp.userData.nom=nom;
+  return grp;
+}
+function creerRoyaumeElfique(){
+  const vaelthar=creerPersonnageElfique("Vaelthar",-4,-1,false);
+  const princesse=creerPersonnageElfique("Princesse",4,-2,true);
+  // A sealed inscription hints at the Tower without unveiling later worlds.
+  const tour=new THREE.Group();
+  tour.position.set(-11,0,-13);
+  monde.add(tour);
+  const pierre=mat(0x52615d),mousse=mat(0x436d5b);
+  for(const cote of [-1,1]){
+    boite(.76,3.6,.9,pierre,tour,cote*1.25,1.8,0);
+    boite(.95,.33,1.12,mousse,tour,cote*1.25,3.58,0);
+  }
+  boite(3.5,.75,1.15,pierre,tour,0,3.92,0);
+  const sigle=mesh(new THREE.TorusGeometry(.42,.055,8,22),
+    new THREE.MeshBasicMaterial({color:0xb8e6d7}),tour,0,2.35,-.53);
+  const vertical=boite(.11,.98,.12,mousse,tour,0,2.33,-.56);
+  figuresElfiques={vaelthar,princesse,tour};
+}
+function tailleAge(){
+  // Same fixed-distance camera, only the model's proportions change with age.
+  heros.scale.setScalar(etat.age>=18?1:.78);
+}
+
 function genererVille(apparition = {x: 0, z: 20}) {
   region = "ville";
   effacerMonde();
@@ -464,6 +557,7 @@ function genererVille(apparition = {x: 0, z: 20}) {
   portail = creerPortail(city.props.portal.x,city.props.portal.z);
   portailRetour = creerPortail(city.props.forestGate.x,city.props.forestGate.z);
   heros.position.set(apparition.x,0,apparition.z);
+  tailleAge();
   heros.rotation.y=0;
   recadrerCamera();
   dernierQuartier="";
@@ -481,10 +575,13 @@ function genererForet() {
   visuals.rebuild("foret");
   portail = creerPortail(0, -11);
   portailRetour = creerPortail(12, 12);
+  creerRoyaumeElfique();
   heros.position.set(11, 0, 7);
+  tailleAge();
   heros.rotation.y = 0;
   recadrerCamera();
   message("La forêt inconnue. Une présence magique t'attire vers les ruines.", 5);
+  story.entrerMondeElfique();
 }
 
 function creerOmbre(x,z) {
@@ -534,6 +631,7 @@ function genererDonjon() {
   visuals.rebuild("donjon");
   portail = creerPortail(0, 14, false);
   heros.position.set(0, 0, 9);
+  tailleAge();
   heros.rotation.y = 0;
   recadrerCamera();
   creerOmbre(-5, -4);
@@ -543,7 +641,7 @@ function genererDonjon() {
 }
 
 function interagir() {
-  if (panneauOuvert) return;
+  if (panneauOuvert || story.isOpen()) return;
   if (region === "ville") {
     if(distance(heros.position,city.props.portal)<5.4) {genererDonjon();return;}
     if(distance(heros.position,city.props.forestGate)<5.7) {genererForet();return;}
@@ -581,9 +679,12 @@ function interagir() {
     return;
   }
   if(region === "foret") {
-    if(distance(heros.position,{x:12,z:12})<4.2){genererVille({x:0,z:-310});return;}
+    if(distance(heros.position,{x:12,z:12})<4.2){genererVille({x:0,z:-310});sauvegarderProgression();return;}
+    if(distance(heros.position,{x:-4,z:-1})<3.8){story.parlerVaelthar();return;}
+    if(distance(heros.position,{x:4,z:-2})<3.8){story.parlerPrincesse(etat.run,etat.age);return;}
+    if(distance(heros.position,{x:-11,z:-13})<3.9){story.examinerTour();return;}
     if(distance(heros.position,{x:0,z:-11})<4.2){genererDonjon();return;}
-    message("Explore la forêt ou approche d'un portail.");
+    message("Explore la forêt et parle au peuple elfique.");
     return;
   }
   if (region === "donjon" && mortsDonjon >= 3 &&
@@ -591,6 +692,8 @@ function interagir() {
     const recompense = terminerDonjon(etat);
     if(origineDonjon==="ville")genererVille();
     else genererForet();
+    sauvegarderProgression();
+    story.victoireDonjon();
     message(recompense,7);
     return;
   }
@@ -617,7 +720,7 @@ function degatsEndurance() {
 }
 
 function frapper(special = false) {
-  if (panneauOuvert || region !== "donjon") return;
+  if (panneauOuvert || story.isOpen() || region !== "donjon") return;
   if (special && temps < specialDisponible) return;
   if (!special && temps < actionDisponible) return;
   if (special && selection === "pasVif") {
@@ -691,7 +794,7 @@ function frapper(special = false) {
 }
 
 function esquiver() {
-  if (panneauOuvert || roulade > 0) return;
+  if (panneauOuvert || story.isOpen() || roulade > 0) return;
   roulade = .22;
   invulnerabilite = .28;
   if (aCompetence(etat, "pasVif")) progresserMaitrise(etat, "pasVif", 4);
@@ -702,6 +805,7 @@ function mourir() {
   selection = "frappeConcentree";
   missionGuilde = 0;
   genererVille();
+  story.retourTemporel(etat.run);
   sauvegarderProgression();
   message("ANOMALIE — Retour temporel : RUN " + etat.run +
     ". Pouvoirs à récupérer par des épreuves.", 8);
@@ -904,7 +1008,10 @@ function miseAJourInterface() {
   const lieu=region==="ville" && city.nearestLandmark(heros.position,5.6);
   const presForet=region==="foret" && (
     distance(heros.position,{x:0,z:-11})<4.2 ||
-    distance(heros.position,{x:12,z:12})<4.2);
+    distance(heros.position,{x:12,z:12})<4.2 ||
+    distance(heros.position,{x:-4,z:-1})<3.8 ||
+    distance(heros.position,{x:4,z:-2})<3.8 ||
+    distance(heros.position,{x:-11,z:-13})<3.9);
   const sortie=region==="donjon" && mortsDonjon>=3 &&
     distance(heros.position,{x:0,z:14})<4.2;
   document.querySelector("#entrer").hidden=!(presVille||presForet||sortie||dialogue||lieu);
@@ -912,11 +1019,13 @@ function miseAJourInterface() {
     city.districtAt(heros.position)+" · Donjons terminés : "+etat.donjons:
     region==="foret"?"Forêt ancienne · Portail et chemin de retour vers la ville":
     "Épreuve : Ombres "+mortsDonjon+"/3";
+  const storyObjectif=story.objectif(region);
+  if(storyObjectif && region!=="donjon")document.querySelector("#objectif").textContent=storyObjectif;
   if(panneauOuvert)afficherStatut(true);
 }
 
 function actualiser(dt) {
-  if (panneauOuvert) return;
+  if (panneauOuvert || story.isOpen()) return;
   roulade = Math.max(0, roulade - dt);
   invulnerabilite = Math.max(0, invulnerabilite - dt);
   animationAttaque = Math.max(0, animationAttaque - dt);
@@ -989,6 +1098,13 @@ function actualiser(dt) {
 }
 
 function afficher(dt) {
+  coeurPorte.visible=story.artefact==="héros";
+  if(figuresElfiques){
+    for(const elf of [figuresElfiques.vaelthar,figuresElfiques.princesse]){
+      const marker=elf.userData.marqueur;
+      if(marker){marker.position.y=3.27+Math.sin(temps*1.6+elf.position.x)*.14;marker.rotation.y+=dt*.4;}
+    }
+  }
   if(region==="ville")city.update(temps,dt,heros);
   else visuals.update(temps,dt,heros);
   if(animationHero)animationHero.update(dt);
@@ -1036,7 +1152,11 @@ window.addEventListener("resize", () => {
 });
 camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
-if(!restaurerProgression())genererVille();
+if(!restaurerProgression())if(!restaurerProgression()){
+  etat=creerEtat(1,20);
+  genererVille();
+  story.debutPremiereVie();
+}
 chargerModelesLibres();
 miseAJourInterface();
 boucle();
