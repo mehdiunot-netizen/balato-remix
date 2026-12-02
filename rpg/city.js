@@ -64,6 +64,25 @@ export function createCityWorld(THREE, scene) {
     group.add(mesh);
     return mesh;
   }
+  // Split dense facade meshes into spatial chunks: Three.js can discard
+  // distant or off-screen windows on mobile instead of drawing the full city.
+  function chunkedInstances(geometry,material,items,cellSize=116){
+    const tiles=new Map();
+    for(const it of items){
+      const key=Math.floor(it.x/cellSize)+":"+Math.floor(it.z/cellSize);
+      if(!tiles.has(key))tiles.set(key,[]);
+      tiles.get(key).push(it);
+    }
+    const result=[];
+    for(const parts of tiles.values()){
+      const mesh=instances(geometry,material,parts);
+      if(!mesh)continue;
+      mesh.frustumCulled=true;
+      mesh.computeBoundingSphere();
+      result.push(mesh);
+    }
+    return result;
+  }
   // Ground extends far past the city blocks: outskirts are open grassland and forest.
   const texCanvas=document.createElement("canvas");
   texCanvas.width=texCanvas.height=256;
@@ -285,8 +304,8 @@ export function createCityWorld(THREE, scene) {
   instances(new THREE.BoxGeometry(1,1,1),materials.walls,buildings);
   instances(new THREE.BoxGeometry(1,1,1),materials.base,roofs);
   const windowPlane=new THREE.PlaneGeometry(1,1);
-  instances(windowPlane,materials.windows,windowInstances);
-  instances(windowPlane,materials.litWindows,windowGlow);
+  chunkedInstances(windowPlane,materials.windows,windowInstances);
+  chunkedInstances(windowPlane,materials.litWindows,windowGlow);
   instances(new THREE.BoxGeometry(1,1,1),materials.concrete,balconies);
   instances(new THREE.BoxGeometry(1,1,1),materials.base,doors);
   // Plaza, fountains, guild headquarters, market and green areas.
