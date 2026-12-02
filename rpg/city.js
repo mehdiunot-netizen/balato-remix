@@ -22,27 +22,35 @@ export function createCityWorld(THREE, scene) {
     return u*u*(3-2*u);
   };
   const hill=(x,z,cx,cz,sx,sz,h)=>{
-    const a=(x-cx)/sx,bb=(z-cz)/sz;
-    return h*Math.exp(-.5*(a*a+bb*bb));
+    const a=(x-cx)/sx,b=(z-cz)/sz;
+    return h*Math.exp(-.5*(a*a+b*b));
   };
+  // Un véritable cours d'eau sinueux au nord-est, éloigné des rues centrales.
+  // La même altitude est utilisée par le terrain, les pieds et les décors.
+  const riverAxis=z=>655+68*Math.sin(z/171)+24*Math.sin(z/63);
   function elevationAt(x,z){
-    const fromSquare=Math.hypot(x,z);
-    const natural=2.85*Math.sin(x/79)+2.35*(Math.cos(z/96)-1)
-      +1.45*Math.sin((x+z)/63)+.95*(Math.cos((x-2*z)/58)-1)
-      +.017*x-.011*z;
-    // Le cœur de la ville possède une place stable, puis des quartiers en
-    // pente. Les abords prennent du relief plus marqué, sans falaise brutale.
-    const center=smooth(23,54,fromSquare);
-    const outskirts=smooth(450,700,Math.max(Math.abs(x),Math.abs(z)));
-    const ridges=hill(x,z,-960,920,200,250,27)
-      +hill(x,z,1180,-1060,240,235,37)
-      +hill(x,z,920,1370,190,290,31)
-      +hill(x,z,-1200,-1380,270,230,33)
-      +hill(x,z,-340,180,80,115,12)
-      +hill(x,z,330,-290,85,115,14);
-    const countryside=(.7*Math.sin(x/27)*Math.cos(z/33)
-      +.55*Math.cos((x+z)/45))*outskirts;
-    return natural*center+ridges*outskirts+countryside;
+    const r=Math.hypot(x,z);
+    const centre=smooth(24,65,r);
+    const peripherie=smooth(445,690,Math.max(Math.abs(x),Math.abs(z)));
+    const collines=hill(x,z,-960,920,220,280,29)
+      +hill(x,z,1180,-1060,250,240,38)
+      +hill(x,z,920,1370,200,310,33)
+      +hill(x,z,-1200,-1380,280,260,33)
+      +hill(x,z,-1200,390,190,210,22)
+      +hill(x,z,-340,180,85,125,12)
+      +hill(x,z,330,-290,90,125,14);
+    const urban=2.65*Math.sin(x/81)+2.2*(Math.cos(z/101)-1)
+      +1.6*Math.sin((x+z)/68)+.9*(Math.cos((x-2*z)/59)-1)
+      +.014*x-.009*z;
+    const largeRelief=1.8*Math.sin((x+z)/310)*Math.cos(z/240)
+      +1.1*Math.sin((2*x-z)/165);
+    const campagnes=(.65*Math.sin(x/33)*Math.cos(z/39)
+      +.45*Math.cos((x+z)/59))*peripherie;
+    const distanceRiviere=(x-riverAxis(z));
+    const riviere=smooth(-1560,-1420,z)*(1-smooth(-710,-545,z));
+    const lit=riviere*(4.7*Math.exp(-.5*Math.pow(distanceRiviere/18,2))
+      +1.8*Math.exp(-.5*Math.pow(distanceRiviere/77,2)));
+    return urban*centre+(collines+largeRelief)*peripherie+campagnes-lit;
   }
   const tmp = new THREE.Vector3();
   const seeded = n => {
@@ -229,6 +237,37 @@ export function createCityWorld(THREE, scene) {
     group.add(surface);
     return surface;
   }
+  // Rubans 3D conformés au relief : chemins, périphérique et rivière.
+  function terrainRibbon(points,largeur,matiere,decalage=.045,eau=false){
+    const positions=[],uvs=[],indices=[];
+    let distanceParcourue=0;
+    for(let i=0;i<points.length;i++){
+      const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
+      const dx=b.x-a.x,dz=b.z-a.z,norme=Math.max(.001,Math.hypot(dx,dz));
+      const normalX=-dz/norme,normalZ=dx/norme;
+      if(i)distanceParcourue+=Math.hypot(p.x-points[i-1].x,p.z-points[i-1].z);
+      for(const cote of [-1,1]){
+        const demi=(p.largeur||largeur)*.5;
+        const x=p.x+normalX*demi*cote,z=p.z+normalZ*demi*cote;
+        // L'eau doit rester horizontalement plane à chaque section.
+        const altitude=eau?elevationAt(p.x,p.z)+decalage:elevationAt(x,z)+decalage;
+        positions.push(x,altitude,z);
+        uvs.push((cote+1)*.5,distanceParcourue/16);
+      }
+      if(i){
+        const j=(i-1)*2;
+        indices.push(j,j+2,j+1,j+1,j+2,j+3);
+      }
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+    geo.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));
+    geo.setIndex(indices);geo.computeVertexNormals();
+    const surface=new THREE.Mesh(geo,matiere);
+    surface.material.side=THREE.DoubleSide;
+    group.add(surface);
+    return surface;
+  }
   // Villages reliés par de vraies routes : on peut y aller à pied depuis la cité.
   const settlements=[
     {id:"aubepierre",name:"Bourg d'Aubepierre",x:-965,z:-840,role:"village ancien"},
@@ -236,6 +275,12 @@ export function createCityWorld(THREE, scene) {
     {id:"cedres",name:"Village des Cèdres",x:-1080,z:1010,role:"hameau forestier"},
     {id:"verriers",name:"Vallon des Verriers",x:1070,z:1040,role:"cité des artisans"},
     {id:"col",name:"Col des Échos",x:0,z:1470,role:"halte de montagne"}
+  ];
+  const scenicSites=[
+    {id:"rives",name:"Rives des Brumes",x:riverAxis(-1060)+33,z:-1060,
+      role:"rive sauvage",info:"Une rivière sinueuse traverse une vallée boisée. Un sentier mène à la berge."},
+    {id:"belvedere",name:"Belvédère des Collines",x:-1210,z:380,
+      role:"panorama",info:"D'ici, les collines et les bourgs dominent les faubourgs de la cité."}
   ];
   const roads=[],pavements=[],crossings=[],markings=[],parkTiles=[];
   for(let i=-urbanBlocks;i<=urbanBlocks;i++){
@@ -275,6 +320,55 @@ export function createCityWorld(THREE, scene) {
   }
   terrainStrips(roads,materials.road,-.035);
   terrainStrips(pavements,materials.sidewalk,.025);
+  // Route de ceinture sur relief réel, plus deux pistes vers des points de vue.
+  const ceinture=[];
+  for(let i=0;i<=112;i++){
+    const a=i/112*Math.PI*2;
+    ceinture.push({x:Math.cos(a)*(625+10*Math.sin(4*a)),
+      z:Math.sin(a)*(615+14*Math.cos(3*a))});
+  }
+  terrainRibbon(ceinture,9.2,materials.road,.048);
+  const pistes=[
+    [{x:-1210,z:0},{x:-1255,z:94},{x:-1260,z:185},{x:-1230,z:286},
+      {x:-1210,z:380}],
+    [{x:1080,z:-880},{x:1020,z:-916},{x:945,z:-953},{x:855,z:-993},
+      {x:riverAxis(-1060)+33,z:-1060}]
+  ];
+  const gravier=material(0x827d6d);
+  for(const controles of pistes){
+    const echantillons=[];
+    for(let i=0;i<controles.length-1;i++){
+      const a=controles[i],b=controles[i+1];
+      const longueur=Math.hypot(b.x-a.x,b.z-a.z);
+      const n=Math.max(2,Math.ceil(longueur/8));
+      for(let j=0;j<n;j++){
+        const t=j/n;
+        echantillons.push({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
+      }
+    }
+    echantillons.push(controles[controles.length-1]);
+    terrainRibbon(echantillons,3.7,gravier,.075);
+  }
+  // Rivière creusée dans le terrain, avec berges, eau et rochers instanciés.
+  const cours=[];
+  for(let z=-1480;z<=-610;z+=10){
+    const fin=smooth(-1510,-1400,z)*(1-smooth(-730,-605,z));
+    cours.push({x:riverAxis(z),z,largeur:3+fin*18});
+  }
+  const eau=new THREE.MeshStandardMaterial({
+    color:0x427e88,metalness:.16,roughness:.3,
+    transparent:true,opacity:.87,depthWrite:false,side:THREE.DoubleSide
+  });
+  terrainRibbon(cours,17,eau,1.02,true);
+  const galets=[];
+  for(let i=0;i<100;i++){
+    const z=-1460+i*8.1;
+    const cote=i%2?1:-1;
+    const x=riverAxis(z)+cote*(13+seeded(i*7)*15);
+    galets.push({x,y:.26,z,sx:.7+seeded(i*3)*2.1,sy:.5+seeded(i*4)*.9,
+      sz:.7+seeded(i*9)*1.9,color:i%3===0?0xaab3a5:0x718b83});
+  }
+  chunkedInstances(new THREE.IcosahedronGeometry(1,0),materials.base,galets,126);
   chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.roadMark,crossings,130);
   chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.roadMark,markings,130);
   // Deterministic city blocks, with four different architectural neighborhoods.
@@ -753,6 +847,28 @@ export function createCityWorld(THREE, scene) {
     outpostMarkers.push(marker);
     town.entrance={x:town.x,z:town.z-12};
   }
+  // Deux lieux d'exploration visibles directement dans le monde.
+  const bois=material(0x786a58),gardeCorps=material(0x5d5347);
+  const rive=scenicSites[0],belvedere=scenicSites[1];
+  cube(10,.28,4.8,bois,rive.x, .21,rive.z);
+  for(const cote of [-1,1]){
+    for(let k=0;k<5;k++){
+      cube(.16,1.45,.16,gardeCorps,rive.x-4+k*2,.82,rive.z+cote*2.25);
+    }
+    cube(9.7,.14,.14,gardeCorps,rive.x,1.47,rive.z+cote*2.25);
+  }
+  cube(6,.75,6,materials.stone,belvedere.x,.27,belvedere.z);
+  for(const a of [-1,1]){
+    cube(6.3,.25,.22,materials.stone,belvedere.x,1.25,belvedere.z+a*3.1);
+    for(let k=-1;k<=1;k++)cube(.24,1.55,.24,materials.stone,
+      belvedere.x+k*2.8,.67,belvedere.z+a*3.1);
+  }
+  for(const site of scenicSites){
+    add(new THREE.CylinderGeometry(.14,.18,3.3,8),gardeCorps,
+      site.x,1.65,site.z-6.5);
+    signText(site.name.toUpperCase(),site.x,3.65,site.z-6.6,14);
+    site.entrance={x:site.x,z:site.z-5};
+  }
   // Street furniture, lamp posts and road stripes. No point-light per post.
   const posts=[],lamps=[],bollards=[],benches=[],cars=[];
   for(let i=-urbanBlocks;i<=urbanBlocks;i++)for(let j=-urbanBlocks;j<=urbanBlocks;j++){
@@ -985,6 +1101,14 @@ export function createCityWorld(THREE, scene) {
     }
     return candidate;
   }
+  function nearestScenic(position,maxDistance=7){
+    let selected=null,best=maxDistance;
+    for(const site of scenicSites){
+      const d=Math.hypot(position.x-site.entrance.x,position.z-site.entrance.z);
+      if(d<best){best=d;selected=site;}
+    }
+    return selected;
+  }
   function nearestOutpost(position,maxDistance=6.5){
     let best=maxDistance,selected=null;
     for(const town of settlements){
@@ -1013,6 +1137,8 @@ export function createCityWorld(THREE, scene) {
     {name:"Bois des Brumes",x:0,z:-330,r:115}
   ];
   function districtAt(position){
+    for(const site of scenicSites)
+      if(Math.hypot(position.x-site.x,position.z-site.z)<115)return site.name;
     for(const town of settlements)if(Math.hypot(position.x-town.x,position.z-town.z)<145)return town.name;
     for(const d of landmarksZones)
       if(Math.hypot(position.x-d.x,position.z-d.z)<d.r)return d.name;
@@ -1081,7 +1207,7 @@ export function createCityWorld(THREE, scene) {
   function stats(){return {
     width:mapRadius*2,urbanWidth:urbanBlocks*block*2,
     buildings:buildings.length,citizens:citizens.length,
-    roads:roads.length,settlements:settlements.length
+    roads:roads.length,settlements:settlements.length,scenicSites:scenicSites.length
   };}
-  return {show,update,canMoveTo,nearestCitizen,nearestLandmark,nearestOutpost,districtAt,landmarks,settlements,props,stats,elevationAt,mapRadius};
+  return {show,update,canMoveTo,nearestCitizen,nearestLandmark,nearestOutpost,nearestScenic,districtAt,landmarks,settlements,scenicSites,props,stats,elevationAt,riverAxis,mapRadius};
 }
