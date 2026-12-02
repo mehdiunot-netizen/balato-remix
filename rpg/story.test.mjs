@@ -28,10 +28,11 @@ function fakeDocument(){
 }
 function simulate(){
   globalThis.document=fakeDocument();
-  let saveCount=0,firstDeath=0;
+  let saveCount=0,firstDeath=0,grandir=0;
   const s=createStorySystem({
     onChange:()=>saveCount++,
-    onFirstDeath:()=>firstDeath++
+    onFirstDeath:()=>firstDeath++,
+    onGrandir:()=>grandir++
   });
   const scene=document.body.children[0];
   const options=scene.querySelector("#recitChoix");
@@ -40,7 +41,7 @@ function simulate(){
     assert.ok(button,"choice "+i+" must be available");
     button.events.click();
   }
-  return {s,press,stats:()=>({saveCount,firstDeath})};
+  return {s,press,stats:()=>({saveCount,firstDeath,grandir})};
 }
 test("l'histoire garde ses principaux secrets sans les révéler",()=>{
   const data=initialiserHistoire();
@@ -48,17 +49,44 @@ test("l'histoire garde ses principaux secrets sans les révéler",()=>{
   assert.equal(data.artefacts.coeurForet,"inconnu");
   assert.equal(data.evenements.tour,false);
 });
-test("le prologue finit à 20 ans, commence la deuxième vie à 10 ans",()=>{
+test("on joue l'enfance avant de vivre la magie, puis la première mort",()=>{
   const {s,press,stats}=simulate();
   s.debutPremiereVie();
   assert.equal(s.isOpen(),true);
-  press(0);press(0);press(0);
+  assert.equal(s.enfanceActive(),true);
+  press(0); // Sortir explorer la ville.
+  s.visiterLieuEnfance("marche");press(0); // Aider le marchand.
+  s.visiterLieuEnfance("hopital");press(1); // Appeler un adulte.
+  s.visiterLieuEnfance("guilde");press(0); // Rune secrète.
+  assert.deepEqual(s.donnees.enfance.visites,["marche","hopital","guilde"]);
+  assert.equal(s.donnees.enfance.personnalite.empathie,1);
+  assert.equal(s.donnees.enfance.personnalite.prudence,1);
+  assert.equal(s.donnees.enfance.personnalite.audace,1);
+  s.declencherMagieEnfance();press(2); // Scène secrète accessible grâce à la Guilde.
+  assert.equal(s.donnees.enfance.magieVue,true);
+  assert.ok(s.donnees.branchesDecouvertes.some(x=>x.id==="magie-secret"));
+  press(1); // Grandir à vingt ans.
+  assert.equal(stats().grandir,1);
+  assert.equal(s.donnees.enfance.terminee,true);
+  press(0); // Aller aider lors de l'alarme.
+  press(0); // Mourir et revenir à dix ans.
   assert.equal(stats().firstDeath,1);
   assert.equal(s.donnees.prologueTermine,true);
-  press(0);
+  press(0); // Garder la deuxième vie secrète.
   assert.equal(s.isOpen(),false);
   assert.equal(s.donnees.choix.revelation,"secret");
   assert.ok(stats().saveCount>1);
+});
+test("les souvenirs d'enfance survivent à une sauvegarde",()=>{
+  const {s,press}=simulate();
+  s.debutPremiereVie();press(0);
+  s.visiterLieuEnfance("marche");press(1);
+  const copy=s.snapshot();
+  const next=simulate().s;next.restore(copy,1);
+  assert.deepEqual(next.donnees.enfance.visites,["marche"]);
+  assert.equal(next.donnees.enfance.personnalite.curiosite,1);
+  assert.equal(next.donnees.enfance.magieVue,false);
+  assert.equal(next.donnees.branchesDecouvertes.some(x=>x.id==="magie-secret"),false);
 });
 test("Vaelthar, le Cœur, la princesse et les souvenirs se jouent",()=>{
   const {s,press}=simulate();
