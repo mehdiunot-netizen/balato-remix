@@ -113,3 +113,28 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
 #miniCarte{width:128px;height:128px;border-radius:50%;border:1px solid #d6e5d58b;background:#081e23b9;box-shadow:0 3px 13px #0008}
 #nomQuartier{color:#eaf1e4;font:600 10px Georgia,serif;text-shadow:0 2px 6px black;text-align:center;max-width:139px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:660px){#radar{width:101px;height:117px;top:max(9px,env(safe-area-inset-top));right:max(7px,env(safe-area-inset-right))}#miniCarte{width:99px;height:99px}#nomQuartier{font-size:9px;max-width:106px}}
+
+
+/* Roman jouable : dialogue en bas de l'écran, environnement 3D visible derrière. */
+#recitRPG[hidden],#chroniqueRPG[hidden]{display:none!important}
+#recitRPG{position:fixed;inset:0;z-index:48;display:flex;align-items:flex-end;justify-content:center;pointer-events:auto;font-family:Georgia,serif;touch-action:manipulation}
+.recitVoile{position:absolute;inset:0;background:linear-gradient(to bottom,#0208117a 0%,#05131a12 23%,#0409143c 47%,#040810d9 100%);pointer-events:none}
+.recitCadre{position:relative;width:min(760px,96vw);margin:0 auto max(16px,env(safe-area-inset-bottom));padding:clamp(16px,4vw,27px);max-height:min(73dvh,670px);overflow-y:auto;overscroll-behavior:contain;border:1px solid #d6bb858f;border-radius:12px;background:linear-gradient(145deg,#172b31f5,#141d2ef8 70%);box-shadow:0 12px 50px #010309f0,0 0 0 3px #69786a30 inset;touch-action:pan-y}
+.recitSurTitre{font-family:system-ui,sans-serif;font-size:10px;font-weight:650;letter-spacing:.23em;color:#e3ba76;text-transform:uppercase}
+.recitLocuteur{font-size:clamp(18px,4vw,23px);font-weight:bold;color:#f5e4bd;margin:5px 0 11px;text-shadow:0 2px 6px #000a}
+.recitContenu{font-size:clamp(14px,3.8vw,16px);line-height:1.55;white-space:pre-line;color:#eef1e8;margin:0 0 16px}
+.recitChoix{display:flex;gap:8px;flex-wrap:wrap}
+.recitOption{flex:1 1 190px;font:650 13px system-ui,sans-serif;line-height:1.25;min-height:44px;background:linear-gradient(140deg,#32484dcc,#52666bbd);border:1px solid #e6d4ad90;color:#fff4db;border-radius:7px;padding:12px}
+.recitOption:active{background:#728d85}
+.recitOption:disabled{opacity:.7}
+#chroniqueBouton{margin:0;padding:0;width:38px;height:38px;display:grid;place-items:center;font-size:26px;line-height:1;background:#0b141f4d;color:#e5ecee;border:1px solid #d5dac66d;border-radius:50%;box-shadow:0 2px 6px #0006;backdrop-filter:blur(2px);touch-action:manipulation}
+#chroniqueRPG{position:fixed;inset:0;background:#030d16ee;z-index:49;display:grid;place-items:center;padding:clamp(10px,4vw,25px);touch-action:pan-y}
+.chroniqueInterne{width:min(630px,96vw);max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;padding:22px;border-radius:9px;border:1px solid #c4b39183;background:linear-gradient(160deg,#10242b,#171e29);color:#eaf1e4;font:14px/1.6 system-ui,sans-serif;touch-action:pan-y}
+.chroniqueEntete{display:flex;align-items:center;justify-content:space-between}
+.chroniqueEntete h2{color:#ecd1a3;font:700 17px Georgia,serif;letter-spacing:.08em}
+#quitterChronique{height:39px;width:42px;border-radius:7px;font-size:18px}
+.chroniqueTexte h3{margin:17px 0 5px;color:#d4be96;font:650 13px system-ui,sans-serif;letter-spacing:.08em}
+.chroniqueTexte p{white-space:pre-line;margin:5px 0 11px;font-size:13px;color:#d6e0df}
+.chroniqueTexte ol{padding-left:21px;color:#c9d5d9}
+.chroniqueTexte li{padding:4px 0;border-bottom:1px solid #b2c7c133}
+@media (max-width:660px){.recitCadre{width:calc(100vw - 18px);margin:0 9px max(8px,env(safe-area-inset-bottom));max-height:72dvh;padding:14px 15px}.recitLocuteur{margin:3px 0 8px}.recitContenu{font-size:14px;line-height:1.43;margin-bottom:12px}.recitOption{min-height:42px;flex-basis:100%;font-size:12px;padding:10px}.recitChoix{gap:6px}#chroniqueBouton{width:36px;height:36px;font-size:23px}}
