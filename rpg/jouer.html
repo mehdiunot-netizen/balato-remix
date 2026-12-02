@@ -1072,8 +1072,8 @@ function createCityWorld(THREE, scene) {
       }
       for(let i=-2;i<=2;i++){
         const x=l.x+i*5.7;
-        cube(4.5,1.0,2.5,awningMaterial,x,3.55,blockFront-1.7)
-          .material.color.setHex([0x8c4c48,0x4c7776,0xc0ad77][(i+6)%3]);
+        cube(4.5,1.0,2.5,material([0x8c4c48,0x4c7776,0xc0ad77][(i+6)%3]),
+          x,3.55,blockFront-1.7);
         cube(3.8,.8,1.1,wood,x,1.6,blockFront-2.0);
       }
     }else if(l.id==="cafe"){
@@ -1268,6 +1268,8 @@ function createCityWorld(THREE, scene) {
     side:THREE.BackSide,depthWrite:false,fog:false
   }));
   sky.renderOrder=-10;group.add(sky);
+  // Plaza fountain also has a footprint: the avatar can no longer walk through it.
+  obstacles.push({x:0,z:0,hx:5.2,hz:5.2});
   // Street-level collision: you can move through roads and squares, but not buildings.
   function canMoveTo(x,z,radius=.48){
     if(Math.abs(x)>mapRadius||Math.abs(z)>mapRadius)return false;
