@@ -236,7 +236,9 @@ let vitesseVerticale = 0;
 let hauteurSaut = 0;
 let mouvementCourse = 0;
 function solActuel(){
-  return region==="ville"?city.elevationAt(heros.position.x,heros.position.z):0;
+  if(region==="ville")return city.elevationAt(heros.position.x,heros.position.z);
+  if(region==="foret")return visuals.elevationAt(heros.position.x,heros.position.z);
+  return 0;
 }
 function poserHerosAuSol(){
   vitesseVerticale=0;
@@ -467,8 +469,8 @@ function restaurerProgression() {
     const z=Number.isFinite(pos.z)?pos.z:20;
     if(donnees.region==="foret"){
       genererForet();
-      heros.position.x=limite(x,-16,16);
-      heros.position.z=limite(z,-18,19);
+      heros.position.x=limite(x,-870,870);
+      heros.position.z=limite(z,-870,870);
       poserHerosAuSol();
     }else{
       const px=limite(x,-1790,1790),pz=limite(z,-1790,1790);
@@ -583,7 +585,7 @@ function genererForet() {
   visuals.show(true);
   scene.background.setHex(0x102b32);
   scene.fog.color.setHex(0x102b32);
-  scene.fog.density = .019;
+  scene.fog.density = .0095;
   visuals.rebuild("foret");
   portail = creerPortail(0, -11);
   portailRetour = creerPortail(12, 12);
@@ -704,7 +706,11 @@ function interagir() {
     if(distance(heros.position,{x:4,z:-2})<3.8){story.parlerPrincesse(etat.run,etat.age);return;}
     if(distance(heros.position,{x:-11,z:-13})<3.9){story.examinerTour();return;}
     if(distance(heros.position,{x:0,z:-11})<4.2){genererDonjon();return;}
-    message("Explore la forêt et parle au peuple elfique.");
+    if(distance(heros.position,visuals.elfVillage)<64){
+      message("Aeloria · la cité elfique est bâtie autour des arbres sacrés. Le palais-arbre s'élève au-dessus des maisons.",6);
+      return;
+    }
+    message("Explore la forêt : rivière, sentiers, cité sylvestre et ruines.",4);
     return;
   }
   if (region === "donjon" && mortsDonjon >= 3 &&
@@ -1188,13 +1194,14 @@ function miseAJourInterface() {
     distance(heros.position,{x:12,z:12})<4.2 ||
     distance(heros.position,{x:-4,z:-1})<3.8 ||
     distance(heros.position,{x:4,z:-2})<3.8 ||
-    distance(heros.position,{x:-11,z:-13})<3.9);
+    distance(heros.position,{x:-11,z:-13})<3.9 ||
+    distance(heros.position,visuals.elfVillage)<64);
   const sortie=region==="donjon" && mortsDonjon>=3 &&
     distance(heros.position,{x:0,z:14})<4.2;
   document.querySelector("#entrer").hidden=!(presVille||presForet||sortie||dialogue||lieu||avantPoste);
   document.querySelector("#objectif").textContent=region==="ville"?
     city.districtAt(heros.position)+" · Donjons terminés : "+etat.donjons:
-    region==="foret"?"Forêt ancienne · Portail et chemin de retour vers la ville":
+    region==="foret"?"Forêt éternelle · Aeloria, rivière et ruines antiques":
     "Épreuve : Ombres "+mortsDonjon+"/3";
   const storyObjectif=story.objectif(region);
   if(storyObjectif && region!=="donjon")document.querySelector("#objectif").textContent=storyObjectif;
@@ -1228,6 +1235,10 @@ function actualiser(dt) {
       dernierQuartier=quartier;
       if(temps>5)message(quartier,2.4);
     }
+  }else if(region==="foret"){
+    // Large elven forest, without falling past the 1.8 km landscape.
+    heros.position.x=limite(px,-870,870);
+    heros.position.z=limite(pz,-870,870);
   }else{
     heros.position.x=limite(px,-16,16);
     heros.position.z=limite(pz,-18,19);
