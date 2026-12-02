@@ -883,6 +883,20 @@ export function createCityWorld(THREE, scene) {
   const headGeo=new THREE.SphereGeometry(.31,10,8);
   const limbGeo=new THREE.CylinderGeometry(.12,.13,.8,6);
   const hairGeo=new THREE.SphereGeometry(.32,8,7);
+  const shadowCanvas=document.createElement("canvas");
+  shadowCanvas.width=shadowCanvas.height=64;
+  const shadowCtx=shadowCanvas.getContext("2d");
+  const grad=shadowCtx.createRadialGradient(32,32,1,32,32,30);
+  grad.addColorStop(0,"rgba(4,8,9,.55)");
+  grad.addColorStop(.55,"rgba(4,8,9,.24)");
+  grad.addColorStop(1,"rgba(4,8,9,0)");
+  shadowCtx.fillStyle=grad;shadowCtx.fillRect(0,0,64,64);
+  const npcShadowMaterial=new THREE.MeshBasicMaterial({
+    map:new THREE.CanvasTexture(shadowCanvas),transparent:true,
+    opacity:.52,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1
+  });
+  const npcShadowGeo=new THREE.PlaneGeometry(1.35,1.35);
+  const bagMaterial=material(0x67543f),lightLeather=material(0x93745c);
   const names=["Lina","Adam","Maëlle","Noah","Iris","Hugo","Sarah","Léo","Nora","Elias",
     "Clara","Milo","Inès","Sacha","Nina","Jules","Lou","Ayden","Yuna","Enzo",
     "Aïcha","Théo","Maya","Nathan","Eva","Yanis","Emma","Arthur","Zoé","Lucie"];
@@ -905,11 +919,32 @@ export function createCityWorld(THREE, scene) {
     npc.position.set(alongX?start:line,
       elevationAt(alongX?start:line,alongX?line:start),
       alongX?line:start);
+    const shadow=new THREE.Mesh(npcShadowGeo,npcShadowMaterial);
+    shadow.rotation.x=-Math.PI*.5;shadow.position.y=.025;
+    npc.add(shadow);
     const skin=faces[i%faces.length];
     const torso=add(trunkGeo,bodies[i%bodies.length],0,1.25,0,npc);
     const head=add(headGeo,skin,0,2.19,0,npc);
     const hair=add(hairGeo,material(i%3===0?0x362b2d:0x3e302a),0,2.36,.015,npc);
     hair.scale.y=.48;
+    // Small recognisable differences without an expensive unique 3D model.
+    if(i%6===0){
+      const visor=add(new THREE.CylinderGeometry(.37,.37,.14,10),
+        materials.pole,0,2.38,-.045,npc);
+      visor.scale.z=1.1;
+    }else if(i%5===0){
+      add(new THREE.SphereGeometry(.34,9,7),cloth2[i%cloth2.length],
+        0,2.46,.045,npc).scale.set(1,.34,1);
+    }
+    if(i%4===0){
+      add(new THREE.BoxGeometry(.52,.63,.23),bagMaterial,
+        .03,1.24,.32,npc);
+      add(new THREE.BoxGeometry(.10,.72,.10),lightLeather,
+        -.24,1.25,.25,npc).rotation.z=-.42;
+    }else if(i%4===1){
+      add(new THREE.BoxGeometry(.29,.42,.18),lightLeather,
+        .52,.86,.06,npc);
+    }
     const legs=[];
     for(const side of [-1,1]){
       const leg=add(limbGeo,cloth2[i%cloth2.length],side*.19,.45,0,npc);
@@ -991,6 +1026,7 @@ export function createCityWorld(THREE, scene) {
     skyUniforms.cloudTime.value=time;
     materials.litWindows.color.setRGB(.22+.77*dark,.18+.57*dark,.15+.30*dark);
     materials.led.color.setRGB(.22+.77*dark,.24+.65*dark,.29+.49*dark);
+    npcShadowMaterial.opacity=.28+.23*daylight;
     blue.intensity=.55+2.35*dark;
     ajusterLampes(time,player,dark);
     if(lastVisibilityCheck<0||time-lastVisibilityCheck>.42){
