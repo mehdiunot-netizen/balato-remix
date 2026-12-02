@@ -65,6 +65,10 @@ let region = "ville";
 let origineDonjon = "ville";
 let portailRetour = null;
 let dernierQuartier = "";
+// Mission urbaine légère, intégrée au décor : pas de menu web supplémentaire.
+let missionGuilde = 0;
+const SAVE_KEY = "rpg-cite-v9";
+let dernierSauvegarde = 0;
 let ennemis = [];
 let mortsDonjon = 0;
 let portail = null;
@@ -410,6 +414,44 @@ function ruine(x,z) {
   boite(4.2,.65,.85,materiaux.pierre,g,0,2.4,0);
   mesh(new THREE.OctahedronGeometry(.27),materiaux.cristal,g,0,3.2,0);
 }
+// One compact checkpoint in localStorage. No account or network request.
+function sauvegarderProgression() {
+  if(region==="donjon")return; // restart at the last safe outdoor checkpoint
+  try{
+    localStorage.setItem(SAVE_KEY,JSON.stringify({
+      version:1,etat,region,missionGuilde,
+      position:{x:heros.position.x,z:heros.position.z}
+    }));
+  }catch(err){console.warn("Sauvegarde locale indisponible",err);}
+}
+function restaurerProgression() {
+  try{
+    const texte=localStorage.getItem(SAVE_KEY);
+    if(!texte)return false;
+    const donnees=JSON.parse(texte);
+    if(donnees.version!==1||!donnees.etat?.statistiques||!donnees.etat?.competences ||
+        !["ville","foret"].includes(donnees.region))return false;
+    etat=donnees.etat;
+    missionGuilde=Math.max(0,Math.min(3,Number(donnees.missionGuilde)||0));
+    const pos=donnees.position||{x:0,z:20};
+    const x=Number.isFinite(pos.x)?pos.x:0;
+    const z=Number.isFinite(pos.z)?pos.z:20;
+    if(donnees.region==="foret"){
+      genererForet();
+      heros.position.x=limite(x,-16,16);
+      heros.position.z=limite(z,-18,19);
+    }else{
+      const px=limite(x,-445,445),pz=limite(z,-445,445);
+      genererVille(city.canMoveTo(px,pz)?{x:px,z:pz}:{x:0,z:20});
+    }
+    recadrerCamera();
+    message("Partie retrouvée · RUN "+etat.run+" · "+etat.or+" pièces",4);
+    return true;
+  }catch(err){
+    console.warn("Impossible de reprendre cette sauvegarde",err);
+    return false;
+  }
+}
 function genererVille(apparition = {x: 0, z: 20}) {
   region = "ville";
   effacerMonde();
@@ -505,6 +547,34 @@ function interagir() {
   if (region === "ville") {
     if(distance(heros.position,city.props.portal)<5.4) {genererDonjon();return;}
     if(distance(heros.position,city.props.forestGate)<5.7) {genererForet();return;}
+    const lieu=city.nearestLandmark(heros.position,5.6);
+    if(lieu){
+      if(lieu.id==="guilde"){
+        if(missionGuilde===0){
+          missionGuilde=1;
+          message("Guilde : première mission. Va au Marché des Aventuriers et reviens nous voir.",7);
+        }else if(missionGuilde===1){
+          message("Guilde : le marché se trouve au nord-est de la place centrale.",5);
+        }else if(missionGuilde===2){
+          missionGuilde=3;
+          etat.or+=20;
+          message("Mission accomplie ! +20 pièces. La Guilde t'a enregistré comme Chasseur débutant.",7);
+        }else{
+          message("Guilde : ton inscription est validée. Les portails attendent les Chasseurs.",5);
+        }
+      }else if(lieu.id==="marche"&&missionGuilde===1){
+        missionGuilde=2;
+        message("Marché : tu as rencontré les marchands. Retourne à la Guilde pour recevoir ta prime.",7);
+      }else if(lieu.id==="hopital"&&etat.vie<etat.vieMax){
+        const soigne=Math.min(30,etat.vieMax-etat.vie);
+        etat.vie+=soigne;
+        message("Hôpital : soins de première urgence · +"+Math.ceil(soigne)+" PV.",4.5);
+      }else{
+        message(lieu.name+" — "+lieu.info,5.5);
+      }
+      sauvegarderProgression();
+      return;
+    }
     const pnj=city.nearestCitizen(heros.position,3.8);
     if(pnj){message(pnj.name+" · "+pnj.role+" : « "+pnj.dialogue+" »",6);return;}
     message("Explore la ville : Guilde, commerces, quartiers et forêt extérieure.",3.5);
@@ -630,7 +700,9 @@ function esquiver() {
 function mourir() {
   etat = retourTemporel(etat);
   selection = "frappeConcentree";
+  missionGuilde = 0;
   genererVille();
+  sauvegarderProgression();
   message("ANOMALIE — Retour temporel : RUN " + etat.run +
     ". Pouvoirs à récupérer par des épreuves.", 8);
 }
@@ -801,8 +873,10 @@ function dessinerMiniCarte() {
   }
   point(0,-24,"#bfa6ff",4);
   point(0,-330,"#a4eac5",4);
-  for(const spot of [[-56,-46],[55,-46],[55,54],[-55,54],[-160,6],[145,-95]]){
-    point(spot[0],spot[1],"#edcf83",2.4);
+  for(const lieu of city.landmarks){
+    const cible=(missionGuilde===0||missionGuilde===2) && lieu.id==="guilde" ||
+      missionGuilde===1 && lieu.id==="marche";
+    point(lieu.entrance.x,lieu.entrance.z,cible?"#a8eea6":"#edcf83",cible?4:2.4);
   }
   c.translate(half,half);
   c.rotate(heros.rotation.y);
@@ -827,12 +901,13 @@ function miseAJourInterface() {
     distance(heros.position,city.props.portal)<5.4 ||
     distance(heros.position,city.props.forestGate)<5.7);
   const dialogue=region==="ville" && city.nearestCitizen(heros.position,3.8);
+  const lieu=region==="ville" && city.nearestLandmark(heros.position,5.6);
   const presForet=region==="foret" && (
     distance(heros.position,{x:0,z:-11})<4.2 ||
     distance(heros.position,{x:12,z:12})<4.2);
   const sortie=region==="donjon" && mortsDonjon>=3 &&
     distance(heros.position,{x:0,z:14})<4.2;
-  document.querySelector("#entrer").hidden=!(presVille||presForet||sortie||dialogue);
+  document.querySelector("#entrer").hidden=!(presVille||presForet||sortie||dialogue||lieu);
   document.querySelector("#objectif").textContent=region==="ville"?
     city.districtAt(heros.position)+" · Donjons terminés : "+etat.donjons:
     region==="foret"?"Forêt ancienne · Portail et chemin de retour vers la ville":
@@ -945,6 +1020,10 @@ function boucle() {
   actualiser(dt);
   afficher(dt);
   if (temps > messageEffacement) document.querySelector("#notification").classList.remove("visible");
+  if (temps - dernierSauvegarde > 12) {
+    dernierSauvegarde=temps;
+    sauvegarderProgression();
+  }
   if (temps - derniereInterface > .13) {
     derniereInterface = temps;
     miseAJourInterface();
@@ -957,7 +1036,7 @@ window.addEventListener("resize", () => {
 });
 camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
-genererVille();
+if(!restaurerProgression())genererVille();
 chargerModelesLibres();
 miseAJourInterface();
 boucle();
