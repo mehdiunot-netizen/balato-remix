@@ -9,6 +9,8 @@ export function createCityWorld(THREE, scene) {
   const obstacles = [];
   const citizens = [];
   const dummy = new THREE.Object3D();
+  const activeChunks=[];
+  let lastVisibilityCheck=-1;
   const mapRadius = 1800;
   const cityLimit = 495;
   const urbanBlocks = 10;
@@ -144,6 +146,14 @@ export function createCityWorld(THREE, scene) {
       if(!mesh)continue;
       mesh.frustumCulled=true;
       mesh.computeBoundingSphere();
+      const bounds=mesh.boundingSphere;
+      const partsRadius=Math.max(
+        cellSize*.8,
+        bounds?Math.max(cellSize*.75,bounds.radius*.65):cellSize
+      );
+      const centerX=parts.reduce((sum,p)=>sum+p.x,0)/parts.length;
+      const centerZ=parts.reduce((sum,p)=>sum+p.z,0)/parts.length;
+      activeChunks.push({mesh,x:centerX,z:centerZ,r:partsRadius});
       result.push(mesh);
     }
     return result;
@@ -947,6 +957,17 @@ export function createCityWorld(THREE, scene) {
   const props={portal:{x:0,z:-24},forestGate:{x:0,z:-1350},center:{x:0,z:0}};
   function update(time,dt,player) {
     if(!group.visible)return;
+    if(lastVisibilityCheck<0||time-lastVisibilityCheck>.42){
+      lastVisibilityCheck=time;
+      const x=player.position.x,z=player.position.z;
+      // Beyond 420 m, decor is fully obscured by distance haze.
+      // Avoid drawing thousands of trees, windows and houses behind it.
+      for(const ch of activeChunks){
+        const max=435+ch.r;
+        ch.mesh.visible=Math.abs(ch.x-x)<max&&Math.abs(ch.z-z)<max
+          &&Math.hypot(ch.x-x,ch.z-z)<max;
+      }
+    }
     for(const marker of landmarksLights){
       marker.rotation.y+=dt*.4;
       marker.position.y=3.25+Math.sin(time*1.3+marker.userData.floatSeed)*.16;
