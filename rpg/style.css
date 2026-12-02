@@ -176,3 +176,21 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
   .carteEntete strong{font-size:14px}
   #carteGlobaleCanvas{max-height:71dvh}
 }
+
+/* Plans cinématiques découverts pendant la vie du héros : ambiance immersive, mobile. */
+#recitRPG[data-cinematique="oui"]{align-items:center}
+#recitRPG[data-cinematique="oui"] .recitVoile{background:linear-gradient(180deg,#05070df0,#060d17b3 32%,#08111eeb 71%,#030609f7)}
+#recitRPG[data-cinematique="oui"] .recitCadre{
+  margin:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));
+  min-height:230px;max-height:80dvh;
+  background:linear-gradient(155deg,#0a1724f7,#151e2fef);
+  border:1px solid #e0c48cb3;
+  box-shadow:0 0 0 1px #a8bca44b,0 22px 65px #000c;
+  animation:apparitionCinematique .38s ease-out both
+}
+#recitRPG[data-cinematique="oui"] .recitSurTitre{color:#c5dbdd;letter-spacing:.23em}
+#recitRPG[data-cinematique="oui"] .recitContenu{
+  font-size:clamp(17px,4.3vw,23px);line-height:1.62;min-height:88px
+}
+@keyframes apparitionCinematique{from{opacity:.1;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#recitRPG[data-cinematique="oui"] .recitCadre{animation:none}}
