@@ -112,6 +112,11 @@ export function createCityWorld(THREE, scene) {
   instances(new THREE.BoxGeometry(1,1,1),materials.roadMark,markings);
   // Deterministic city blocks, with four different architectural neighborhoods.
   const buildings=[],roofs=[],windowInstances=[],windowGlow=[],balconies=[],doors=[];
+  const pitchedRoofs=[],cornices=[],awning=[],shopWindows=[],chimneys=[],roofTanks=[],roofUnits=[],wallPanels=[],ivy=[],fence=[],streetTrees=[];
+  const awningColors=[0x9c5e4d,0xc3a575,0x598677,0x667b97,0x7e667e];
+  const brickColors=[0xbba38c,0x9d7e73,0x968579,0x8c9990,0x9a8175];
+  const copper=material(0x756855), awningMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8,side:THREE.DoubleSide});
+  const windowFront=new THREE.MeshBasicMaterial({color:0x9cb8c0,side:THREE.DoubleSide});
   const facades=[0xb8a797,0x899aa3,0x9eaca5,0xacb1ab,0x8c949d,0xc0ad9c,0x797e86,0x8c9f96];
   const roofColors=[0x4e5e68,0x60666e,0x4d645e,0x6b6660];
   const special=[];
@@ -120,10 +125,52 @@ export function createCityWorld(THREE, scene) {
     if(Math.hypot(cx,cz)<31 || Math.hypot(cx,cz+31)<12)return;
     const footprint={x:cx,z:cz,hx:w*.5+0.7,hz:d*.5+0.7};
     obstacles.push(footprint);
-    const color=facades[Math.floor(seeded(seed*3)*facades.length)];
+    const variation=seeded(seed*3);
+    const color=kind==="riche"?[0xd7c6af,0xc2b7ae,0xddd0b6,0xc6cab9][Math.floor(variation*4)]:
+      kind==="industriel"?[0x707b7f,0x717e72,0x827b76,0x69757d][Math.floor(variation*4)]:
+      kind==="ancien"?brickColors[Math.floor(variation*brickColors.length)]:
+      facades[Math.floor(variation*facades.length)];
     buildings.push({x:cx,y:h*.5,z:cz,sx:w,sy:h,sz:d,color});
-    roofs.push({x:cx,y:h+.35,z:cz,sx:w+.45,sy:.66,sz:d+.45,
-      color:roofColors[Math.floor(seeded(seed*41)*4)]});
+    const roofColor=roofColors[Math.floor(seeded(seed*41)*4)];
+    if(kind==="riche" || (kind==="ancien"&&seeded(seed+117)>.38)){
+      const slope=kind==="riche"?3.0:2.2;
+      pitchedRoofs.push({x:cx,y:h+slope*.48,z:cz,sx:w*.73,sy:slope,sz:d*.73,
+        rotation:Math.PI*.25,color:kind==="riche"?0x6e5450:0x6a6d72});
+      cornices.push({x:cx,y:h+.14,z:cz,sx:w+.6,sy:.35,sz:d+.6,color:roofColor});
+      if(kind==="riche"){
+        for(let side of [-1,1])chimneys.push({x:cx+side*w*.3,y:h+1.6,z:cz+d*.19,
+          sx:.55,sy:3.0,sz:.55});
+      }
+    }else{
+      roofs.push({x:cx,y:h+.35,z:cz,sx:w+.45,sy:.66,sz:d+.45,color:roofColor});
+      if(kind==="centre"&&seeded(seed*13)>.47){
+        roofUnits.push({x:cx+w*.22,y:h+1.05,z:cz+d*.18,sx:w*.22,sy:1.55,sz:d*.25});
+      }
+      if(kind==="industriel"){
+        roofTanks.push({x:cx-w*.25,y:h+2,z:cz+d*.22,sx:1.7,sy:2.1,sz:1.7});
+        roofUnits.push({x:cx+w*.2,y:h+1.1,z:cz-d*.22,sx:w*.26,sy:1.8,sz:d*.2});
+      }
+    }
+    // Awnings, storefronts, colored facade trims give each block its own identity.
+    if(kind==="centre" || kind==="ancien"){
+      const shopColor=awningColors[Math.floor(seeded(seed*17)*awningColors.length)];
+      if(seeded(seed*9)>.19){
+        awning.push({x:cx,y:3.3,z:cz-d*.5-1.0,
+          sx:w*.86,sy:.23,sz:1.9,color:shopColor});
+        shopWindows.push({x:cx,y:1.6,z:cz-d*.5-.09,
+          sx:w*.63,sy:2.6,sz:.13});
+      }
+      if(kind==="ancien"){
+        cornices.push({x:cx,y:h-.28,z:cz,sx:w+.5,sy:.36,sz:d+.55,color:0xdfcdb0});
+      }
+    }
+    if(kind==="centre"&&h>27){
+      for(const side of [-1,1])wallPanels.push({x:cx+side*(w*.5-.22),y:h*.49,z:cz-d*.5-.07,
+        sx:.35,sy:h*.88,sz:.18,color:0xaebfc0});
+    }
+    if(kind==="riche"&&seeded(seed*11)>.5){
+      ivy.push({x:cx-w*.48,y:h*.4,z:cz-d*.5-.15,sx:.32,sy:h*.75,sz:.25});
+    }
     const rows=Math.min(13,Math.floor((h-2.7)/2.7));
     const colsX=Math.max(1,Math.floor((w-1.6)/2.65));
     const colsZ=Math.max(1,Math.floor((d-1.6)/2.65));
@@ -152,29 +199,70 @@ export function createCityWorld(THREE, scene) {
       }
     }
   }
-  for(let bx=-5;bx<5;bx++) for(let bz=-5;bz<5;bz++){
+  // Parcels no longer repeat the same two towers. Urban parks, warehouses,
+  // courtyard villas and narrow old-town storefronts are distributed per district.
+  const parkParcels=[];
+  for(let bx=-5;bx<5;bx++)for(let bz=-5;bz<5;bz++){
     const cx=(bx+.5)*block,cz=(bz+.5)*block;
-    // Central public square is left open, not surrounded by wall-sized buildings.
     if(Math.abs(cx)<30&&Math.abs(cz)<30)continue;
+    const seed=bx*137+bz*17+987;
     const rich=cx< -75&&cz<95;
-    const industriel=cz>105;
+    const industrial=cz>105;
+    const old=cx<0&&cz>0&&Math.hypot(cx,cz)<155;
     const central=Math.hypot(cx,cz)<125;
-    const mode=richeOrIndustrial(rich,industriel,central);
-    // Two or three buildings per parcel, separated by courtyards.
-    const count=seeded(bx*64+bz*19)>.72?3:2;
+    const mode=rich?"riche":industrial?"industriel":old?"ancien":central?"centre":"residentiel";
+    const park=((bx===2&&bz===-2)||(bx===-3&&bz===2)||(bx===3&&bz===1)||(bx===-2&&bz===-4));
+    if(park){
+      parkParcels.push({x:cx,y:.012,z:cz,sx:35,sy:.02,sz:34});
+      for(let j=0;j<12;j++){
+        const aa=j*2.39996,rr=5+seeded(seed+j)*11;
+        streetTrees.push({x:cx+Math.cos(aa)*rr,z:cz+Math.sin(aa)*rr,r:2.4+seeded(j+seed)*1.6});
+      }
+      continue;
+    }
+    const pick=seeded(seed*63);
+    const count=industrial?(pick>.62?2:1):
+      rich?(pick>.78?2:1):
+      old?(pick>.27?3:2):
+      central?(pick>.68?1:pick>.27?2:3):
+      (pick>.67?1:2);
     for(let n=0;n<count;n++){
-      const horizontal=count===3;
-      const x=horizontal?cx+(n-1)*11.3:cx+(n===0?-10:10);
-      const z=cz+(seeded(bx*13+bz*9+n)*2-1)*3;
-      const w=horizontal?9.5:15.5;
-      const d=industriel?24:16.5;
-      const base=mode==="centre"?21:mode==="riche"?15:mode==="industriel"?8:11;
-      const variance=mode==="centre"?31:mode==="riche"?20:mode==="industriel"?8:14;
-      const h=base+Math.floor(seeded(bx*29+bz*23+n*7)*variance);
-      makeBuilding(x,z,w,d,h,mode, bx*137+bz*17+n*31+987);
+      const count3=count===3;
+      const x=count3?cx+(n-1)*11.3+(seeded(seed+n*4)-.5)*.8:
+        count===2?cx+(n===0?-10.2:10.2):
+        cx+(seeded(seed*3)-.5)*3;
+      const z=cz+(seeded(seed+n*11)*2-1)*(count===1?2:3.5);
+      const w=count===1?(industrial?29:rich?23:24):
+        count3?8.2+seeded(seed+n)*1.5:14.5+seeded(seed+n)*2;
+      const depth=count===1?(industrial?28:rich?21:23):
+        industrial?22:14+seeded(seed+n*7)*4;
+      const heightBase=mode==="centre"?18:mode==="riche"?8:
+        mode==="industriel"?6:mode==="ancien"?10:9;
+      const heightVariance=mode==="centre"?39:mode==="riche"?9:
+        mode==="industriel"?7:mode==="ancien"?13:15;
+      const h=heightBase+Math.floor(seeded(seed+n*23+bx*31)*heightVariance);
+      makeBuilding(x,z,w,depth,h,mode,seed+n*31);
+    }
+    if(mode==="riche"&&seeded(seed*3.1)>.55){
+      fence.push({x:cx,y:.55,z:cz-18,sx:37,sy:1.1,sz:.18,color:0xb8b7a9});
+    }
+    if(mode==="residentiel"&&seeded(seed*4.3)>.66){
+      for(let j=0;j<2;j++)streetTrees.push({
+        x:cx+(j===0?-14:14),z:cz+18,r:1.7+seeded(seed+j)*1.3
+      });
     }
   }
-  function richeOrIndustrial(r,i,c) {return r?"riche":i?"industriel":c?"centre":"residentiel";}
+  instances(new THREE.BoxGeometry(1,1,1),materials.park,parkParcels);
+  instances(new THREE.ConeGeometry(1,1,4),materials.base,pitchedRoofs);
+  instances(new THREE.BoxGeometry(1,1,1),materials.base,cornices);
+  instances(new THREE.BoxGeometry(1,1,1),awningMaterial,awning);
+  instances(new THREE.BoxGeometry(1,1,1),windowFront,shopWindows);
+  instances(new THREE.BoxGeometry(1,1,1),copper,chimneys);
+  instances(new THREE.CylinderGeometry(.5,.5,1,8),materials.pole,roofTanks);
+  instances(new THREE.BoxGeometry(1,1,1),materials.concrete,roofUnits);
+  instances(new THREE.BoxGeometry(1,1,1),materials.base,wallPanels);
+  instances(new THREE.BoxGeometry(1,1,1),materials.park,ivy);
+  instances(new THREE.BoxGeometry(1,1,1),materials.stone,fence);
   instances(new THREE.BoxGeometry(1,1,1),materials.walls,buildings);
   instances(new THREE.BoxGeometry(1,1,1),materials.base,roofs);
   const windowPlane=new THREE.PlaneGeometry(1,1);
@@ -253,9 +341,8 @@ export function createCityWorld(THREE, scene) {
   for(let i=0;i<690;i++){
     const x=(seeded(i*13.3)*2-1)*445,z=(seeded(i*29.7)*2-1)*445;
     const outside=Math.max(Math.abs(x),Math.abs(z))>263;
-    const park=(x>65&&x<132&&z<10&&z>-100) ||
-      (x< -85&&x> -142&&z>75&&z<143);
-    if(!outside&&!park)continue;
+    // Keep an irregular tree belt, but parks inside town get designed planting.
+    if(!outside)continue;
     const radius=2.3+seeded(i*3)*2.7;
     const h=5+seeded(i*13)*6;
     trunks.push({x,y:h*.35,z,sx:.52,sy:h*.74,sz:.52});
@@ -263,6 +350,11 @@ export function createCityWorld(THREE, scene) {
       color:[0x365f43,0x497a54,0x2d5947,0x6c875b][i%4]});
     if(i%4===0)branches.push({x:x+.7,y:h*.55,z,sx:.15,sy:2.6,sz:.15,tilt:.6});
     if(i%5===0)grassTufts.push({x:x+2,y:.15,z:z+2,sx:.4,sy:.55,sz:.4});
+  }
+  for(const t of streetTrees){
+    trunks.push({x:t.x,y:2.2,z:t.z,sx:.37,sy:4.4,sz:.37});
+    crowns.push({x:t.x,y:4.75,z:t.z,sx:t.r,sy:t.r*.76,sz:t.r,
+      color:0x4c8056});
   }
   instances(new THREE.CylinderGeometry(.55,.75,1,6),materials.trunk,trunks);
   instances(new THREE.CylinderGeometry(.5,.8,1,6),materials.trunk,branches);
