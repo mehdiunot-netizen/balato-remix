@@ -3047,12 +3047,12 @@ const cape=mesh(new THREE.ShapeGeometry(capeForme), new THREE.MeshStandardMateri
  color:0x274466,side:THREE.DoubleSide,roughness:.93
 }),heros,0,1.72,.34);
 cape.rotation.x=-.07;
-mesh(new THREE.CylinderGeometry(.055,.068,.8,8),cuir,heros,.73,.77,-.32);
+const poigneeArme=mesh(new THREE.CylinderGeometry(.055,.068,.8,8),cuir,heros,.73,.77,-.32);
 const lame=mesh(new THREE.BoxGeometry(.095,1.06,.045),acier,heros,.76,1.36,-.37);
 const pointe=mesh(new THREE.ConeGeometry(.14,.27,4),acier,heros,.76,1.97,-.37);
 pointe.rotation.y=Math.PI/4;
 const garde=mesh(new THREE.BoxGeometry(.42,.08,.14),bronze,heros,.76,.9,-.37);
-const visuelsArme=[lame,pointe,garde];
+const visuelsArme=[poigneeArme,lame,pointe,garde];
 actualiserArmeVisuelle();
 // Soft contact shadow anchors the character in the terrain without costly
 // realtime shadow maps; the shadow remains on the ground during jumps.
@@ -3149,16 +3149,10 @@ async function chargerModelesLibres(){
       });
       return essayer(0);
     }
-    const results=await Promise.allSettled([
-      charger("Knight.glb"),charger("Skeleton_Minion.glb")
-    ]);
+    const results=await Promise.allSettled([charger("Skeleton_Minion.glb")]);
+    // Aucun modèle de chevalier chargé automatiquement pour le héros.
     if(results[0].status==="fulfilled"){
-      modeleChevalier=results[0].value;
-      // Le chevalier d'exemple ne remplace jamais le héros personnalisable.
-      // L'avatar de départ est humain, vêtu normalement et sans arme.
-    }
-    if(results[1].status==="fulfilled"){
-      modeleSquelette=results[1].value;
+      modeleSquelette=results[0].value;
       for(const ennemi of ennemis)installerSquelette(ennemi);
     }
     if(results.some(res=>res.status==="rejected")){
@@ -3933,6 +3927,10 @@ document.querySelector("#statutBouton").addEventListener("click", () => afficher
 document.querySelector("#fermer").addEventListener("click", () => afficherStatut(false));
 
 function afficherStatut(ouvert) {
+  if(ouvert&&!story.donnees.prologueTermine){
+    message("La fenêtre de statut n'est pas encore apparue dans cette vie.",3);
+    return;
+  }
   panneauOuvert = ouvert;
   document.querySelector("#panneau").hidden = !ouvert;
   if (!ouvert) return;
@@ -4316,12 +4314,17 @@ function dessinerMiniCarte() {
   c.restore();
 }
 function miseAJourInterface() {
+  const avantStatut=!story.donnees.prologueTermine;
+  document.querySelector("#statutBouton").hidden=avantStatut;
+  document.querySelector("#niveau").hidden=avantStatut;
+  document.querySelector("#pouvoir").hidden=avantStatut;
   dessinerMiniCarte();
   document.querySelector("#vie").style.width=(100*etat.vie/etat.vieMax)+"%";
   document.querySelector("#endurance").style.width=etat.endurance+"%";
   document.querySelector("#santeTexte").textContent=Math.ceil(etat.vie)+"/"+etat.vieMax;
   document.querySelector("#niveau").textContent="Niv. "+etat.niveau;
-  document.querySelector("#run").textContent=
+  document.querySelector("#run").textContent=avantStatut?
+    etat.age+" ans · "+afficherHeure(heureMonde):
     "RUN "+etat.run+" · "+etat.age+" ans · "+afficherHeure(heureMonde);
   document.querySelector("#zone").textContent=region==="ville"?city.districtAt(heros.position):
     region==="foret"?"Forêt ancienne":"Donjon E";
