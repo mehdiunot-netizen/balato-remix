@@ -113,3 +113,30 @@ test("les anciennes parties restent valides sans perdre leur vie actuelle",()=>{
   assert.equal(s.donnees.prologueTermine,true);
   assert.equal(s.donnees.mortsObservees,7);
 });
+
+test("les scènes vécues débloquent leurs cinématiques, jamais les inconnues",()=>{
+  const {s,press}=simulate();
+  assert.equal(s.cinematiquesDisponibles().length,0);
+  s.debutPremiereVie();press(0);
+  s.visiterLieuEnfance("marche");press(0);
+  assert.equal(s.cinematiquesDisponibles().some(c=>c.id==="enfance-marche"),true);
+  assert.equal(s.cinematiquesDisponibles().some(c=>c.id==="premiere-magie"),false);
+  assert.equal(s.jouerCinematique("observatrices"),false);
+  assert.equal(s.jouerCinematique("enfance-marche"),true);
+  press(0);press(0);press(0);
+  assert.equal(s.cinematiquesDisponibles().find(c=>c.id==="enfance-marche").visionnee,true);
+});
+test("une cinématique cachée ne se révèle qu'après la voie secrète",()=>{
+  const {s,press}=simulate();
+  s.debutPremiereVie();press(0);
+  s.visiterLieuEnfance("marche");press(1);
+  s.visiterLieuEnfance("hopital");press(0);
+  s.visiterLieuEnfance("guilde");press(1);
+  s.declencherMagieEnfance();press(0);
+  assert.equal(s.cinematiquesDisponibles().some(c=>c.id==="rune-secrete"),false);
+  assert.equal(s.cinematiquesDisponibles().some(c=>c.id==="premiere-magie"),true);
+  const copy=s.snapshot();
+  const next=simulate().s;next.restore(copy,1);
+  assert.equal(next.cinematiquesDisponibles().some(c=>c.id==="rune-secrete"),false);
+  assert.equal(next.cinematiquesDisponibles().some(c=>c.id==="premiere-magie"),true);
+});
