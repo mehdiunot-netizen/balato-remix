@@ -316,19 +316,184 @@ export function createCityWorld(THREE, scene) {
       new THREE.MeshBasicMaterial({map:tx,side:THREE.DoubleSide}),x,y,z);
     return plane;
   }
-  // Landmarks are big enough to recognize while walking the city.
+  // Real bespoke destinations: distinct architecture, proper entrance, interaction.
+  // Locations are centered on intentionally cleared city blocks.
   const landmarks=[
-    ["GUILDE DES CHASSEURS",-56,-46,16],
-    ["HÔPITAL",55,-46,12],
-    ["MARCHÉ",55,54,12],
-    ["CAFÉ DES VOYAGEURS",-55,54,12],
-    ["GARE",-160,6,16],
-    ["ACADÉMIE",145,-95,16],
-    ["CENTRE COMMERCIAL",155,100,16]
+    {id:"guilde",name:"Guilde des Chasseurs",x:-72,z:-72,w:30,d:22,h:16,
+      info:"La Guilde enregistre les Chasseurs et surveille les portails."},
+    {id:"hopital",name:"Hôpital municipal",x:72,z:-72,w:34,d:22,h:13,
+      info:"Un hôpital de la cité, où les blessés des donjons sont pris en charge."},
+    {id:"marche",name:"Marché des Aventuriers",x:72,z:72,w:32,d:22,h:8,
+      info:"Les vendeurs échangent provisions et équipement d'expédition."},
+    {id:"cafe",name:"Café des Voyageurs",x:-72,z:72,w:22,d:19,h:9,
+      info:"Les habitués y parlent de la Tour et des portails."},
+    {id:"gare",name:"Gare centrale",x:-168,z:24,w:34,d:23,h:15,
+      info:"Trains et voyageurs relient la cité à d'autres régions humaines."},
+    {id:"academie",name:"Académie des Chasseurs",x:168,z:-120,w:34,d:23,h:19,
+      info:"Les apprentis étudient les monstres, la magie et les rangs."},
+    {id:"galerie",name:"Galerie commerciale",x:168,z:120,w:34,d:26,h:17,
+      info:"Vitrines, commerces et lieux de rencontre de la ville."}
   ];
-  for(const [name,x,z,height] of landmarks){
-    const blockFront=z-(height>14?10:9);
-    signText(name,x,4.2,blockFront,Math.min(17,8+name.length*.27));
+  const glass=new THREE.MeshStandardMaterial({color:0x79aeb9,metalness:.18,roughness:.2,
+    emissive:0x284959,emissiveIntensity:.13});
+  const lightStone=material(0xc9c9b8), sandstone=material(0xa6a39a);
+  const oldStone=material(0x696b72), brick=material(0xa07871);
+  const guildTrim=material(0xb9a579), steel=material(0x506273,.38);
+  const greenery=material(0x3c7557), wood=material(0x70503d);
+  const warmGlow=new THREE.MeshBasicMaterial({color:0xf8d9a1});
+  const signLight=new THREE.MeshBasicMaterial({color:0xcddfec});
+  // Shadow-free and carefully bounded for mobile, colored in the architecture itself.
+  function frameDoor(l,materialDoor=wood) {
+    const z=l.z-l.d/2-.095;
+    cube(3.2,3.8,.22,materialDoor,l.x,1.9,z);
+    for(const dir of [-1,1])cube(.27,4.2,.36,sandstone,l.x+dir*1.72,2.1,z-.08);
+    cube(4,.3,.38,sandstone,l.x,4.22,z-.08);
+  }
+  function windowStrip(l,rows=2,spacing=3.0,front=true) {
+    const count=Math.floor((l.w-5)/spacing);
+    for(let i=0;i<count;i++){
+      const x=l.x+(i-(count-1)/2)*spacing;
+      if(Math.abs(x-l.x)<2.2)continue;
+      for(let j=0;j<rows;j++){
+        const win=cube(1.38,1.75,.10,glass,x,2.6+j*3.0,l.z-l.d/2-.07);
+        cube(1.52,.12,.19,steel,x,1.7+j*3.0,l.z-l.d/2-.16);
+      }
+    }
+  }
+  const landmarksLights=[];
+  for(const l of landmarks){
+    const blockFront=l.z-l.d/2;
+    const collision={x:l.x,z:l.z,hx:l.w*.5+.35,hz:l.d*.5+.35};
+    // Market has an open frontage; interior stalls are decorative for now.
+    obstacles.push(collision);
+    l.entrance={x:l.x,z:blockFront-4.1};
+    const foundation=material(l.id==="hopital"?0xd4e2e2:
+      l.id==="guilde"?0x767a80:l.id==="cafe"?0xb99c7e:
+      l.id==="gare"?0x9ca5a5:l.id==="academie"?0xc2b39e:
+      l.id==="marche"?0xa89b83:0x93aeb7);
+    cube(l.w+.7,.65,l.d+.7,sandstone,l.x,.325,l.z);
+    const body=cube(l.w,l.h,l.d,foundation,l.x,l.h*.5,l.z);
+    if(l.id==="guilde"){
+      // Stone guildhouse with two watchtowers and a metal insignia.
+      for(const side of [-1,1]){
+        cube(5.2,23,5.5,oldStone,l.x+side*12.7,11.5,l.z-6);
+        cube(6.6,.65,6.6,guildTrim,l.x+side*12.7,23.2,l.z-6);
+        const crenels=3;
+        for(let j=0;j<crenels;j++)cube(1.05,1.05,1.2,oldStone,
+          l.x+side*12.7+(j-1)*1.7,24.1,l.z-8.8);
+        cube(1.05,3,.12,glass,l.x+side*12.7,16.3,l.z-8.8);
+      }
+      cube(l.w+1.1,.8,l.d+1.1,oldStone,l.x,l.h+.3,l.z);
+      cube(l.w*.88,.45,.75,guildTrim,l.x,9.3,blockFront-.4);
+      for(let i=-3;i<=3;i++){
+        const x=l.x+i*3.5;
+        if(Math.abs(i)<1)continue;
+        cube(.72,7.7,.74,oldStone,x,4.0,blockFront-.35);
+      }
+      add(new THREE.TorusGeometry(1.55,.18,8,24),guildTrim,l.x,12.4,blockFront-.55);
+      const jewel=add(new THREE.OctahedronGeometry(.63,0),warmGlow,l.x,12.4,blockFront-.6);
+      jewel.rotation.z=Math.PI*.25;
+    }else if(l.id==="hopital"){
+      // Hospital is instantly identifiable by a glazed entrance and white cross.
+      cube(l.w+1,.75,l.d+1,lightStone,l.x,l.h+.2,l.z);
+      cube(12,l.h+2,1.2,glass,l.x,(l.h+2)*.5,blockFront-1.0);
+      cube(1.1,4.2,.35,warmGlow,l.x,8.5,blockFront-1.7);
+      cube(4.2,1.1,.35,warmGlow,l.x,8.5,blockFront-1.72);
+      for(const side of [-1,1]){
+        cube(8,2,7,lightStone,l.x+side*11,l.h+1,l.z+3);
+      }
+      for(let i=-5;i<=5;i++){
+        if(Math.abs(i)<=2)continue;
+        cube(1.75,2,.17,glass,l.x+i*2.7,4.6,blockFront-.15);
+        cube(1.75,2,.17,glass,l.x+i*2.7,9.0,blockFront-.15);
+      }
+    }else if(l.id==="marche"){
+      cube(l.w+.7,.5,l.d+.7,wood,l.x,l.h+.2,l.z);
+      for(const side of [-1,1])for(let q=0;q<2;q++){
+        const x=l.x+side*11,z=l.z+q*7-3;
+        cube(5.5,1.7,5.2,material([0x866b48,0xb38a5f,0x597d78][(q+side+5)%3]),x,l.h+1.15,z);
+      }
+      for(let i=-2;i<=2;i++){
+        const x=l.x+i*5.7;
+        cube(4.5,1.0,2.5,awningMaterial,x,3.55,blockFront-1.7)
+          .material.color.setHex([0x8c4c48,0x4c7776,0xc0ad77][(i+6)%3]);
+        cube(3.8,.8,1.1,wood,x,1.6,blockFront-2.0);
+      }
+    }else if(l.id==="cafe"){
+      cube(l.w+.8,1.3,l.d+.8,material(0x654b3f),l.x,l.h+.3,l.z);
+      cube(l.w*.94,.55,2.6,material(0x95624b),l.x,3.4,blockFront-1.1);
+      windowStrip(l,1,3.0);
+      for(let i=-2;i<=2;i++){
+        if(i===0)continue;
+        const x=l.x+i*3.4,z=blockFront-3.1;
+        add(new THREE.CylinderGeometry(.8,.8,.11,10),wood,x,1.1,z);
+        add(new THREE.CylinderGeometry(.10,.12,1.25,8),steel,x,.54,z);
+        for(const a of [-1,1])cube(.7,.7,.7,oldStone,x+a*.95,.38,z);
+      }
+      cube(2.5,2,.16,warmGlow,l.x+7,5.6,blockFront-.2);
+    }else if(l.id==="gare"){
+      cube(l.w+1,1.1,l.d+1,oldStone,l.x,l.h+.3,l.z);
+      const clock=add(new THREE.CircleGeometry(1.9,24),
+        new THREE.MeshBasicMaterial({color:0xe6e1d3,side:THREE.DoubleSide}),
+        l.x,11.7,blockFront-.5);
+      const hand1=cube(.10,1.35,.11,steel,l.x,11.9,blockFront-.61);
+      hand1.rotation.z=.55;
+      const hand2=cube(.10,.91,.11,steel,l.x,11.5,blockFront-.63);
+      hand2.rotation.z=-1.05;
+      for(let i=-4;i<=4;i++)if(i!==0){
+        const x=l.x+i*3.25;
+        cube(1.85,4.2,.12,glass,x,3.4,blockFront-.15);
+        cube(1.85,3.3,.12,glass,x,8.1,blockFront-.15);
+      }
+      for(const side of [-1,1]){
+        cube(2,1,16,steel,l.x+side*15,l.h+1.0,l.z);
+      }
+    }else if(l.id==="academie"){
+      cube(l.w+1,.7,l.d+1,guildTrim,l.x,l.h+.27,l.z);
+      for(let i=-4;i<=4;i++){
+        const x=l.x+i*3.5;
+        if(Math.abs(i)<=1)continue;
+        add(new THREE.CylinderGeometry(.55,.65,8.7,9),lightStone,
+          x,4.6,blockFront-1.0);
+        cube(1.5,.4,1.7,guildTrim,x,9.07,blockFront-1.0);
+      }
+      const pediment=add(new THREE.ConeGeometry(8,3.1,3),guildTrim,
+        l.x,l.h+1.7,blockFront);
+      pediment.rotation.y=Math.PI/2;
+      for(const side of [-1,1]){
+        cube(6,5,4,foundation,l.x+side*11,l.h+2.2,l.z+3);
+        cube(6.5,.4,4.5,steel,l.x+side*11,l.h+4.9,l.z+3);
+      }
+    }else if(l.id==="galerie"){
+      // Glass walls and a sweeping entrance canopy distinguish the mall.
+      cube(l.w+1,.9,l.d+1,steel,l.x,l.h+.3,l.z);
+      cube(l.w*.8,10,.3,glass,l.x,7.8,blockFront-.45);
+      for(const side of [-1,1]){
+        cube(2,14,.5,steel,l.x+side*14,7.0,blockFront-.5);
+        cube(8,5,6,glass,l.x+side*9,l.h+1.8,l.z+4);
+      }
+      cube(19,.85,5.2,material(0x5c7781),l.x,5.2,blockFront-2.4);
+      for(let i=-3;i<=3;i++)
+        cube(.25,8,.35,steel,l.x+i*4.3,10,blockFront-.65);
+    }
+    if(l.id!=="marche"&&l.id!=="hopital")frameDoor(l,l.id==="galerie"?glass:wood);
+    if(l.id==="academie"||l.id==="guilde")windowStrip(l,2,3.3);
+    const titles={
+      guilde:"GUILDE DES CHASSEURS",
+      hopital:"HÔPITAL",
+      marche:"MARCHÉ DES AVENTURIERS",
+      cafe:"CAFÉ DES VOYAGEURS",
+      gare:"GARE CENTRALE",
+      academie:"ACADÉMIE",
+      galerie:"GALERIE COMMERCIALE"
+    };
+    signText(titles[l.id],l.x,l.id==="guilde"?8.1:l.id==="hopital"?6.2:5.6,
+      blockFront-1.75,Math.min(l.w-2,21));
+    // Colored location markers in 3D without floating UI panels.
+    const marker=add(new THREE.OctahedronGeometry(.42,0),
+      new THREE.MeshBasicMaterial({color:l.id==="guilde"?0xc1b2f3:0xf0d99b}),l.x,3.2,l.entrance.z);
+    marker.userData.floatSeed=l.x*.18+l.z;
+    landmarksLights.push(marker);
   }
   // Street furniture, lamp posts and road stripes. No point-light per post.
   const posts=[],lamps=[],bollards=[],benches=[],cars=[];
@@ -463,6 +628,14 @@ export function createCityWorld(THREE, scene) {
     }
     return candidate;
   }
+  function nearestLandmark(position,maxDistance=5.6){
+    let chosen=null,best=maxDistance;
+    for(const l of landmarks){
+      const d=Math.hypot(position.x-l.entrance.x,position.z-l.entrance.z);
+      if(d<best){best=d;chosen=l;}
+    }
+    return chosen;
+  }
   const landmarksZones=[
     {name:"Place des Portails",x:0,z:0,r:37},
     {name:"Quartier de la Guilde",x:-55,z:-48,r:36},
@@ -482,6 +655,10 @@ export function createCityWorld(THREE, scene) {
   const props={portal:{x:0,z:-24},forestGate:{x:0,z:-330},center:{x:0,z:0}};
   function update(time,dt,player) {
     if(!group.visible)return;
+    for(const marker of landmarksLights){
+      marker.rotation.y+=dt*.4;
+      marker.position.y=3.25+Math.sin(time*1.3+marker.userData.floatSeed)*.16;
+    }
     sky.position.set(player.position.x,0,player.position.z);
     archAura.material.opacity=.29+Math.sin(time*1.8)*.11;
     emblem.rotation.z=time*.1;
@@ -509,5 +686,5 @@ export function createCityWorld(THREE, scene) {
   }
   function show(visible){group.visible=visible;}
   function stats(){return {width:mapRadius*2,buildings:buildings.length,citizens:citizens.length,roads:roads.length};}
-  return {show,update,canMoveTo,nearestCitizen,districtAt,props,stats};
+  return {show,update,canMoveTo,nearestCitizen,nearestLandmark,districtAt,landmarks,props,stats};
 }
