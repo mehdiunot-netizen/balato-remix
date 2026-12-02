@@ -74,6 +74,102 @@ let carteMondeOuverte=false;
 // Mission urbaine légère, intégrée au décor : pas de menu web supplémentaire.
 let missionGuilde = 0;
 const SAVE_KEY = "rpg-cite-v9";
+
+const CATALOGUE_ARMES=[
+  {id:"baton",nom:"Bâton d'entraînement",prix:6,force:2,bonus:3},
+  {id:"dague",nom:"Dague de fer",prix:13,force:3,bonus:6},
+  {id:"epee",nom:"Épée de voyageur",prix:32,force:6,bonus:12},
+  {id:"espadon",nom:"Espadon de Chasseur",prix:76,force:12,bonus:23}
+];
+function etatCommerceInitial(){return {coupDeMain:false,armes:[],armeEquipee:null};}
+let commerce=etatCommerceInitial();
+function restaurerCommerce(sauvegarde){
+  const valides=CATALOGUE_ARMES.map(x=>x.id);
+  const armes=Array.isArray(sauvegarde?.armes)?
+    [...new Set(sauvegarde.armes.filter(id=>valides.includes(id)))]:[];
+  const armeEquipee=armes.includes(sauvegarde?.armeEquipee)?sauvegarde.armeEquipee:null;
+  commerce={coupDeMain:!!sauvegarde?.coupDeMain,armes,armeEquipee};
+  actualiserArmeVisuelle();
+}
+function equipementActuel(){
+  return CATALOGUE_ARMES.find(x=>x.id===commerce.armeEquipee)||null;
+}
+function actualiserArmeVisuelle(){
+  if(typeof visuelsArme==="undefined")return;
+  const arme=equipementActuel(), baton=arme?.id==="baton";
+  for(const visuel of visuelsArme)visuel.visible=!!arme;
+  if(arme){
+    visuelsArme[1].visible=!baton;
+    visuelsArme[2].visible=!baton;
+    visuelsArme[3].visible=!baton;
+  }
+}
+function ouvrirBoutique(){
+  const force=Math.max(0,etat.statistiques.force||0);
+  const options=[];
+  if(!commerce.coupDeMain){
+    options.push({label:"Aider le marchand à ranger ses caisses (+8 pièces)",action:()=>{
+      commerce.coupDeMain=true;
+      etat.or+=8;
+      sauvegarderProgression();
+      ouvrirBoutique();
+    }});
+  }
+  for(const arme of CATALOGUE_ARMES){
+    const possede=commerce.armes.includes(arme.id);
+    const equipee=commerce.armeEquipee===arme.id;
+    if(!possede){
+      options.push({label:"Acheter "+arme.nom+" · "+arme.prix+" pièces · Force "+arme.force,action:()=>{
+        if(etat.or<arme.prix){
+          message("Il te manque "+(arme.prix-etat.or)+" pièces.",4);
+        }else{
+          etat.or-=arme.prix;
+          commerce.armes.push(arme.id);
+          if(force>=arme.force)commerce.armeEquipee=arme.id;
+          actualiserArmeVisuelle();
+          sauvegarderProgression();
+          message(force>=arme.force?arme.nom+" équipée.":arme.nom+" achetée, mais tu manques de force pour la porter.",5);
+        }
+        ouvrirBoutique();
+      }});
+    }else{
+      if(!equipee){
+        options.push({label:force>=arme.force?"Équiper "+arme.nom:
+          arme.nom+" · Force "+arme.force+" nécessaire",action:()=>{
+          if(force>=arme.force){
+            commerce.armeEquipee=arme.id;
+            actualiserArmeVisuelle();
+            sauvegarderProgression();
+          }else message("Tu dois atteindre "+arme.force+" en Force.",4);
+          ouvrirBoutique();
+        }});
+      }
+      options.push({label:"Vendre "+arme.nom+" · "+Math.floor(arme.prix*.6)+" pièces",action:()=>{
+        etat.or+=Math.floor(arme.prix*.6);
+        commerce.armes=commerce.armes.filter(id=>id!==arme.id);
+        if(commerce.armeEquipee===arme.id)commerce.armeEquipee=null;
+        actualiserArmeVisuelle();
+        sauvegarderProgression();
+        ouvrirBoutique();
+      }});
+    }
+  }
+  if(commerce.armeEquipee){
+    options.push({label:"Ranger l'arme équipée",action:()=>{
+      commerce.armeEquipee=null;
+      actualiserArmeVisuelle();
+      sauvegarderProgression();
+      ouvrirBoutique();
+    }});
+  }
+  options.push({label:"Quitter le marché",action:()=>{}});
+  story.show("MARCHÉ DES AVENTURIERS","MARCHAND D'ARMES",
+    "Pièces : "+etat.or+" · Force : "+force+
+    " · Arme équipée : "+(equipementActuel()?.nom||"aucune")+
+    "\nTout le monde peut acheter, même un enfant. La force requise détermine seulement si tu peux manier l'arme. Une arme équipée est perdue à la mort.",
+    options);
+}
+
 let heureMonde=HEURE_DEPART;
 let dernierePhase="";
 let dernierSauvegarde = 0;
@@ -95,10 +191,21 @@ let messageEffacement = 0;
 let temps = 0;
 const story=createStorySystem({
   onChange:()=>sauvegarderProgression(),
+  onGrandir:()=>{
+    etat.age=20;
+    tailleAge();
+    sauvegarderProgression();
+  },
   onFirstDeath:()=>{
     // First fatal encounter is fixed by the story; subsequent deaths
     // use exactly the same core temporal-return mechanic.
+    const perdue=equipementActuel();
+    if(perdue)commerce.armes=commerce.armes.filter(id=>id!==perdue.id);
+    commerce.armeEquipee=null;
+    commerce.coupDeMain=false;
+    actualiserArmeVisuelle();
     etat=retourTemporel(etat);
+    if(perdue)etat.historique.push("Arme perdue à la mort : "+perdue.nom);
     genererVille();
     sauvegarderProgression();
   }
@@ -140,8 +247,11 @@ const cape=mesh(new THREE.ShapeGeometry(capeForme), new THREE.MeshStandardMateri
 cape.rotation.x=-.07;
 mesh(new THREE.CylinderGeometry(.055,.068,.8,8),cuir,heros,.73,.77,-.32);
 const lame=mesh(new THREE.BoxGeometry(.095,1.06,.045),acier,heros,.76,1.36,-.37);
-mesh(new THREE.ConeGeometry(.14,.27,4),acier,heros,.76,1.97,-.37).rotation.y=Math.PI/4;
-mesh(new THREE.BoxGeometry(.42,.08,.14),bronze,heros,.76,.9,-.37);
+const pointe=mesh(new THREE.ConeGeometry(.14,.27,4),acier,heros,.76,1.97,-.37);
+pointe.rotation.y=Math.PI/4;
+const garde=mesh(new THREE.BoxGeometry(.42,.08,.14),bronze,heros,.76,.9,-.37);
+const visuelsArme=[lame,pointe,garde];
+actualiserArmeVisuelle();
 // Soft contact shadow anchors the character in the terrain without costly
 // realtime shadow maps; the shadow remains on the ground during jumps.
 const ombreImage=document.createElement("canvas");
@@ -242,7 +352,8 @@ async function chargerModelesLibres(){
     ]);
     if(results[0].status==="fulfilled"){
       modeleChevalier=results[0].value;
-      installerModele(heros,modeleChevalier,2.35,true);
+      // Le chevalier d'exemple ne remplace jamais le héros personnalisable.
+      // L'avatar de départ est humain, vêtu normalement et sans arme.
     }
     if(results[1].status==="fulfilled"){
       modeleSquelette=results[1].value;
@@ -471,7 +582,7 @@ function sauvegarderProgression() {
   if(region==="donjon")return; // restart at the last safe outdoor checkpoint
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({
-      version:1,etat,region,missionGuilde,
+      version:1,etat,region,missionGuilde,commerce,
       heureMonde,
       histoire:story.snapshot(),
       position:{x:heros.position.x,z:heros.position.z}
@@ -489,6 +600,9 @@ function restaurerProgression() {
     heureMonde=normaliserHeure(donnees.heureMonde??HEURE_DEPART);
     dernierePhase=phaseDuJour(heureMonde);
     story.restore(donnees.histoire,etat.run);
+    restaurerCommerce(donnees.commerce);
+    if(!donnees.histoire?.enfance&&!story.donnees.prologueTermine&&etat.run===1)
+      etat.age=10;
     missionGuilde=Math.max(0,Math.min(3,Number(donnees.missionGuilde)||0));
     const pos=donnees.position||{x:0,z:20};
     const x=Number.isFinite(pos.x)?pos.x:0;
@@ -715,6 +829,21 @@ function genererDonjon() {
 function interagir() {
   if (panneauOuvert || story.isOpen() || carteMondeOuverte) return;
   if (region === "ville") {
+    if(story.enfanceActive?.()){
+      if(distance(heros.position,city.props.portal)<5.4){
+        story.declencherMagieEnfance();return;
+      }
+      const lieuEnfance=city.nearestLandmark(heros.position,5.6);
+      if(lieuEnfance&&["marche","hopital","guilde"].includes(lieuEnfance.id)&&
+          !story.donnees.enfance.visites.includes(lieuEnfance.id)){
+        story.visiterLieuEnfance(lieuEnfance.id);
+        return;
+      }
+      if(distance(heros.position,city.props.forestGate)<5.7){
+        message("Le monde elfique attendra : explore d'abord ton enfance.",5);
+        return;
+      }
+    }
     if(distance(heros.position,city.props.portal)<5.4) {genererDonjon();return;}
     if(distance(heros.position,city.props.forestGate)<5.7) {genererForet();return;}
     const lieu=city.nearestLandmark(heros.position,5.6);
@@ -732,9 +861,9 @@ function interagir() {
         }else{
           message("Guilde : ton inscription est validée. Les portails attendent les Chasseurs.",5);
         }
-      }else if(lieu.id==="marche"&&missionGuilde===1){
-        missionGuilde=2;
-        message("Marché : tu as rencontré les marchands. Retourne à la Guilde pour recevoir ta prime.",7);
+      }else if(lieu.id==="marche"){
+        if(missionGuilde===1)missionGuilde=2;
+        ouvrirBoutique();
       }else if(lieu.id==="hopital"&&etat.vie<etat.vieMax){
         const soigne=Math.min(30,etat.vieMax-etat.vie);
         etat.vie+=soigne;
@@ -847,7 +976,8 @@ function frapper(special = false) {
   const cout = special ? 24 : 9;
   const rang = etat.competences[selection]?.rang ?? 0;
   const rangAlerte = rang + (etat.alerte ? 1 : 0);
-  const base = special ? (selection === "griffeOmbre" ? 37 : 30) : 18;
+  const base = (special ? (selection === "griffeOmbre" ? 37 : 30) : 18)
+    +(equipementActuel()?.bonus||0);
   const forceEffective=etat.statistiques.force*(etat.multiplicateurStats||1);
   const degats = Math.round((base + rangAlerte * 4 + forceEffective * .8) * degatsEndurance());
   etat.endurance = Math.max(0, etat.endurance - cout);
@@ -894,7 +1024,13 @@ function esquiver() {
 }
 
 function mourir() {
+  const perdue=equipementActuel();
+  if(perdue)commerce.armes=commerce.armes.filter(id=>id!==perdue.id);
+  commerce.armeEquipee=null;
+  commerce.coupDeMain=false;
+  actualiserArmeVisuelle();
   etat = retourTemporel(etat);
+  if(perdue)etat.historique.push("Arme abandonnée à la mort : "+perdue.nom);
   selection = "frappeConcentree";
   missionGuilde = 0;
   genererVille();
@@ -1052,8 +1188,10 @@ function afficherStatut(ouvert) {
   document.querySelector("#identite").textContent =
     "RUN " + etat.run + " · " + etat.age + " ans · Niveau " + etat.niveau;
   document.querySelector("#regle").textContent =
-    etat.alerte ? "ALERTE : toutes les compétences +1 rang." :
-      "En cas d'alerte : toutes les compétences gagnent +1 rang.";
+    (etat.alerte ? "ALERTE : toutes les compétences +1 rang." :
+      "En cas d'alerte : toutes les compétences gagnent +1 rang.")+
+    " Arme équipée : "+(equipementActuel()?.nom||"aucune")+
+    ". Argent : "+etat.or+" pièces.";
 }
 
 // Vue complète de la région : 3,6 km × 3,6 km, indépendante du zoom caméra.
@@ -1600,7 +1738,7 @@ window.addEventListener("resize", () => {
 camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 if(!restaurerProgression()){
-  etat=creerEtat(1,20);
+  etat=creerEtat(1,10);
   genererVille();
   story.debutPremiereVie();
 }
