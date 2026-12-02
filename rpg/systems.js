@@ -70,7 +70,7 @@ export function creerEtat(run = 2, age = 10) {
   return {
     run, age, niveau: 1, xp: 0, or: 0, vie: 100, vieMax: 100,
     endurance: 100, magie: 100, alerte: false,
-    pointsStats:0, multiplicateurStats:1, cyclesAnomalie:0,
+    pointsStats:0, creditsSysteme:0, multiplicateurStats:1, cyclesAnomalie:0,
     statistiques: {
       force: 3, resistance: 2, agilite: 5, endurance: 4,
       intelligence: 8, perception: 6, magie: 1,
@@ -115,6 +115,7 @@ export function verifierAnomalieStatut(etat) {
   etat.niveau=1;
   etat.xp=0;
   etat.pointsStats=0;
+  etat.creditsSysteme=0;
   for(const [id] of STATS)etat.statistiques[id]=0;
   for(const c of competences)c.maitrise=0;
   etat.historique.push("ANOMALIE : seuil impossible. Efficacité des statistiques ×100.");
@@ -150,6 +151,7 @@ export function vaincreEnnemi(etat) {
     etat.xp -= etat.niveau * 80;
     etat.niveau += 1;
     etat.pointsStats=(etat.pointsStats||0)+10;
+    etat.creditsSysteme=(etat.creditsSysteme||0)+10;
     etat.vieMax += 5;
     etat.vie = Math.min(etat.vieMax, etat.vie + 15);
   }
@@ -183,6 +185,41 @@ export function terminerDonjon(etat, hasard = Math.random) {
   }
   etat.historique.push(message);
   return message;
+}
+
+
+// Boutique du Système : monnaie indépendante des pièces des marchands.
+// Les offres sont accessibles dès le déblocage de la fenêtre de statut.
+export const OFFRES_BOUTIQUE_SYSTEME = Object.freeze([
+  {id:"soin",nom:"Soin d'urgence",prix:4,description:"Récupérer jusqu'à 30 PV"},
+  {id:"endurance",nom:"Élan du voyageur",prix:4,description:"Récupérer jusqu'à 35 d'endurance"},
+  {id:"maitrise",nom:"Étude d'une technique",prix:8,description:"+20 maîtrise à la compétence sélectionnée"},
+  {id:"vitalite",nom:"Renforcement vital",prix:20,description:"+10 PV maximum pour cette vie"}
+]);
+
+export function acheterBoutiqueSysteme(etat,id,competenceId="frappeConcentree"){
+  const offre=OFFRES_BOUTIQUE_SYSTEME.find(o=>o.id===id);
+  if(!offre)return {ok:false,texte:"Objet du système introuvable."};
+  if((etat.creditsSysteme||0)<offre.prix)
+    return {ok:false,texte:"Crédits du système insuffisants."};
+  if(id==="soin"){
+    if(etat.vie>=etat.vieMax)return {ok:false,texte:"La vie est déjà au maximum."};
+    etat.vie=Math.min(etat.vieMax,etat.vie+30);
+  }else if(id==="endurance"){
+    if(etat.endurance>=100)return {ok:false,texte:"L'endurance est déjà au maximum."};
+    etat.endurance=Math.min(100,etat.endurance+35);
+  }else if(id==="maitrise"){
+    const technique=etat.competences?.[competenceId];
+    if(!technique)return {ok:false,texte:"Sélectionne une compétence acquise."};
+    if(technique.maitrise>=100)return {ok:false,texte:"Cette maîtrise est déjà à 100."};
+    technique.maitrise=Math.min(100,technique.maitrise+20);
+    // Atteindre 100 de maîtrise ne promeut pas la technique sans exploit.
+  }else if(id==="vitalite"){
+    etat.vieMax+=10;
+    etat.vie=Math.min(etat.vieMax,etat.vie+10);
+  }
+  etat.creditsSysteme-=offre.prix;
+  return {ok:true,texte:offre.nom+" obtenu pour "+offre.prix+" crédits."};
 }
 
 export function retourTemporel(etat) {
