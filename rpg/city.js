@@ -769,11 +769,24 @@ export function createCityWorld(THREE, scene) {
   chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.pole,smallerWheels,120);
   // Parks and distant woods: scenery stretches well beyond the blocks of town.
   const trunks=[],branches=[],crowns=[],grassTufts=[],rocks=[];
-  for(let i=0;i<1650;i++){
-    const x=(seeded(i*13.3)*2-1)*1730,z=(seeded(i*29.7)*2-1)*1730;
+  // Groves cover hills and valleys; highways and village squares stay open.
+  const groves=[
+    {x:-680,z:-600,r:255},{x:650,z:-610,r:250},{x:-770,z:660,r:230},
+    {x:730,z:700,r:240},{x:-1490,z:100,r:190},{x:1440,z:170,r:175},
+    {x:270,z:-1480,r:195},{x:-280,z:1390,r:205},
+    {x:-1280,z:-1360,r:190},{x:1290,z:1330,r:170}
+  ];
+  for(let i=0;i<2900;i++){
+    const wild=i%4===0;
+    const grove=groves[Math.floor(seeded(i*9.23)*groves.length)];
+    const angle=seeded(i*11.74)*Math.PI*2;
+    const groveRadius=Math.sqrt(seeded(i*37.39))*grove.r;
+    const x=wild?(seeded(i*13.3)*2-1)*1730:grove.x+Math.cos(angle)*groveRadius;
+    const z=wild?(seeded(i*29.7)*2-1)*1730:grove.z+Math.sin(angle)*groveRadius;
     const outside=Math.max(Math.abs(x),Math.abs(z))>545;
-    // Keep an irregular tree belt, but parks inside town get designed planting.
-    if(!outside)continue;
+    if(!outside||Math.abs(x)>1745||Math.abs(z)>1745)continue;
+    if(Math.abs(x)<8 || Math.abs(z)<8)continue;
+    if(settlements.some(town=>Math.hypot(x-town.x,z-town.z)<83))continue;
     const radius=2.3+seeded(i*3)*2.7;
     const h=5+seeded(i*13)*6;
     trunks.push({x,y:h*.35,z,sx:.52,sy:h*.74,sz:.52});
@@ -808,7 +821,7 @@ export function createCityWorld(THREE, scene) {
   // de 110 m hors du champ de caméra sont masqués automatiquement.
   chunkedInstances(new THREE.CylinderGeometry(.55,.75,1,6),materials.trunk,trunks,110);
   chunkedInstances(new THREE.CylinderGeometry(.5,.8,1,6),materials.trunk,branches,110);
-  chunkedInstances(new THREE.SphereGeometry(1,10,8),materials.leaves,crowns,110);
+  chunkedInstances(new THREE.SphereGeometry(1,9,7),materials.leaves,crowns,110);
   chunkedInstances(new THREE.DodecahedronGeometry(1,1),materials.stone,rocks,110);
   const grassBlade=new THREE.ConeGeometry(1,1,4);
   instances(grassBlade,materials.grass,grassTufts);
@@ -966,6 +979,10 @@ export function createCityWorld(THREE, scene) {
     }
   }
   function show(visible){group.visible=visible;}
-  function stats(){return {width:mapRadius*2,buildings:buildings.length,citizens:citizens.length,roads:roads.length};}
+  function stats(){return {
+    width:mapRadius*2,urbanWidth:urbanBlocks*block*2,
+    buildings:buildings.length,citizens:citizens.length,
+    roads:roads.length,settlements:settlements.length
+  };}
   return {show,update,canMoveTo,nearestCitizen,nearestLandmark,nearestOutpost,districtAt,landmarks,settlements,props,stats,elevationAt,mapRadius};
 }
