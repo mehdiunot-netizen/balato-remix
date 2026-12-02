@@ -3,6 +3,9 @@ import { createVisualWorld } from "./visuals.js";
 import { createCityWorld } from "./city.js";
 import { createStorySystem } from "./story.js";
 import {
+  HEURE_DEPART, normaliserHeure, avancerHeure, lumiereDuJour, phaseDuJour, afficherHeure
+} from "./atmosphere.js";
+import {
   STATS, COMPETENCES, creerEtat, aCompetence, obtenirRang,
   progresserMaitrise, vaincreEnnemi, terminerDonjon, retourTemporel, attribuerPointStat
 } from "./systems.js";
@@ -18,7 +21,8 @@ renderer.toneMappingExposure = 1.07;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101c29);
 scene.fog = new THREE.FogExp2(0x102730, .028);
-scene.add(new THREE.HemisphereLight(0xa6c8c0, 0x0c1a14, 1.75));
+const lumiereCiel = new THREE.HemisphereLight(0xa6c8c0,0x0c1a14,1.75);
+scene.add(lumiereCiel);
 const soleil = new THREE.DirectionalLight(0xf9d9a8, 2.45);
 soleil.position.set(-7, 15, -12);
 scene.add(soleil);
@@ -70,6 +74,8 @@ let carteMondeOuverte=false;
 // Mission urbaine légère, intégrée au décor : pas de menu web supplémentaire.
 let missionGuilde = 0;
 const SAVE_KEY = "rpg-cite-v9";
+let heureMonde=HEURE_DEPART;
+let dernierePhase="";
 let dernierSauvegarde = 0;
 let ennemis = [];
 let figuresElfiques = null;
@@ -449,6 +455,7 @@ function sauvegarderProgression() {
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({
       version:1,etat,region,missionGuilde,
+      heureMonde,
       histoire:story.snapshot(),
       position:{x:heros.position.x,z:heros.position.z}
     }));
@@ -462,6 +469,8 @@ function restaurerProgression() {
     if(donnees.version!==1||!donnees.etat?.statistiques||!donnees.etat?.competences ||
         !["ville","foret"].includes(donnees.region))return false;
     etat=donnees.etat;
+    heureMonde=normaliserHeure(donnees.heureMonde??HEURE_DEPART);
+    dernierePhase=phaseDuJour(heureMonde);
     story.restore(donnees.histoire,etat.run);
     missionGuilde=Math.max(0,Math.min(3,Number(donnees.missionGuilde)||0));
     const pos=donnees.position||{x:0,z:20};
@@ -477,6 +486,7 @@ function restaurerProgression() {
       genererVille(city.canMoveTo(px,pz)?{x:px,z:pz}:{x:0,z:20});
     }
     recadrerCamera();
+    appliquerAmbiance();
     message("Partie retrouvée · RUN "+etat.run+" · "+etat.or+" pièces",4);
     if(!story.donnees.prologueTermine && etat.run===1)story.debutPremiereVie();
     return true;
@@ -591,7 +601,7 @@ function genererVille(apparition = {x: 0, z: 20}) {
   scene.background.setHex(0x7394a5);
   scene.fog.color.setHex(0x7794a1);
   scene.fog.density = .0032;
-  soleil.position.set(-65,125,-85);
+  appliquerAmbiance();
   portail = creerPortail(city.props.portal.x,city.props.portal.z);
   portailRetour = creerPortail(city.props.forestGate.x,city.props.forestGate.z);
   heros.position.set(apparition.x,city.elevationAt(apparition.x,apparition.z),apparition.z);
@@ -612,6 +622,7 @@ function genererForet() {
   scene.fog.color.setHex(0x102b32);
   scene.fog.density = .0095;
   visuals.rebuild("foret");
+  appliquerAmbiance();
   portail = creerPortail(0, -11);
   portailRetour = creerPortail(12, 12);
   creerRoyaumeElfique();
@@ -669,6 +680,7 @@ function genererDonjon() {
   scene.fog.color.setHex(0x171625);
   scene.fog.density = .017;
   visuals.rebuild("donjon");
+  appliquerAmbiance();
   portail = creerPortail(0, 14, false);
   heros.position.set(0, 0, 9);
   poserHerosAuSol();
@@ -1307,7 +1319,8 @@ function miseAJourInterface() {
   document.querySelector("#endurance").style.width=etat.endurance+"%";
   document.querySelector("#santeTexte").textContent=Math.ceil(etat.vie)+"/"+etat.vieMax;
   document.querySelector("#niveau").textContent="Niv. "+etat.niveau;
-  document.querySelector("#run").textContent="RUN "+etat.run+" · "+etat.age+" ans";
+  document.querySelector("#run").textContent=
+    "RUN "+etat.run+" · "+etat.age+" ans · "+afficherHeure(heureMonde);
   document.querySelector("#zone").textContent=region==="ville"?city.districtAt(heros.position):
     region==="foret"?"Forêt ancienne":"Donjon E";
   document.querySelector("#rang").textContent=obtenirRang(etat,selection);
@@ -1419,6 +1432,31 @@ function actualiser(dt) {
   if (etat.vie <= 0) mourir();
 }
 
+// Éclairage de la scène, calculé localement : aucun serveur ni météo externe.
+function appliquerAmbiance() {
+  if(region==="donjon"){
+    soleil.intensity=.22;
+    lumiereCiel.intensity=.62;
+    renderer.toneMappingExposure=.92;
+    return;
+  }
+  const light=lumiereDuJour(heureMonde);
+  const dark=1-light;
+  const hour=heureMonde/60;
+  const theta=(hour-6)/24*Math.PI*2;
+  soleil.position.set(145*Math.cos(theta),160*Math.sin(theta),-92);
+  soleil.intensity=.1+2.45*light;
+  soleil.color.setRGB(1,.72+.26*light,.59+.37*light);
+  lumiereCiel.intensity=.37+1.53*light;
+  lumiereCiel.color.setRGB(.37+.31*light,.51+.29*light,.64+.16*light);
+  lumiereCiel.groundColor.setRGB(.065+.025*light,.11+.045*light,.12+.07*light);
+  renderer.toneMappingExposure=.84+.26*light;
+  const fog=region==="ville"?0x7999ab:0x244b44;
+  const darkness=region==="ville"?0x0a1725:0x091b1a;
+  scene.fog.color.setHex(fog).lerp(new THREE.Color(darkness),dark*.79);
+  scene.fog.density=region==="ville"?.0032+dark*.0018:.0095+dark*.0041;
+  scene.background.copy(scene.fog.color);
+}
 function afficher(dt) {
   coeurPorte.visible=story.artefact==="héros";
   if(figuresElfiques){
@@ -1435,8 +1473,9 @@ function afficher(dt) {
       if(marker){marker.position.y=3.27+Math.sin(temps*1.6+elf.position.x)*.14;marker.rotation.y+=dt*.4;}
     }
   }
-  if(region==="ville")city.update(temps,dt,heros);
-  else visuals.update(temps,dt,heros);
+  const light=lumiereDuJour(heureMonde);
+  if(region==="ville")city.update(temps,dt,heros,light);
+  else visuals.update(temps,dt,heros,light);
   if(animationHero)animationHero.update(dt);
   for(const e of ennemis)if(e.animation?.mixer)e.animation.mixer.update(dt);
   const hauteur = CAMERA_HAUTEUR - 2.2;
@@ -1463,6 +1502,19 @@ function boucle() {
   requestAnimationFrame(boucle);
   const dt = Math.min(horloge.getDelta(), .045);
   temps += dt;
+  if(!story.isOpen()&&!panneauOuvert&&!carteMondeOuverte){
+    heureMonde=avancerHeure(heureMonde,dt);
+    const phase=phaseDuJour(heureMonde);
+    if(dernierePhase!==phase){
+      if(dernierePhase&&temps>5&&region!=="donjon"){
+        const ambiance={aube:"Le jour se lève.",jour:"Le matin éclaire les rues.",
+          crépuscule:"Le soleil descend à l'horizon.",nuit:"La nuit tombe sur le royaume."};
+        message(ambiance[phase],3);
+      }
+      dernierePhase=phase;
+    }
+  }
+  appliquerAmbiance();
   actualiser(dt);
   afficher(dt);
   if (temps > messageEffacement) document.querySelector("#notification").classList.remove("visible");
