@@ -54,3 +54,16 @@ La branche `chatgpt/rpg-jeu-immersif` supprime du champ de vision les textes per
 Le prototype utilise maintenant des **modèles 3D GLB de personnages** à la place des avatars géométriques de secours : `Knight.glb` pour le joueur et `Skeleton_Minion.glb` pour les Ombres. Les modèles viennent de **KayKit Adventurers / KayKit Skeletons**, par Kay Lousberg, sous licence **CC0 1.0**, avec provenance vérifiable dans [PROVENANCE.md](https://github.com/euuuuuuan/hollowmere-public/blob/main/public/models/char/PROVENANCE.md). Ils sont chargés à la demande par le navigateur ; l'ancienne silhouette simplifiée reste une solution de repli quand la connexion ou les téléchargements d'assets échouent.
 
 **Important :** ce prototype continue à fonctionner dans Safari avec Three.js et à charger les modèles depuis un CDN public. « Ne plus ressembler à un site » signifie supprimer l'habillage web de l'interface, pas rendre le projet entièrement hors-ligne. Pour un vrai jeu natif iOS, il faudrait changer ensuite de moteur et de chaîne de distribution. Ce build est encore un prototype stylisé, pas une production 3D réaliste.
+
+## V6 — Monde humain explorable (prototype)
+
+- **Le même lien public** : `https://mehdiunot-netizen.github.io/balato-remix/rpg/jouer.html`, maintenu via la branche `codex/contre-pli-ios`.
+- **Ville principale** : environ **900 × 900 unités de jeu** (par convention : 1 unité ≈ 1 m), quartiers central, commerçant, résidentiel, aisé, ancien et industriel, routes, passage piéton, place centrale, fontaine, gare, académie, marché, Guilde et hôpital.
+- **32 PNJ** d'ambiance avec prénom, rôle, déplacement simple sur trottoir et dialogues en s'approchant puis en appuyant sur l'action contextuelle.
+- **Mini-carte** circulaire pour s'orienter et repérer le portail de donjon et l'entrée vers la forêt.
+- **Voyages** : ville ↔ forêt, ville → donjon E → ville, forêt → donjon E → forêt.
+- **Découpage des univers** : la ville moderne correspond au monde humain ; la forêt mystérieuse et Vaelthar appartiennent à l'univers fantasy elfique (la forêt actuelle n'est qu'un décor transitoire et **ne représente pas encore le royaume elfique complet**).
+- **Commandes** : joystick tactile, action contextuelle, attaque, compétence, esquive, saut ; marche rapide dès que le joystick est poussé loin du centre en ville.
+- **Performance visée** : sols et façades groupés en maillages instanciés, lumières limitées ; pas encore de mesures sur iPhone 11 réel.
+- **Direction artistique souhaitée** : conserver les références visuelles cinématiques déjà évoquées avec l'utilisateur, sans prétendre que les textures procédurales actuelles atteignent cette qualité. Le prototype de ville reste visuellement simple, et les commerces, hôpital, gare et académie ne possèdent pas encore d'intérieurs, d'interactions métiers ou de systèmes de missions.
+- **Limite majeure** : malgré l'apparence d'un jeu, cette version se joue via Safari et charge toujours Three.js depuis un CDN : la connexion est nécessaire au chargement initial. Il n'y a **pas** d'application iOS native.
