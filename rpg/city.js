@@ -1,4 +1,4 @@
-/* Monde humain : ville contemporaine explorable (environ 900 × 900 unités).
+/* Monde humain : ville contemporaine explorable (~3,6 × 3,6 km).
  * Décors instanciés pour iPhone, PNJ ambulants, routes, commerces et banlieues.
  * Aucune donnée réseau ni ressource 3D externe requise ici.
  */
@@ -275,8 +275,8 @@ export function createCityWorld(THREE, scene) {
   }
   terrainStrips(roads,materials.road,-.035);
   terrainStrips(pavements,materials.sidewalk,.025);
-  instances(new THREE.BoxGeometry(1,1,1),materials.roadMark,crossings);
-  instances(new THREE.BoxGeometry(1,1,1),materials.roadMark,markings);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.roadMark,crossings,130);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.roadMark,markings,130);
   // Deterministic city blocks, with four different architectural neighborhoods.
   const buildings=[],foundations=[],roofs=[],windowInstances=[],windowGlow=[],balconies=[],doors=[];
   const windowSills=[],windowLintels=[],windowSides=[],shutters=[],shopColumns=[],shopSigns=[];
@@ -508,24 +508,24 @@ export function createCityWorld(THREE, scene) {
     g.computeVertexNormals();
     return g;
   }
-  instances(gableGeometry(),materials.base,pitchedRoofs);
-  instances(new THREE.BoxGeometry(1,1,1),materials.base,cornices);
-  instances(new THREE.BoxGeometry(1,1,1),awningMaterial,awning);
-  instances(new THREE.BoxGeometry(1,1,1),windowFront,shopWindows);
-  instances(new THREE.BoxGeometry(1,1,1),copper,chimneys);
-  instances(new THREE.CylinderGeometry(.5,.5,1,8),materials.pole,roofTanks);
-  instances(new THREE.BoxGeometry(1,1,1),materials.concrete,roofUnits);
-  instances(new THREE.BoxGeometry(1,1,1),materials.base,wallPanels);
-  instances(new THREE.BoxGeometry(1,1,1),materials.park,ivy);
-  instances(new THREE.BoxGeometry(1,1,1),materials.stone,fence);
+  chunkedInstances(gableGeometry(),materials.base,pitchedRoofs,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.base,cornices,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),awningMaterial,awning,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),windowFront,shopWindows,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),copper,chimneys,120);
+  chunkedInstances(new THREE.CylinderGeometry(.5,.5,1,8),materials.pole,roofTanks,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.concrete,roofUnits,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.base,wallPanels,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.park,ivy,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.stone,fence,120);
   chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.stone,foundations,120);
   chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.walls,buildings,120);
   chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.base,roofs,120);
   const windowPlane=new THREE.PlaneGeometry(1,1);
   chunkedInstances(windowPlane,materials.windows,windowInstances);
   chunkedInstances(windowPlane,materials.litWindows,windowGlow);
-  instances(new THREE.BoxGeometry(1,1,1),materials.concrete,balconies);
-  instances(new THREE.BoxGeometry(1,1,1),materials.base,doors);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.concrete,balconies,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.base,doors,120);
   const windowTrim=material(0xb7c0bd), storefront=material(0x4d565b);
   chunkedInstances(new THREE.BoxGeometry(1,1,1),windowTrim,windowSills);
   chunkedInstances(new THREE.BoxGeometry(1,1,1),windowTrim,windowLintels);
@@ -738,6 +738,7 @@ export function createCityWorld(THREE, scene) {
     const marker=add(new THREE.OctahedronGeometry(.42,0),
       new THREE.MeshBasicMaterial({color:l.id==="guilde"?0xc1b2f3:0xf0d99b}),l.x,3.2,l.entrance.z);
     marker.userData.floatSeed=l.x*.18+l.z;
+    marker.userData.baseY=marker.position.y;
     landmarksLights.push(marker);
   }
   // Repères 3D visibles au cœur des villages et utilisables en exploration.
@@ -777,6 +778,33 @@ export function createCityWorld(THREE, scene) {
   for(const c of cars)for(const side of [-1,1])for(const zSide of [-1,1])
     smallerWheels.push({x:c.x+side*1.14,y:.32,z:c.z+zSide*1.23,sx:.26,sy:.36,sz:.38});
   chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.pole,smallerWheels,120);
+  // Only four nearby street lamps are real lights. Thousands of fixtures
+  // are emissive meshes, so the iPhone GPU has a strict lighting budget.
+  const lampLights=Array.from({length:4},()=>{
+    const light=new THREE.PointLight(0xffc98b,0,16,2);
+    group.add(light);return light;
+  });
+  let lastLampCheck=-1;
+  function ajusterLampes(time,player,dark){
+    if(dark<.12){for(const light of lampLights)light.intensity=0;return;}
+    if(lastLampCheck>=0&&time-lastLampCheck<.32)return;
+    lastLampCheck=time;
+    const px=player.position.x,pz=player.position.z;
+    const nearest=[];
+    for(const p of posts){
+      const sq=(p.x-px)**2+(p.z-pz)**2;
+      if(sq>900)continue;
+      let index=nearest.findIndex(other=>sq<other.sq);
+      if(index<0)index=nearest.length;
+      nearest.splice(index,0,{p,sq});
+      if(nearest.length>lampLights.length)nearest.pop();
+    }
+    for(let i=0;i<lampLights.length;i++){
+      const light=lampLights[i],p=nearest[i]?.p;
+      light.intensity=p?1.95*dark:0;
+      if(p)light.position.set(p.x,elevationAt(p.x,p.z)+6.5,p.z);
+    }
+  }
   // Parks and distant woods: scenery stretches well beyond the blocks of town.
   const trunks=[],branches=[],crowns=[],grassTufts=[],rocks=[];
   // Groves cover hills and valleys; highways and village squares stay open.
@@ -890,7 +918,7 @@ export function createCityWorld(THREE, scene) {
       arm.rotation.z=side*.16;
     }
     group.add(npc);
-    citizens.push({group:npc,name:names[i],role:roles[i%roles.length],dialogue:dialogues[i%dialogues.length],
+    citizens.push({group:npc,name:names[i%names.length],role:roles[i%roles.length],dialogue:dialogues[i%dialogues.length],
       line,alongX,sign:i%3===0?-1:1,speed:.7+seeded(i)*.78,legs,phase:i*3.1});
   }
   // Atmosphere sky follows the player; a sunlit blue-grey horizon.
@@ -898,7 +926,7 @@ export function createCityWorld(THREE, scene) {
   const sky=new THREE.Mesh(new THREE.SphereGeometry(230,28,18),new THREE.ShaderMaterial({
     uniforms:skyUniforms,
     vertexShader:"varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader:"precision mediump float;varying vec3 v;uniform float night;void main(){float h=normalize(v).y;vec3 sky=mix(vec3(.30,.46,.54),vec3(.07,.20,.31),smoothstep(-.05,.8,h));sky+=exp(-pow((h-.06)*9.,2.))*vec3(.13,.10,.045);gl_FragColor=vec4(sky,1.);}",
+    fragmentShader:"precision mediump float;varying vec3 v;uniform float night;void main(){float h=normalize(v).y;vec3 daySky=mix(vec3(.35,.52,.57),vec3(.085,.24,.40),smoothstep(-.10,.75,h));vec3 nightSky=mix(vec3(.075,.105,.15),vec3(.008,.025,.060),smoothstep(-.08,.75,h));float dusk=sin(3.14159*night);vec3 sky=mix(daySky,nightSky,night);sky+=exp(-pow((h-.04)*7.,2.))*vec3(.18,.085,.04)*dusk;float star=step(.9988,fract(sin(dot(normalize(v).xz,vec2(437.2,197.4)))*43758.5453));sky+=star*vec3(.22,.25,.30)*smoothstep(.72,1.,night)*step(.15,h);gl_FragColor=vec4(sky,1.);}",
     side:THREE.BackSide,depthWrite:false,fog:false
   }));
   sky.renderOrder=-10;group.add(sky);
@@ -916,6 +944,7 @@ export function createCityWorld(THREE, scene) {
   function nearestCitizen(position,maxDistance=3.0) {
     let candidate=null,best=maxDistance;
     for(const c of citizens){
+      if(!c.group.visible)continue;
       const dist=Math.hypot(c.group.position.x-position.x,c.group.position.z-position.z);
       if(dist<best){best=dist;candidate=c;}
     }
@@ -955,8 +984,14 @@ export function createCityWorld(THREE, scene) {
     return Math.max(Math.abs(position.x),Math.abs(position.z))>550?"Campagnes, forêts et montagnes":"Faubourgs de la cité";
   }
   const props={portal:{x:0,z:-24},forestGate:{x:0,z:-1350},center:{x:0,z:0}};
-  function update(time,dt,player) {
+  function update(time,dt,player,daylight=1) {
     if(!group.visible)return;
+    const dark=Math.max(0,Math.min(1,1-daylight));
+    skyUniforms.night.value=dark;
+    materials.litWindows.color.setRGB(.22+.77*dark,.18+.57*dark,.15+.30*dark);
+    materials.led.color.setRGB(.22+.77*dark,.24+.65*dark,.29+.49*dark);
+    blue.intensity=.55+2.35*dark;
+    ajusterLampes(time,player,dark);
     if(lastVisibilityCheck<0||time-lastVisibilityCheck>.42){
       lastVisibilityCheck=time;
       const x=player.position.x,z=player.position.z;
@@ -970,19 +1005,25 @@ export function createCityWorld(THREE, scene) {
     }
     for(const marker of landmarksLights){
       marker.rotation.y+=dt*.4;
-      marker.position.y=3.25+Math.sin(time*1.3+marker.userData.floatSeed)*.16;
+      marker.position.y=marker.userData.baseY+
+        Math.sin(time*1.3+marker.userData.floatSeed)*.16;
     }
     for(const marker of outpostMarkers)marker.rotation.y+=dt*.22;
     sky.position.set(player.position.x,player.position.y,player.position.z);
     archAura.material.opacity=.29+Math.sin(time*1.8)*.11;
     emblem.rotation.z=time*.1;
     // Citizens follow the public sidewalk on a square network.
-    for(const c of citizens){
-      const n=c.group;
+    for(let ci=0;ci<citizens.length;ci++){
+      const c=citizens[ci],n=c.group;
+      // Guards and night workers still walk; most residents sleep after dark.
+      const workingAtNight=c.role==="Garde municipal"||
+        (ci%7===0||ci%9===0);
+      n.visible=daylight>.14||workingAtNight;
+      if(!n.visible)continue;
       const near=Math.abs(n.position.x-player.position.x)<105 &&
         Math.abs(n.position.z-player.position.z)<105;
       if(!near)continue;
-      const step=dt*c.speed*c.sign;
+      const step=dt*c.speed*c.sign*(daylight<.15?.65:1);
       if(c.alongX){
         n.position.x+=step;
         if(Math.abs(n.position.x)>455)c.sign*=-1;
