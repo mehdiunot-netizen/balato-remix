@@ -1,7 +1,8 @@
 /* Horloge et éclairage du monde — fonctions pures testables hors navigateur. */
 export const DUREE_JOUR_MINUTES = 1440;
 export const MINUTES_JEU_PAR_SECONDE = 1.0; // 24 minutes réelles pour une journée
-export const HEURE_DEPART = 9 * 60;
+// The adventure starts in late afternoon, close to the prologue's first night.
+export const HEURE_DEPART = 17 * 60 + 30;
 
 export function normaliserHeure(minutes) {
   if(!Number.isFinite(minutes))return HEURE_DEPART;
