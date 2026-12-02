@@ -94,6 +94,15 @@ export function obtenirRang(etat, id) {
   return competence ? nomRang(rangEffectif(competence.rang, etat.alerte)) : "Verrouillé";
 }
 
+// La même réserve de points sert aux statistiques et aux compétences.
+export function attribuerPointCompetence(etat,id){
+  const entree=etat.competences?.[id];
+  if(!entree||!(etat.pointsStats>0))return false;
+  entree.rang+=1;
+  etat.pointsStats-=1;
+  return true;
+}
+
 export function attribuerPointStat(etat,id) {
   if(!STATS.some(([code])=>code===id)||!(etat.pointsStats>0)||(etat.statistiques[id]||0)>=100)return false;
   etat.statistiques[id]=Math.min(100,(etat.statistiques[id]||0)+1);
@@ -147,11 +156,14 @@ export function vaincreEnnemi(etat) {
   etat.victoires += 1;
   etat.xp += 20;
   etat.or += 3;
+  // Crédit du Système buggé : 100 unités pour CHAQUE créature abattue.
+  // Ce compte n'intervient jamais dans les échanges des marchands.
+  etat.creditsSysteme=(etat.creditsSysteme||0)+100;
   while (etat.xp >= etat.niveau * 80) {
     etat.xp -= etat.niveau * 80;
     etat.niveau += 1;
-    etat.pointsStats=(etat.pointsStats||0)+10;
-    etat.creditsSysteme=(etat.creditsSysteme||0)+10;
+    // Un seul point libre à répartir par niveau, soit stat, soit rang.
+    etat.pointsStats=(etat.pointsStats||0)+1;
     etat.vieMax += 5;
     etat.vie = Math.min(etat.vieMax, etat.vie + 15);
   }
@@ -191,35 +203,25 @@ export function terminerDonjon(etat, hasard = Math.random) {
 // Boutique du Système : monnaie indépendante des pièces des marchands.
 // Les offres sont accessibles dès le déblocage de la fenêtre de statut.
 export const OFFRES_BOUTIQUE_SYSTEME = Object.freeze([
-  {id:"soin",nom:"Soin d'urgence",prix:4,description:"Récupérer jusqu'à 30 PV"},
-  {id:"endurance",nom:"Élan du voyageur",prix:4,description:"Récupérer jusqu'à 35 d'endurance"},
-  {id:"maitrise",nom:"Étude d'une technique",prix:8,description:"+20 maîtrise à la compétence sélectionnée"},
-  {id:"vitalite",nom:"Renforcement vital",prix:20,description:"+10 PV maximum pour cette vie"}
+  {id:"pasVif",nom:"Pas vif du messager",competence:"pasVif",prix:100,description:"Reproduire la technique d'esquive d'un messager"},
+  {id:"analyse",nom:"Analyse de l'enquêtrice",competence:"analyse",prix:100,description:"Acquérir les méthodes d'observation d'une enquêtrice"},
+  {id:"voileProtecteur",nom:"Voile de l'érudite",competence:"voileProtecteur",prix:200,description:"Apprendre une protection d'arcaniste"},
+  {id:"lectureTactique",nom:"Lecture du vétéran",competence:"lectureTactique",prix:100,description:"Observer les tactiques d'un Chasseur confirmé"},
+  {id:"projectileArcanique",nom:"Projectile de la mage",competence:"projectileArcanique",prix:200,description:"Manier une technique offensive magique"}
 ]);
 
-export function acheterBoutiqueSysteme(etat,id,competenceId="frappeConcentree"){
+export function acheterBoutiqueSysteme(etat,id){
   const offre=OFFRES_BOUTIQUE_SYSTEME.find(o=>o.id===id);
-  if(!offre)return {ok:false,texte:"Objet du système introuvable."};
+  if(!offre)return {ok:false,texte:"Technique du Système introuvable."};
+  if(etat.competences?.[offre.competence])
+    return {ok:false,texte:"Tu connais déjà cette compétence."};
   if((etat.creditsSysteme||0)<offre.prix)
-    return {ok:false,texte:"Crédits du système insuffisants."};
-  if(id==="soin"){
-    if(etat.vie>=etat.vieMax)return {ok:false,texte:"La vie est déjà au maximum."};
-    etat.vie=Math.min(etat.vieMax,etat.vie+30);
-  }else if(id==="endurance"){
-    if(etat.endurance>=100)return {ok:false,texte:"L'endurance est déjà au maximum."};
-    etat.endurance=Math.min(100,etat.endurance+35);
-  }else if(id==="maitrise"){
-    const technique=etat.competences?.[competenceId];
-    if(!technique)return {ok:false,texte:"Sélectionne une compétence acquise."};
-    if(technique.maitrise>=100)return {ok:false,texte:"Cette maîtrise est déjà à 100."};
-    technique.maitrise=Math.min(100,technique.maitrise+20);
-    // Atteindre 100 de maîtrise ne promeut pas la technique sans exploit.
-  }else if(id==="vitalite"){
-    etat.vieMax+=10;
-    etat.vie=Math.min(etat.vieMax,etat.vie+10);
-  }
+    return {ok:false,texte:"Crédits du Système insuffisants."};
+  etat.competences??={};
+  etat.competences[offre.competence]={rang:0,maitrise:0};
   etat.creditsSysteme-=offre.prix;
-  return {ok:true,texte:offre.nom+" obtenu pour "+offre.prix+" crédits."};
+  etat.historique?.push("SYSTÈME BUGGÉ : "+offre.nom+" acquise.");
+  return {ok:true,texte:offre.nom+" acquise pour "+offre.prix+" crédits."};
 }
 
 export function retourTemporel(etat) {
