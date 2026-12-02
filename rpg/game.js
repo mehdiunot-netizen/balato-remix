@@ -984,6 +984,137 @@ function afficherStatut(ouvert) {
       "En cas d'alerte : toutes les compétences gagnent +1 rang.";
 }
 
+// Vue complète de la région : 3,6 km × 3,6 km, indépendante du zoom caméra.
+const carteBouton=document.createElement("button");
+carteBouton.id="ouvrirGrandeCarte";
+carteBouton.type="button";
+carteBouton.textContent="▧";
+carteBouton.title="Carte de la région";
+carteBouton.setAttribute("aria-label","Ouvrir la carte du monde");
+document.querySelector("#hud .identite").appendChild(carteBouton);
+const carteEcran=document.createElement("section");
+carteEcran.id="carteGlobale";
+carteEcran.hidden=true;
+carteEcran.setAttribute("aria-label","Carte complète du monde humain");
+carteEcran.innerHTML='<div class="carteCadre"><header class="carteEntete"><div><strong>RÉGION HUMAINE</strong><small>MONDE OUVERT · 3,6 × 3,6 km</small></div><button id="fermerGrandeCarte" aria-label="Fermer la carte">✕</button></header><canvas id="carteGlobaleCanvas" width="560" height="560"></canvas><p id="carteLegende">La cité centrale, les routes et cinq bourgs sont accessibles à pied.</p></div>';
+document.body.appendChild(carteEcran);
+let destinationCarte=null;
+function cartePoint(x,z){
+  const r=city.mapRadius;
+  return {x:280+x/r*247,y:280+z/r*247};
+}
+function dessinerGrandeCarte(){
+  const c=carteEcran.querySelector("#carteGlobaleCanvas").getContext("2d");
+  c.clearRect(0,0,560,560);
+  c.fillStyle="#364f47";c.fillRect(0,0,560,560);
+  const relief=c.createLinearGradient(0,0,560,560);
+  relief.addColorStop(0,"#506c55");relief.addColorStop(.5,"#44634e");
+  relief.addColorStop(1,"#747b63");
+  c.fillStyle=relief;c.fillRect(0,0,560,560);
+  // Woodland belts and hills.
+  const woods=[[-890,1160,280],[-1280,-1340,220],[1210,-1120,310],[960,1370,300],
+    [0,-1330,200],[-650,650,155],[740,600,175],[1420,450,225]];
+  for(const [x,z,r] of woods){
+    const p=cartePoint(x,z);
+    c.fillStyle="#294d3f";c.beginPath();c.arc(p.x,p.y,r/1800*247,0,6.283);c.fill();
+    c.strokeStyle="#719075";c.lineWidth=1.6;c.stroke();
+  }
+  const cit=cartePoint(-480,-480),cit2=cartePoint(480,480);
+  c.fillStyle="#929388";c.fillRect(cit.x,cit.y,cit2.x-cit.x,cit2.y-cit.y);
+  c.strokeStyle="#d6c3a0";c.lineWidth=1.5;c.strokeRect(cit.x,cit.y,cit2.x-cit.x,cit2.y-cit.y);
+  // Cross-country national highways.
+  c.strokeStyle="#d4c8a9";c.lineWidth=3.1;c.lineCap="round";
+  function route(pts){
+    c.beginPath();pts.forEach(([x,z],i)=>{
+      const p=cartePoint(x,z);
+      if(i===0)c.moveTo(p.x,p.y);else c.lineTo(p.x,p.y);
+    });c.stroke();
+  }
+  route([[-1720,0],[1720,0]]);
+  route([[0,-1720],[0,1720]]);
+  for(const town of city.settlements){
+    route([[town.x,0],[town.x,town.z]]);
+    const p=cartePoint(town.x,town.z);
+    c.fillStyle="#c8b99a";c.fillRect(p.x-5,p.y-4,10,8);
+    c.strokeStyle="#102d2c";c.strokeRect(p.x-5,p.y-4,10,8);
+  }
+  // Old city street plan.
+  c.strokeStyle="#6a746f";c.lineWidth=1;
+  for(let n=-10;n<=10;n++){
+    route([[n*48,-480],[n*48,480]]);
+    route([[-480,n*48],[480,n*48]]);
+  }
+  // Names and portals are far easier to locate than on a 90m radar.
+  const font="bold 12px system-ui";c.font=font;c.textAlign="center";
+  function label(name,x,z,color="#f7e8cb",offset=13){
+    const p=cartePoint(x,z);
+    c.fillStyle="rgba(13,28,33,.82)";
+    const width=Math.min(170,c.measureText(name).width+14);
+    c.fillRect(p.x-width/2,p.y+offset-12,width,17);
+    c.fillStyle=color;c.fillText(name,p.x,p.y+offset);
+  }
+  label("CITÉ DES PORTAILS",0,0,"#f8e5bc",-20);
+  for(const town of city.settlements)label(town.name,town.x,town.z,"#f3d9b2",20);
+  for(const l of city.landmarks){
+    const p=cartePoint(l.x,l.z);
+    c.fillStyle="#ebc47e";c.beginPath();c.arc(p.x,p.y,2.4,0,6.283);c.fill();
+  }
+  for(const portal of [
+    {...city.props.portal,color:"#ae91fa"},
+    {...city.props.forestGate,color:"#70e5b4"}
+  ]){
+    const p=cartePoint(portal.x,portal.z);
+    c.strokeStyle=portal.color;c.lineWidth=3;c.beginPath();c.arc(p.x,p.y,5,0,6.283);c.stroke();
+  }
+  const me=cartePoint(heros.position.x,heros.position.z);
+  c.fillStyle="#fff6d0";c.strokeStyle="#233f41";c.lineWidth=2;
+  c.beginPath();c.arc(me.x,me.y,7,0,6.283);c.fill();c.stroke();
+  if(destinationCarte){
+    const p=cartePoint(destinationCarte.x,destinationCarte.z);
+    c.strokeStyle="#fae39d";c.lineWidth=2.5;
+    c.beginPath();c.arc(p.x,p.y,10,0,6.283);c.stroke();
+    c.beginPath();c.moveTo(me.x,me.y);c.lineTo(p.x,p.y);
+    c.setLineDash([6,6]);c.stroke();c.setLineDash([]);
+    const km=Math.hypot(destinationCarte.x-heros.position.x,
+      destinationCarte.z-heros.position.z)/1000;
+    carteEcran.querySelector("#carteLegende").textContent=
+      "Objectif : "+destinationCarte.name+" · "+km.toFixed(2)+" km · à rejoindre à pied";
+  }
+}
+function changerCarte(){
+  if(region!=="ville"||story.isOpen()||panneauOuvert)return;
+  carteMondeOuverte=!carteMondeOuverte;
+  carteEcran.hidden=!carteMondeOuverte;
+  if(carteMondeOuverte)dessinerGrandeCarte();
+}
+carteBouton.addEventListener("click",changerCarte);
+carteEcran.querySelector("#fermerGrandeCarte").addEventListener("click",changerCarte);
+carteEcran.querySelector("#carteGlobaleCanvas").addEventListener("pointerdown",e=>{
+  const c=e.currentTarget,rect=c.getBoundingClientRect();
+  const x=(e.clientX-rect.left)*560/rect.width;
+  const y=(e.clientY-rect.top)*560/rect.height;
+  const choices=[
+    ...city.settlements.map(t=>({...t})),
+    ...city.landmarks.map(l=>({name:l.name,x:l.x,z:l.z})),
+    {name:"Passage vers la forêt elfique",...city.props.forestGate},
+    {name:"Portail de la cité",...city.props.portal}
+  ];
+  let best=19,chosen=null;
+  for(const t of choices){
+    const p=cartePoint(t.x,t.z);
+    const d=Math.hypot(x-p.x,y-p.y);
+    if(d<best){best=d;chosen=t;}
+  }
+  if(chosen){
+    destinationCarte=chosen;
+    dessinerGrandeCarte();
+  }
+});
+window.addEventListener("keydown",e=>{
+  if(e.code==="KeyM"&&!e.repeat){e.preventDefault();changerCarte();}
+  else if(e.code==="Escape"&&carteMondeOuverte){e.preventDefault();changerCarte();}
+});
+
 const carteCanvas=document.querySelector("#miniCarte");
 const carteCtx=carteCanvas.getContext("2d");
 function dessinerMiniCarte() {
@@ -991,7 +1122,10 @@ function dessinerMiniCarte() {
   cadre.hidden=region!=="ville";
   if(region!=="ville")return;
   const c=carteCtx,C=160,half=C/2,range=90,scale=C/(range*2);
-  document.querySelector("#nomQuartier").textContent=city.districtAt(heros.position);
+  const endroit=city.districtAt(heros.position);
+  document.querySelector("#nomQuartier").textContent=destinationCarte?
+    endroit+" · "+Math.round(Math.hypot(destinationCarte.x-heros.position.x,
+      destinationCarte.z-heros.position.z))+" m":endroit;
   c.clearRect(0,0,C,C);
   c.save();
   c.beginPath();c.arc(half,half,78,0,Math.PI*2);c.clip();
