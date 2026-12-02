@@ -1,4 +1,5 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js";
+import { createVisualWorld } from "./visuals.js";
 import {
   STATS, COMPETENCES, creerEtat, aCompetence, obtenirRang,
   progresserMaitrise, vaincreEnnemi, terminerDonjon, retourTemporel
@@ -10,20 +11,21 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.23;
+renderer.toneMappingExposure = 1.07;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101c29);
 scene.fog = new THREE.FogExp2(0x102730, .028);
-scene.add(new THREE.HemisphereLight(0xb9dcec, 0x0b2018, 2.5));
-const soleil = new THREE.DirectionalLight(0xffe6be, 2.0);
+scene.add(new THREE.HemisphereLight(0xa6c8c0, 0x0c1a14, 1.75));
+const soleil = new THREE.DirectionalLight(0xf9d9a8, 2.45);
 soleil.position.set(-7, 15, -12);
 scene.add(soleil);
 
-const camera = new THREE.PerspectiveCamera(63, 1, .1, 100);
+const camera = new THREE.PerspectiveCamera(57, 1, .1, 110);
 const horloge = new THREE.Clock();
 const monde = new THREE.Group();
 scene.add(monde);
+const visuals = createVisualWorld(THREE, scene);
 
 const mat = (couleur, emissive = 0x000000) =>
   new THREE.MeshStandardMaterial({ color: couleur, roughness: .8, emissive, emissiveIntensity: .4 });
@@ -396,32 +398,12 @@ function genererForet() {
   effacerMonde();
   scene.background.setHex(0x102b32);
   scene.fog.color.setHex(0x102b32);
-  scene.fog.density = .028;
-  decorSol(0x243b30);
-  chemin(0,8,14);
-  herbesMagiques();
-  ruine(0,-11);
-  for (let i = 0; i < 35; i++) {
-    const x = Math.sin(i * 19.3) * 23;
-    const z = Math.cos(i * 13.7) * 24;
-    if (Math.abs(x) < 3.5 && z > -16 && z < 12) continue;
-    arbre(x, z, .70 + (i % 7) * .08);
-  }
-  for (let i = 0; i < 12; i++) {
-    const x = Math.sin(i * 9.8) * 17;
-    const z = Math.cos(i * 7.3) * 17;
-    if (Math.abs(x) < 3.5 && z > -15) continue;
-    mesh(new THREE.DodecahedronGeometry(.4 + .11 * (i % 3)), materiaux.rocher, monde, x, .26, z);
-  }
+  scene.fog.density = .019;
+  visuals.rebuild("foret");
   portail = creerPortail(0, -11);
-  for(let i=0;i<12;i++){
-    const a=i/12*Math.PI*2;
-    mesh(new THREE.DodecahedronGeometry(.3),materiaux.cristal,monde,
-      Math.cos(a)*3.2,.25, -11+Math.sin(a)*3.2);
-  }
   heros.position.set(0, 0, 6);
   heros.rotation.y = 0;
-  message("La forêt. Approche du portail violet puis touche ENTRER.");
+  message("La forêt inconnue. Une présence magique t'attire vers les ruines.", 5);
 }
 
 function creerOmbre(x,z) {
@@ -464,43 +446,15 @@ function genererDonjon() {
   effacerMonde();
   scene.background.setHex(0x171625);
   scene.fog.color.setHex(0x171625);
-  scene.fog.density = .023;
-  decorSol(0x242637);
-  chemin(0,9,16);
-  const vieuxRoc=mat(0x474958),marbre=mat(0x656578),feu=mat(0xfdb45c,0xec6b18);
-  for(let i=0;i<15;i++){
-    const x=Math.sin(i*12.7)*15,z=Math.cos(i*6.83)*15;
-    if(Math.abs(x)<3 && z>-14 && z<14)continue;
-    const pierre=mesh(new THREE.DodecahedronGeometry(.3+(i%4)*.14),vieuxRoc,monde,x,.22,z);
-    pierre.rotation.set(i*.3,i*.6,0);
-  }
-  for(const x of [-9,9]){
-    for(const z of [-12,0,12]){
-      boite(.65,3,.65,marbre,monde,x,1.5,z);
-      boite(.95,.25,.95,vieuxRoc,monde,x,2.95,z);
-      boite(.95,.2,.95,vieuxRoc,monde,x,.16,z);
-    }
-  }
-  for(const [x,z] of [[-8,1],[8,-9]]){
-    boite(.22,1.1,.22,vieuxRoc,monde,x,.78,z);
-    mesh(new THREE.SphereGeometry(.21,12,8),feu,monde,x,1.45,z);
-    const lumiere=new THREE.PointLight(0xff9557,5.5,11,2);
-    lumiere.position.set(x,1.7,z);monde.add(lumiere);
-  }
-  for (let i = 0; i < 14; i++) {
-    const x = i % 2 ? -13 : 13;
-    const z = -16 + Math.floor(i / 2) * 5;
-    mesh(new THREE.CylinderGeometry(.59,.68,3.8,10),vieuxRoc,monde,x,1.9,z);
-    boite(1.5,.34,1.5,marbre,monde,x,3.86,z);
-    mesh(new THREE.OctahedronGeometry(.3),materiaux.cristal,monde,x,4.22,z);
-  }
+  scene.fog.density = .017;
+  visuals.rebuild("donjon");
   portail = creerPortail(0, 14, false);
   heros.position.set(0, 0, 9);
   heros.rotation.y = 0;
   creerOmbre(-5, -4);
   creerOmbre(4, -7);
   creerOmbre(0, -12);
-  message("Donjon E — Épreuve : vaincre 3 Ombres pour ouvrir la sortie.", 5);
+  message("Donjon E · Trois Ombres gardent ce lieu oublié.", 5);
 }
 
 function interagir() {
@@ -828,17 +782,18 @@ function actualiser(dt) {
 }
 
 function afficher(dt) {
+  visuals.update(temps,dt,heros);
   if(animationHero)animationHero.update(dt);
   for(const e of ennemis)if(e.animation?.mixer)e.animation.mixer.update(dt);
-  const hauteur = 3.6;
-  const recul = 8.5;
+  const hauteur = 2.85;
+  const recul = 6.8;
   const cible = new THREE.Vector3(
     heros.position.x + Math.sin(cameraAngle) * recul,
-    hauteur + 2.5,
+    hauteur + 2.2,
     heros.position.z + Math.cos(cameraAngle) * recul
   );
   camera.position.lerp(cible, 1 - Math.exp(-7 * dt));
-  camera.lookAt(heros.position.x, 1.3, heros.position.z);
+  camera.lookAt(heros.position.x, 1.46, heros.position.z);
   if(portail){
     portail.children[1].rotation.z+=dt*.16;
     portail.userData.vortex.material.uniforms.uTime.value=temps;
