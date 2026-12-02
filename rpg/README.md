@@ -125,3 +125,20 @@ L'ancien décor elfique de 74 × 74 unités est désormais une forêt de **1 840
 ### V13.1 — Aeloria habitée
 
 Huit habitants elfiques aux noms et répliques différents se déplacent à proximité de la cité sylvestre ; ils sont abordables par l'action d'interaction. Ce sont encore des silhouettes 3D simplifiées et non des PNJ dotés d'un véritable emploi du temps complet.
+
+
+## V14 — Ville vivante et atmosphère du monde
+
+Cette livraison est centrée sur la sensation de monde vivant à hauteur du personnage et l'optimisation mobile, pas sur l'ajout de menus.
+
+- Horloge locale dans le HUD, cycle de **24 minutes réelles pour 24 heures en jeu**, en commençant à 17h30 afin de découvrir rapidement le coucher du soleil. Le temps est sauvegardé avec la partie et s'arrête pendant les scènes de dialogue, la carte et la fenêtre de statut.
+- Lumière solaire qui évolue, ambiance plus chaude au crépuscule, brouillard nocturne, ciel étoilé et couches de nuages animés dans la ville. Le ciel elfique affiche la lune et davantage de lucioles après la tombée du jour.
+- Les fenêtres éclairées, les lampadaires et l'éclairage du centre-ville changent entre le jour et la nuit. **Quatre lumières locales maximum** sont utilisées près du héros pour les réverbères, afin de préserver les performances du GPU mobile.
+- Habitudes simples des PNJ : rues animées de jour ; la plupart des citoyens rentrent chez eux la nuit ; gardes municipaux et quelques voyageurs restent dehors. Les personnages disposent de davantage de variantes de coiffures, chapeaux, sacs et accessoires.
+- Ombres de contact douces sous le protagoniste, les elfes et les citadins. Pendant un saut, l'ombre du héros reste au sol et devient plus diffuse.
+- Réduction du nombre de détails urbains rendus à grande distance grâce au découpage en lots visibles (façades, vitrines, toitures, routes et mobilier).
+- Le donjon garde son éclairage mystérieux, indépendant de l'heure.
+- Aucun changement des contrôles, du lien GitHub Pages ou de la clé de sauvegarde existante. Les anciennes sauvegardes sans heure retrouvent simplement l'heure de départ.
+- Tests ajoutés dans atmosphere.test.mjs pour vérifier transitions, continuité des 24 heures et robustesse de l'horloge.
+
+**Ce que ce lot ne fait pas encore :** remplacer les géométries simplifiées par des modèles cinématiques et des animations réalistes, implémenter des emplois du temps complets ou valider les performances réelles sur un iPhone 11. Une compilation JavaScript et une publication GitHub Pages réussie ne prouvent pas à elles seules que chaque effet graphique fonctionne sur Safari mobile.
