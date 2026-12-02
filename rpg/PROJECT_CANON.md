@@ -1,0 +1,48 @@
+# Les Vies du Héros : canon et suivi du RPG
+Mise à jour : 3 décembre 2026. Ce dossier ne concerne que le RPG sous `rpg/`, pas les autres jeux du dépôt.
+
+## Piliers narratifs validés
+- RPG de fantasy moderne en 3D. La cité humaine mêle habitants, androïdes, Guilde et Chasseurs; des portails mènent vers des mondes, des donjons et la Tour.
+- Au début, le héros a **dix ans**, sans fenêtre de statut. Il explore le marché, l'hôpital, la Guilde; ses choix influencent son caractère, ses relations et les scènes futures.
+- **Son père est Chasseur. Il le perd durant l'irruption de la magie**, lors de la catastrophe de la faille au-dessus de la cité. Ce deuil est un événement fondateur, quel que soit son choix immédiat.
+- La première apparition de la magie se produit pendant l'enfance : les dispositifs électroniques s'éteignent, le ciel se déchire, des racines surnaturelles apparaissent. Une rune secrète peut murmurer le nom de Vaelthar.
+- Le joueur peut jouer **une run entière en restant enfant**, avec commerce, équipement, Guildes, combats, portails et donjons, sans passage forcé à vingt ans. Il peut aussi choisir de grandir.
+- La mort renvoie le héros dix ans dans le passé, en conservant ses souvenirs et en devant reconquérir ses capacités. **Revenir avant la catastrophe implique que son père est encore vivant à cette date**, tandis que le héros se souvient l'avoir perdu. Les tentatives éventuelles de changer cet événement ne sont pas encore scénarisées.
+- Dans la branche adulte existante, à vingt ans, une créature sort d'un portail, le héros meurt et revient à dix ans. Une première mort en pleine enfance peut aussi déclencher la boucle.
+- La **fenêtre de statut buggée** n'apparaît qu'après le premier retour temporel. Elle est normalement invisible aux autres. Les divinités observatrices et leur rapport à cette anomalie sont le cœur de l'intrigue.
+- Plusieurs vies, embranchements, conséquences, rencontres et secrets : le joueur doit pouvoir explorer des possibilités très diverses. La **Chronique des vies** révèle/rejoue seulement les cinématiques réellement découvertes.
+- La Tour relie des mondes et sert de théâtre aux combats de Chasseurs et de créatures sous le regard des divinités. Son grand conflit et le sens exact du bug demeurent volontairement mystérieux.
+
+## Personnages et relations
+- **Le héros** : faible au départ, mais susceptible de dépasser les plafonds ordinaires grâce aux retours et au bug.
+- **Le père du héros** : Chasseur, perdu lors de la première irruption magique. Son nom, ses capacités exactes et les circonstances détaillées de sa perte restent à écrire.
+- **La mère** : la relation familiale subsiste à travers les vies. Après énormément de retours, elle peut percevoir que son enfant porte des souvenirs impossibles.
+- **Vaelthar** : roi elfe de la forêt éternelle; il rencontre le héros inconscient. Le Cœur de la Forêt éternelle peut lui être confié, montré ou conservé.
+- **La princesse elfique** : guerrière puissante à la magie des racines et au sabre invoqué; indépendante des choix du héros, pas une romance automatique. Elle peut percevoir le chiffre des vies et, selon les relations vécues, retrouver des fragments de souvenirs.
+- **Les divinités observatrices** : elles peuvent découvrir que le héros contourne les règles de leurs mondes. Aucune explication définitive de l'anomalie n'est encore validée.
+
+## Règles de gameplay validées en conception
+- À **chaque niveau**, exactement **un point libre** : soit **+1** à une statistique, soit **+1 rang** à une compétence.
+- Récompense distincte : **100 crédits de la boutique buggée par créature tuée**. Cette boutique permet d'acheter des compétences de certains êtres; ce ne sont pas les pièces utilisées chez les marchands du monde.
+- Les objets et armes s'achètent avec la monnaie du monde; l'équipement dépend de la **Force**, pas de l'âge. Une arme trop lourde peut être conservée jusqu'à pouvoir être équipée. L'arme portée est perdue à la mort.
+- Compétence **Instinct de Survie** : lorsque le héros est en état d'alerte, toutes ses compétences gagnent temporairement un rang.
+- **Assimilation/acquisition** : le héros peut accéder aux pouvoirs d'autres créatures et Chasseurs sous conditions et épreuves à détailler.
+- Au seuil exceptionnel niveau 100 + statistiques et compétences au maximum, le bug de statut provoque une nouvelle boucle de progression dont les points deviennent plus puissants (multiplicateur ×100); la logique exacte du seuil doit rester cohérente entre design et code.
+- Grades de Chasseurs jusqu'à S et exceptionnellement Monarque, Grand Monarque, Archimonarque; les rangs des capacités récupérées à une nouvelle vie ne sont pas garantis.
+- Une bénédiction peut protéger le héros au moment d'un coup autrement létal, selon les règles de design à finaliser.
+
+## État technique connu le 3 décembre 2026
+- Fichier jouable principal sur `main` : `rpg/jouer.html` (version HTML autonome, avec scène WebGL/Three.js et système narratif).
+- Le code contient 13 séquences de la Chronique, principalement **narratives**, et une séquence **3D temps réel de 12,5 s** pour l'irruption de la magie.
+- Au 3 décembre, la perte du père a été intégrée dans les dialogues et légendes de cette cinématique, le prologue, la transition adulte, le journal et les retours temporels.
+- **Important** : le père n'a pas encore son personnage 3D animé dans la scène; sa perte est actuellement racontée par les légendes et les textes. La mise en scène 3D complète reste à produire.
+- Le commerce des armes et la vie libre à dix ans sont présents dans le code. L'achat de compétences par crédits et l'allocation exacte du point libre commun **ne sont pas encore confirmés comme implémentés** : ne pas confondre conception validée et réalisation.
+- Aucune vérification de performance réelle sur l'iPhone ni de la dernière publication Pages n'est affirmée par ce document.
+- Garder les branches de travail, les anciennes pages et les versions publiées distinctes; ne pas annoncer une fonctionnalité comme livrée sur iPhone sans vérification.
+
+## Priorités de développement
+1. Mettre réellement en scène le père Chasseur dans la cinématique 3D de l'irruption de la magie.
+2. Tester la lecture de la scène et les sauvegardes sur l'iPhone, puis confirmer le déploiement Pages.
+3. Implémenter les crédits de la fenêtre buggée, la boutique spéciale et le point libre partagé stats/compétences.
+4. Écrire les conséquences jouables des tentatives de sauver son père lors des runs suivantes, sans retirer au joueur sa liberté.
+5. Approfondir la Tour, les divinités, les nombreuses vies et les conséquences des choix sans dévoiler tous les secrets dès le prologue.
