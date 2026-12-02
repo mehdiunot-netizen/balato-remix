@@ -30,10 +30,10 @@ const CAMERA_HAUTEUR = 5.05;
 function recadrerCamera() {
   camera.position.set(
     heros.position.x+Math.sin(cameraAngle)*CAMERA_RECUL,
-    CAMERA_HAUTEUR,
+    heros.position.y+CAMERA_HAUTEUR,
     heros.position.z+Math.cos(cameraAngle)*CAMERA_RECUL
   );
-  camera.lookAt(heros.position.x,1.46,heros.position.z);
+  camera.lookAt(heros.position.x,heros.position.y+1.46,heros.position.z);
 }
 const horloge = new THREE.Clock();
 const monde = new THREE.Group();
@@ -232,9 +232,18 @@ async function chargerModelesLibres(){
 
 // Une animation de saut simple, sans vol.
 let vitesseVerticale = 0;
+let hauteurSaut = 0;
 let mouvementCourse = 0;
+function solActuel(){
+  return region==="ville"?city.elevationAt(heros.position.x,heros.position.z):0;
+}
+function poserHerosAuSol(){
+  vitesseVerticale=0;
+  hauteurSaut=0;
+  heros.position.y=solActuel();
+}
 function sauter() {
-  if (panneauOuvert || story.isOpen() || heros.position.y > .025) return;
+  if (panneauOuvert || story.isOpen() || hauteurSaut > .025) return;
   vitesseVerticale = 6.8;
   message("Saut", .6);
 }
@@ -301,7 +310,7 @@ function decorSol(couleur) {
 }
 function creerPortail(x, z, actif = true) {
   const groupe = new THREE.Group();
-  groupe.position.set(x, 0, z);
+  groupe.position.set(x, region==="ville"?city.elevationAt(x,z):0, z);
   monde.add(groupe);
   mesh(new THREE.TorusGeometry(1.7, .27, 8, 24), materiaux.pierre, groupe, 0, 2.2, 0);
   const surface = mesh(new THREE.CircleGeometry(1.48, 24), materiaux.portail, groupe, 0, 2.2, 0);
@@ -459,6 +468,7 @@ function restaurerProgression() {
       genererForet();
       heros.position.x=limite(x,-16,16);
       heros.position.z=limite(z,-18,19);
+      poserHerosAuSol();
     }else{
       const px=limite(x,-445,445),pz=limite(z,-445,445);
       genererVille(city.canMoveTo(px,pz)?{x:px,z:pz}:{x:0,z:20});
@@ -556,7 +566,8 @@ function genererVille(apparition = {x: 0, z: 20}) {
   soleil.position.set(-65,125,-85);
   portail = creerPortail(city.props.portal.x,city.props.portal.z);
   portailRetour = creerPortail(city.props.forestGate.x,city.props.forestGate.z);
-  heros.position.set(apparition.x,0,apparition.z);
+  heros.position.set(apparition.x,city.elevationAt(apparition.x,apparition.z),apparition.z);
+  poserHerosAuSol();
   tailleAge();
   heros.rotation.y=0;
   recadrerCamera();
@@ -577,6 +588,7 @@ function genererForet() {
   portailRetour = creerPortail(12, 12);
   creerRoyaumeElfique();
   heros.position.set(11, 0, 7);
+  poserHerosAuSol();
   tailleAge();
   heros.rotation.y = 0;
   recadrerCamera();
@@ -631,6 +643,7 @@ function genererDonjon() {
   visuals.rebuild("donjon");
   portail = creerPortail(0, 14, false);
   heros.position.set(0, 0, 9);
+  poserHerosAuSol();
   tailleAge();
   heros.rotation.y = 0;
   recadrerCamera();
@@ -1057,9 +1070,9 @@ function actualiser(dt) {
   const dx = (x * Math.cos(cameraAngle) - y * Math.sin(cameraAngle)) / l;
   const dz = (-x * Math.sin(cameraAngle) - y * Math.cos(cameraAngle)) / l;
   const vitesse = roulade ? 13 : region==="ville" && Math.hypot(x,y)>.8 ? 8.3 : 5;
-  heros.position.y = Math.max(0, heros.position.y + vitesseVerticale * dt);
-  vitesseVerticale -= 17 * dt;
-  if (heros.position.y <= 0) { heros.position.y = 0; vitesseVerticale = Math.max(0, vitesseVerticale); }
+  hauteurSaut=Math.max(0,hauteurSaut+vitesseVerticale*dt);
+  vitesseVerticale-=17*dt;
+  if(hauteurSaut<=0){hauteurSaut=0;vitesseVerticale=Math.max(0,vitesseVerticale);}
   mouvementCourse += Math.hypot(dx,dz)*dt*11;
   brasGauche.rotation.x = Math.sin(mouvementCourse)*.24;
   brasDroit.rotation.x = -Math.sin(mouvementCourse)*.22;
@@ -1077,6 +1090,8 @@ function actualiser(dt) {
     heros.position.x=limite(px,-16,16);
     heros.position.z=limite(pz,-18,19);
   }
+  // Le héros suit les rues et les pentes (et conserve la hauteur du saut).
+  heros.position.y=solActuel()+hauteurSaut;
   const bouge=Math.hypot(dx,dz)>.05;
   if(bouge){
     heros.rotation.y=Math.atan2(-dx,-dz);
@@ -1135,11 +1150,11 @@ function afficher(dt) {
   const recul = CAMERA_RECUL;
   const cible = new THREE.Vector3(
     heros.position.x + Math.sin(cameraAngle) * recul,
-    hauteur + 2.2,
+    heros.position.y + hauteur + 2.2,
     heros.position.z + Math.cos(cameraAngle) * recul
   );
   camera.position.lerp(cible, 1 - Math.exp(-7 * dt));
-  camera.lookAt(heros.position.x, 1.46, heros.position.z);
+  camera.lookAt(heros.position.x, heros.position.y + 1.46, heros.position.z);
   for(const p of [portail,portailRetour]){
     if(!p)continue;
     p.children[1].rotation.z+=dt*.16;
