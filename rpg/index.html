@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#101c29">
-  <title>RPG fantasy — Prototype 3D</title>
+  <title>Les Vies du Héros — RPG 3D</title>
   <link rel="stylesheet" href="./style.css">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
 </head>
@@ -27,7 +27,7 @@
   </header>
 
   <div id="radar" aria-label="Mini-carte de la ville"><canvas id="miniCarte" width="160" height="160"></canvas><span id="nomQuartier">Cité des Portails</span></div>
-  <div id="objectif">Rejoindre le portail</div>
+  <div id="objectif">Découvrir la Cité des Portails</div>
   <div id="notification" role="status" aria-live="polite"></div>
 
   <div id="interfaceMobile">
@@ -35,7 +35,7 @@
       <div id="stick"></div>
     </div>
     <div id="actions">
-      <button id="entrer" class="boutonEntree" aria-label="Entrer dans le portail" hidden>◈</button>
+      <button id="entrer" class="boutonEntree" aria-label="Interagir avec le lieu ou un personnage" hidden>◈</button>
       <button id="attaque" class="boutonAction" aria-label="Attaquer">⚔</button>
       <button id="pouvoir" class="boutonAction pouvoir" aria-label="Utiliser le pouvoir"><span class="actionSymbole">✦</span><span id="nomPouvoir" hidden>Frappe concentrée</span><small hidden>Rang <span id="rang">E</span></small></button>
       <button id="esquive" class="boutonAction esquive" aria-label="Esquive">↝</button>
@@ -61,7 +61,7 @@
   </section>
 
   <aside id="aide">
-    <strong>Prototype jouable · 3D</strong>
+    <strong>Les Vies du Héros · RPG 3D</strong>
     <span>Téléphone : joystick à gauche, actions à droite, glisse sur l'écran pour tourner la caméra.</span>
     <span>Clavier : ZQSD / WASD ou flèches · J attaque · K pouvoir · E entrer · Espace esquive · R saut · Tab statut.</span>
   </aside>
