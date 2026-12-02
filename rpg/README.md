@@ -94,3 +94,17 @@ Depuis le dossier rpg, lancer npm test pour les règles et le récit. Ces tests 
 
 La diffusion conserve l'URL :
 https://mehdiunot-netizen.github.io/balato-remix/rpg/jouer.html
+
+
+## V12 — Extension réelle du monde ouvert
+
+La région humaine passe d'environ 900 × 900 unités de jeu à **3 600 × 3 600 unités** (convention 1 unité ≈ 1 m). Le quartier quadrillé central passe d'environ **480 m à 960 m de large**, avec des faubourgs peu élevés et des quartiers denses au centre.
+
+- Cinq villages avec habitations, petits jardins et repères : Bourg d'Aubepierre, Hautes-Rives, Village des Cèdres, Vallon des Verriers et Col des Échos.
+- Routes nationales et voies de desserte qui relient la cité et ces villages ; le parcours peut se faire à pied.
+- Bois regroupés, collines et vallées plus éloignés ; relief partagé par le héros, les routes et les bâtiments.
+- Carte générale accessible depuis le bouton de carte en haut du jeu (ou M au clavier), avec repères et sélection d'un objectif sans téléportation ni zoom de caméra.
+- Nouveaux détails à hauteur des yeux : appuis de fenêtre, encadrements, volets, enseignes et vitrines dans la ville.
+- Pour tenir sur mobile, bâtiments, fenêtres, arbres et mobilier urbain sont regroupés par zones de visibilité. Cela n'est **pas une preuve de performance sur un iPhone 11**, qui reste à tester.
+
+Limites : les villages sont encore des environnements extérieurs simplifiés, sans intérieur de bâtiments ni routines complexes ; la carte est beaucoup plus grande, mais n'est pas encore un monde AAA rempli de quêtes. Les modifications portent uniquement sur le RPG et préservent les autres jeux du dépôt.
