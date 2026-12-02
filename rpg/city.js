@@ -244,7 +244,7 @@ export function createCityWorld(THREE, scene) {
   instances(new THREE.BoxGeometry(1,1,1),materials.roadMark,crossings);
   instances(new THREE.BoxGeometry(1,1,1),materials.roadMark,markings);
   // Deterministic city blocks, with four different architectural neighborhoods.
-  const buildings=[],roofs=[],windowInstances=[],windowGlow=[],balconies=[],doors=[];
+  const buildings=[],foundations=[],roofs=[],windowInstances=[],windowGlow=[],balconies=[],doors=[];
   const pitchedRoofs=[],cornices=[],awning=[],shopWindows=[],chimneys=[],roofTanks=[],roofUnits=[],wallPanels=[],ivy=[],fence=[],streetTrees=[];
   const awningColors=[0x9c5e4d,0xc3a575,0x598677,0x667b97,0x7e667e];
   const brickColors=[0xbba38c,0x9d7e73,0x968579,0x8c9990,0x9a8175];
@@ -263,6 +263,10 @@ export function createCityWorld(THREE, scene) {
       kind==="industriel"?[0x707b7f,0x717e72,0x827b76,0x69757d][Math.floor(variation*4)]:
       kind==="ancien"?brickColors[Math.floor(variation*brickColors.length)]:
       facades[Math.floor(variation*facades.length)];
+    // Socle partiellement enterré : empêche les maisons de flotter quand le
+    // trottoir descend d'un côté du quartier.
+    foundations.push({x:cx,y:-1.45,z:cz,sx:w+.55,sy:3.25,sz:d+.55,
+      color:[0x777e79,0x848682,0x6d7470][Math.floor(seeded(seed*71)*3)]});
     buildings.push({x:cx,y:h*.5,z:cz,sx:w,sy:h,sz:d,color});
     const roofColor=roofColors[Math.floor(seeded(seed*41)*4)];
     if(kind==="riche" || (kind==="ancien"&&seeded(seed+117)>.38)){
@@ -415,6 +419,7 @@ export function createCityWorld(THREE, scene) {
   instances(new THREE.BoxGeometry(1,1,1),materials.base,wallPanels);
   instances(new THREE.BoxGeometry(1,1,1),materials.park,ivy);
   instances(new THREE.BoxGeometry(1,1,1),materials.stone,fence);
+  instances(new THREE.BoxGeometry(1,1,1),materials.stone,foundations);
   instances(new THREE.BoxGeometry(1,1,1),materials.walls,buildings);
   instances(new THREE.BoxGeometry(1,1,1),materials.base,roofs);
   const windowPlane=new THREE.PlaneGeometry(1,1);
@@ -504,6 +509,7 @@ export function createCityWorld(THREE, scene) {
       l.id==="guilde"?0x767a80:l.id==="cafe"?0xb99c7e:
       l.id==="gare"?0x9ca5a5:l.id==="academie"?0xc2b39e:
       l.id==="marche"?0xa89b83:0x93aeb7);
+    cube(l.w+.9,3.4,l.d+.9,sandstone,l.x,-1.55,l.z);
     cube(l.w+.7,.65,l.d+.7,sandstone,l.x,.325,l.z);
     const body=cube(l.w,l.h,l.d,foundation,l.x,l.h*.5,l.z);
     if(l.id==="guilde"){
