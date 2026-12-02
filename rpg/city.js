@@ -219,6 +219,14 @@ export function createCityWorld(THREE, scene) {
     group.add(surface);
     return surface;
   }
+  // Villages reliés par de vraies routes : on peut y aller à pied depuis la cité.
+  const settlements=[
+    {id:"aubepierre",name:"Bourg d'Aubepierre",x:-965,z:-840,role:"village ancien"},
+    {id:"hautesrives",name:"Hautes-Rives",x:1080,z:-880,role:"ville de colline"},
+    {id:"cedres",name:"Village des Cèdres",x:-1080,z:1010,role:"hameau forestier"},
+    {id:"verriers",name:"Vallon des Verriers",x:1070,z:1040,role:"cité des artisans"},
+    {id:"col",name:"Col des Échos",x:0,z:1470,role:"halte de montagne"}
+  ];
   const roads=[],pavements=[],crossings=[],markings=[],parkTiles=[];
   for(let i=-urbanBlocks;i<=urbanBlocks;i++){
     const c=i*block;
@@ -241,6 +249,19 @@ export function createCityWorld(THREE, scene) {
       crossings.push({x:x+c*.87,y:.012,z:z-7.2,sx:.55,sy:.017,sz:3.3});
       crossings.push({x:x-7.2,y:.012,z:z+c*.87,sx:3.3,sy:.017,sz:.55});
     }
+  }
+  // Deux grandes routes nationales traversent les campagnes. Chaque village
+  // a une bretelle et un maillage local, pas une téléportation déguisée.
+  roads.push({x:0,z:0,sx:3440,sz:12});
+  roads.push({x:0,z:0,sx:12,sz:3440});
+  for(const town of settlements){
+    const len=Math.abs(town.z);
+    roads.push({x:town.x,z:town.z*.5,sx:10,sz:len+18});
+    roads.push({x:town.x,z:town.z,sx:150,sz:8});
+    roads.push({x:town.x-36,z:town.z,sx:8,sz:130});
+    roads.push({x:town.x+36,z:town.z,sx:8,sz:130});
+    pavements.push({x:town.x-6,z:town.z,sx:125,sz:2.4});
+    pavements.push({x:town.x+6,z:town.z+22,sx:125,sz:2.4});
   }
   terrainStrips(roads,materials.road,-.035);
   terrainStrips(pavements,materials.sidewalk,.025);
@@ -434,6 +455,30 @@ export function createCityWorld(THREE, scene) {
       for(let j=0;j<2;j++)streetTrees.push({
         x:cx+(j===0?-14:14),z:cz+18,r:1.7+seeded(seed+j)*1.3
       });
+    }
+  }
+  // Chaque bourg est une vraie agglomération avec bâtiments, jardins,
+  // ruelles et petites maisons, et non un simple point sur une carte.
+  for(let t=0;t<settlements.length;t++){
+    const town=settlements[t],large=town.id==="col"?12:24;
+    parkParcels.push({x:town.x,y:0,z:town.z,sx:29,sy:.02,sz:23});
+    for(let i=0;i<large;i++){
+      const side=i%2===0?-1:1;
+      const lane=Math.floor(i/2);
+      const x=town.x+(side*22)+(lane%4-1.5)*12;
+      const z=town.z+(Math.floor(lane/4)-1.0)*27+(side===1?8:-8);
+      if(Math.hypot(x-town.x,z-town.z)<17)continue;
+      const typ=t===3?"ancien":t===4?"riche":t===1?"residentiel":t===2?"ancien":"residentiel";
+      const w=8.5+seeded(700+t*29+i)*3.2;
+      const d=10+seeded(900+t*17+i)*4;
+      const h=5.8+seeded(400+t*11+i)*5;
+      makeBuilding(x,z,w,d,h,typ,2400+t*200+i*13);
+      if(i%4===0)streetTrees.push({x:x+7,z:z+5,r:2.2});
+    }
+    for(let n=0;n<10;n++){
+      const angle=n*2.399,rad=12+seeded(t*17+n)*21;
+      streetTrees.push({x:town.x+Math.sin(angle)*rad,
+        z:town.z+Math.cos(angle)*rad,r:2+seeded(t*31+n)*1.3});
     }
   }
   terrainStrips(parkParcels,materials.park,.012);
@@ -685,6 +730,18 @@ export function createCityWorld(THREE, scene) {
     marker.userData.floatSeed=l.x*.18+l.z;
     landmarksLights.push(marker);
   }
+  // Repères 3D visibles au cœur des villages et utilisables en exploration.
+  const outpostMarkers=[];
+  for(const town of settlements){
+    const signMat=material(0x5e493a);
+    const post=add(new THREE.CylinderGeometry(.13,.16,3.8,8),signMat,
+      town.x,1.9,town.z-12);
+    const sign=signText(town.name.toUpperCase(),town.x,4.1,town.z-12,13);
+    const marker=add(new THREE.OctahedronGeometry(.55,0),
+      new THREE.MeshBasicMaterial({color:0xb1e5d7}),town.x,5.25,town.z-12);
+    outpostMarkers.push(marker);
+    town.entrance={x:town.x,z:town.z-12};
+  }
   // Street furniture, lamp posts and road stripes. No point-light per post.
   const posts=[],lamps=[],bollards=[],benches=[],cars=[];
   for(let i=-urbanBlocks;i<=urbanBlocks;i++)for(let j=-urbanBlocks;j<=urbanBlocks;j++){
@@ -841,6 +898,14 @@ export function createCityWorld(THREE, scene) {
     }
     return candidate;
   }
+  function nearestOutpost(position,maxDistance=6.5){
+    let best=maxDistance,selected=null;
+    for(const town of settlements){
+      const d=Math.hypot(position.x-town.entrance.x,position.z-town.entrance.z);
+      if(d<best){best=d;selected=town;}
+    }
+    return selected;
+  }
   function nearestLandmark(position,maxDistance=5.6){
     let chosen=null,best=maxDistance;
     for(const l of landmarks){
@@ -861,9 +926,10 @@ export function createCityWorld(THREE, scene) {
     {name:"Bois des Brumes",x:0,z:-330,r:115}
   ];
   function districtAt(position){
+    for(const town of settlements)if(Math.hypot(position.x-town.x,position.z-town.z)<145)return town.name;
     for(const d of landmarksZones)
       if(Math.hypot(position.x-d.x,position.z-d.z)<d.r)return d.name;
-    return Math.max(Math.abs(position.x),Math.abs(position.z))>257?"Campagne et forêts":"Rues de la cité";
+    return Math.max(Math.abs(position.x),Math.abs(position.z))>550?"Campagnes, forêts et montagnes":"Faubourgs de la cité";
   }
   const props={portal:{x:0,z:-24},forestGate:{x:0,z:-1350},center:{x:0,z:0}};
   function update(time,dt,player) {
@@ -872,6 +938,7 @@ export function createCityWorld(THREE, scene) {
       marker.rotation.y+=dt*.4;
       marker.position.y=3.25+Math.sin(time*1.3+marker.userData.floatSeed)*.16;
     }
+    for(const marker of outpostMarkers)marker.rotation.y+=dt*.22;
     sky.position.set(player.position.x,player.position.y,player.position.z);
     archAura.material.opacity=.29+Math.sin(time*1.8)*.11;
     emblem.rotation.z=time*.1;
@@ -900,5 +967,5 @@ export function createCityWorld(THREE, scene) {
   }
   function show(visible){group.visible=visible;}
   function stats(){return {width:mapRadius*2,buildings:buildings.length,citizens:citizens.length,roads:roads.length};}
-  return {show,update,canMoveTo,nearestCitizen,nearestLandmark,districtAt,landmarks,props,stats,elevationAt,mapRadius};
+  return {show,update,canMoveTo,nearestCitizen,nearestLandmark,nearestOutpost,districtAt,landmarks,settlements,props,stats,elevationAt,mapRadius};
 }
