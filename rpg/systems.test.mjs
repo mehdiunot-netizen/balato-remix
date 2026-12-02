@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   RANGS, COMPETENCES, creerEtat, aCompetence, nomRang,
   rangEffectif, obtenirRang, progresserMaitrise,
-  evoluerRangApresExploit, vaincreEnnemi, terminerDonjon, retourTemporel
+  evoluerRangApresExploit, vaincreEnnemi, terminerDonjon, retourTemporel, attribuerPointStat, verifierAnomalieStatut
 } from "./systems.js";
 
 test("exactement dix statistiques et trente compétences ordinaires", () => {
@@ -55,4 +55,32 @@ test("mort : mémoires de run, âge minimum et reconquête des pouvoirs", () => 
   assert.equal(nouveau.age, 14);
   assert.equal(aCompetence(nouveau, "pasVif"), false);
   assert.equal(retourTemporel(creerEtat(2, 10)).age, 10);
+});
+
+
+test("attribution de points après montée de niveau et borne des statistiques",()=>{
+  const etat=creerEtat();
+  etat.xp=70;
+  vaincreEnnemi(etat);
+  assert.equal(etat.niveau,2);
+  assert.equal(etat.pointsStats,10);
+  assert.equal(attribuerPointStat(etat,"force"),true);
+  assert.equal(etat.statistiques.force,4);
+  assert.equal(etat.pointsStats,9);
+  etat.statistiques.force=100;
+  assert.equal(attribuerPointStat(etat,"force"),false);
+  assert.equal(etat.pointsStats,9);
+});
+
+test("l'anomalie ×100 demeure un secret jusqu'aux seuils requis",()=>{
+  const etat=creerEtat(8,20);
+  etat.niveau=100;
+  assert.equal(verifierAnomalieStatut(etat),false);
+  for(const [id] of Object.entries(etat.statistiques))etat.statistiques[id]=100;
+  for(const c of Object.values(etat.competences))c.maitrise=100;
+  assert.equal(verifierAnomalieStatut(etat),true);
+  assert.equal(etat.multiplicateurStats,100);
+  assert.equal(etat.niveau,1);
+  assert.equal(etat.statistiques.force,0);
+  assert.equal(retourTemporel(etat).multiplicateurStats,100);
 });
