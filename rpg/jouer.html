@@ -298,7 +298,7 @@ catch(err) {
 // Moteur des règles du prototype RPG. Aucun rendu 3D ici.
 const RANGS = [
   "E", "D", "C", "B", "A", "S", "SS", "SSS",
-  "Monarque", "Grand Monarque", "Archimonarque"
+  "Monarque", "Grand Monarque", "Archimonarque", "Demi-divin", "Exo", "Divinité"
 ];
 
 const STATS = [
@@ -424,11 +424,12 @@ function progresserMaitrise(etat, id, points = 10) {
   return entree.maitrise === 100;
 }
 
-function evoluerRangApresExploit(etat, id) {
+function attribuerPointCompetence(etat, id) {
   const entree = etat.competences[id];
-  if (!entree || entree.maitrise < 100) return false;
+  if (!COMPETENCES[id] || !entree || !(etat.pointsStats > 0) ||
+      !Number.isInteger(entree.rang) || entree.rang >= RANGS.length - 1) return false;
   entree.rang += 1;
-  entree.maitrise = 0;
+  etat.pointsStats -= 1;
   return true;
 }
 
@@ -446,7 +447,7 @@ function vaincreEnnemi(etat) {
   while (etat.xp >= etat.niveau * 80) {
     etat.xp -= etat.niveau * 80;
     etat.niveau += 1;
-    etat.pointsStats=(etat.pointsStats||0)+10;
+    etat.pointsStats=(etat.pointsStats||0)+1;
     etat.vieMax += 5;
     etat.vie = Math.min(etat.vieMax, etat.vie + 15);
   }
@@ -474,10 +475,7 @@ function terminerDonjon(etat, hasard = Math.random) {
     message += " Pouvoir récupéré : " + COMPETENCES[suivant].nom +
       " (rang " + nomRang(grade) + ").";
   }
-  // La pratique seule n'autorise pas une promotion : il faut un exploit.
-  if (evoluerRangApresExploit(etat, "frappeConcentree")) {
-    message += " Frappe concentrée a évolué !";
-  }
+  // La maîtrise ne confère plus de rang automatiquement : le joueur investit un point.
   etat.historique.push(message);
   return message;
 }
@@ -4342,7 +4340,7 @@ function afficherStatut(ouvert) {
   liste.replaceChildren();
   const points=document.createElement("p");
   points.className="pointsStats";
-  points.textContent="Points disponibles : "+(etat.pointsStats||0);
+  points.textContent="Points de compétence disponibles : "+(etat.pointsStats||0);
   liste.append(points);
   for (const [id, nom] of STATS) {
     const div = document.createElement("div");
@@ -4387,7 +4385,26 @@ function afficherStatut(ouvert) {
     } else {
       bouton.disabled = true;
     }
-    capacites.append(bouton);
+    const ligneCompetence=document.createElement("div");
+    ligneCompetence.style.cssText="display:flex;align-items:stretch;gap:6px";
+    bouton.style.flex="1";
+    ligneCompetence.append(bouton);
+    if((etat.pointsStats||0)>0 && entree.rang<RANGS.length-1){
+      const plus=document.createElement("button");
+      plus.type="button";
+      plus.className="ajouterStat";
+      plus.style.cssText="min-width:44px;min-height:44px;border-radius:8px;touch-action:manipulation";
+      plus.textContent="+";
+      plus.setAttribute("aria-label","Augmenter le rang de "+COMPETENCES[id].nom);
+      plus.addEventListener("click",()=>{
+        if(attribuerPointCompetence(etat,id)){
+          sauvegarderProgression();
+          afficherStatut(true);
+        }
+      });
+      ligneCompetence.append(plus);
+    }
+    capacites.append(ligneCompetence);
   }
   document.querySelector("#identite").textContent =
     "RUN " + etat.run + " · " + etat.age + " ans · Niveau " + etat.niveau;
