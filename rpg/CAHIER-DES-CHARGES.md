@@ -22,3 +22,12 @@ Cette note utilisateur prévaut sur les anciennes propositions contradictoires. 
 - Tester joystick gauche, glissement à droite pour la caméra, interaction contextuelle.
 - Quatrième mur : règle de la Fenêtre dans le vrai menu Pause, droit révocable seulement par le joueur, choix persistant entre vies. Ne pas coder avant validation.
 - Conservation des points de classe entre vies : à préciser ; ne pas fixer arbitrairement.
+
+## Fin du jeu : arbre des vies découvertes et inconnues (validé le 4 décembre 2026)
+- Le RPG doit être **à la fois une aventure librement vécue et un récit mis en scène par de vraies cinématiques 3D** : ni film purement passif, ni simple arbre de dialogues.
+- **Avant la véritable fin**, la Chronique des vies ne révèle que les scènes et cinématiques réellement vécues; les chemins secrets non découverts ne sont pas dévoilés prématurément.
+- **À la véritable fin de l'histoire** (pas à chaque mort ni retour dans le temps), le joueur débloque un **arbre global des embranchements**, qui représente **toutes les branches du jeu**, celles explorées comme celles jamais explorées.
+- **Branches découvertes : cases visibles et actives**, avec leurs scènes, choix, conséquences et cinématiques vécues consultables ou rejouables.
+- **Branches jamais découvertes : cases grisées**, non activées, sans scène, détail narratif, solution ou cinématique dévoilée. Leur place et leurs connexions dans l'arbre deviennent visibles à la fin, mais leur contenu reste à découvrir en jouant; les cases peuvent porter un titre générique ou « ??? ».
+- Les états découvert/non découvert sont sauvegardés entre les vies. Le joueur peut continuer ou recommencer pour explorer de nouvelles branches et dégriser progressivement les cases.
+- **Statut : règle de conception confirmée, non implémentée ni vérifiée sur iPhone**. L'arbre réel doit être dérivé des embranchements existants et de ceux que les futurs arcs ajouteront, sans inventer de faux parcours.
