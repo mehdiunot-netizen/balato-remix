@@ -1,0 +1,33 @@
+name: Publier le RPG sur GitHub Pages
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'rpg/**'
+      - '.github/workflows/pages-rpg.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: "rpg-pages"
+  cancel-in-progress: true
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Recuperer la branche principale
+        uses: actions/checkout@v4
+      - name: Configurer GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Preparer les fichiers statiques du RPG
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: .
+      - name: Publier la version main
+        id: deployment
+        uses: actions/deploy-pages@v4
