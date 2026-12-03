@@ -119,6 +119,32 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
 /* Mini-carte circulaire intégrée au HUD, sans éléments de page web. */
 #radar{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(9px,env(safe-area-inset-top));width:132px;height:151px;z-index:3;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:4px}
 #miniCarte{width:128px;height:128px;border-radius:50%;border:1px solid #d6e5d58b;background:#081e23b9;box-shadow:0 3px 13px #0008}
+/* Boussole fixe au nord : l'aiguille cyan suit l'orientation de la caméra. */
+.boussoleJeu{
+ position:relative;width:49px;height:49px;flex:0 0 49px;
+ border-radius:50%;border:1px solid #d5e4c7c0;
+ background:radial-gradient(circle,#1c4247f5,#0d222edc);
+ box-shadow:0 2px 12px #0009,inset 0 0 0 2px #8fb7b12b;
+ pointer-events:none;color:#eff8ed;user-select:none;
+}
+.boussoleJeu span:not(.aiguilleJeu){position:absolute;font:700 9px system-ui;line-height:1;text-shadow:0 1px 3px #000}
+.boussoleJeu .nordJeu{top:3px;left:50%;transform:translateX(-50%);color:#f7cd8d}
+.boussoleJeu .sudJeu{bottom:3px;left:50%;transform:translateX(-50%)}
+.boussoleJeu .estJeu{right:4px;top:50%;transform:translateY(-50%)}
+.boussoleJeu .ouestJeu{left:3px;top:50%;transform:translateY(-50%)}
+.boussoleJeu .aiguilleJeu{
+ position:absolute;top:14px;left:14px;width:19px;height:19px;
+ display:grid;place-items:center;font:900 18px system-ui;color:#69f3ef;
+ text-shadow:0 0 7px #74fff2;transform-origin:50% 50%;will-change:transform;
+}
+#boussoleHUD{position:absolute;top:5px;left:-53px;z-index:4}
+.carteCadre{position:relative}
+#boussoleCarte{position:absolute;top:65px;right:16px;width:55px;height:55px;z-index:2}
+#boussoleCarte .aiguilleJeu{top:17px;left:17px}
+@media(max-width:660px){#boussoleHUD{left:-46px;width:42px;height:42px}
+ #boussoleHUD .aiguilleJeu{top:12px;left:12px;width:16px;height:16px;font-size:15px}
+ #boussoleHUD span:not(.aiguilleJeu){font-size:8px}
+ #boussoleCarte{top:60px;right:12px}}
 #nomQuartier{color:#eaf1e4;font:600 10px Georgia,serif;text-shadow:0 2px 6px black;text-align:center;max-width:139px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:660px){#radar{width:101px;height:117px;top:max(9px,env(safe-area-inset-top));right:max(7px,env(safe-area-inset-right))}#miniCarte{width:99px;height:99px}#nomQuartier{font-size:9px;max-width:106px}}
 
@@ -253,7 +279,7 @@ body.cinematique-magie #interfaceMobile,body.cinematique-magie #notification{dis
     <div id="alerte" hidden>⚠ INSTINCT DE SURVIE : +1 RANG</div>
   </header>
 
-  <div id="radar" aria-label="Mini-carte de la ville"><canvas id="miniCarte" width="160" height="160"></canvas><span id="nomQuartier">Cité des Portails</span></div>
+  <div id="radar" aria-label="Mini-carte de la ville"><div class="boussoleJeu" id="boussoleHUD" aria-label="Boussole de direction"><span class="nordJeu">N</span><span class="estJeu">E</span><span class="sudJeu">S</span><span class="ouestJeu">O</span><span class="aiguilleJeu" aria-hidden="true">▲</span></div><canvas id="miniCarte" width="160" height="160"></canvas><span id="nomQuartier">Cité des Portails</span></div>
   <div id="objectif">Découvrir la Cité des Portails</div>
   <div id="notification" role="status" aria-live="polite"></div>
 
@@ -4574,9 +4600,26 @@ const carteEcran=document.createElement("section");
 carteEcran.id="carteGlobale";
 carteEcran.hidden=true;
 carteEcran.setAttribute("aria-label","Carte complète du monde humain");
-carteEcran.innerHTML='<div class="carteCadre"><header class="carteEntete"><div><strong>RÉGION HUMAINE</strong><small>MONDE OUVERT · 3,6 × 3,6 km</small></div><button id="fermerGrandeCarte" aria-label="Fermer la carte">✕</button></header><canvas id="carteGlobaleCanvas" width="560" height="560"></canvas><p id="carteLegende">La cité centrale, les routes et cinq bourgs sont accessibles à pied.</p></div>';
+carteEcran.innerHTML='<div class="carteCadre"><header class="carteEntete"><div><strong>RÉGION HUMAINE</strong><small>MONDE OUVERT · 3,6 × 3,6 km</small></div><button id="fermerGrandeCarte" aria-label="Fermer la carte">✕</button></header><canvas id="carteGlobaleCanvas" width="560" height="560"></canvas><div class="boussoleJeu" id="boussoleCarte" aria-label="Boussole de la carte"><span class="nordJeu">N</span><span class="estJeu">E</span><span class="sudJeu">S</span><span class="ouestJeu">O</span><span class="aiguilleJeu" aria-hidden="true">▲</span></div><p id="carteLegende">La cité centrale, les routes et cinq bourgs sont accessibles à pied.</p></div>';
 document.body.appendChild(carteEcran);
 let destinationCarte=null;
+const aiguillesBoussole=[document.querySelector("#boussoleHUD .aiguilleJeu"),
+ carteEcran.querySelector("#boussoleCarte .aiguilleJeu")];
+function actualiserBoussole(){
+ const angle=-cameraAngle;
+ for(const aiguille of aiguillesBoussole)aiguille.style.transform="rotate("+angle+"rad)";
+}
+function dessinerConeCamera(c,x,y,longueur=28){
+ // La flèche indique la direction du regard, pas seulement celle de la marche.
+ c.save();c.translate(x,y);c.rotate(-cameraAngle);
+ c.fillStyle="rgba(103,239,229,.18)";
+ c.strokeStyle="#6df3e9";c.lineWidth=1.7;
+ c.beginPath();c.moveTo(0,0);c.arc(0,0,longueur,-Math.PI/2-.30,-Math.PI/2+.30);
+ c.closePath();c.fill();c.stroke();
+ c.beginPath();c.moveTo(-4,-longueur+5);c.lineTo(0,-longueur-4);
+ c.lineTo(4,-longueur+5);c.stroke();
+ c.restore();
+}
 function cartePoint(x,z){
   const r=region==="foret"?visuals.forestRadius:city.mapRadius;
   return {x:280+x/r*247,y:280+z/r*247};
@@ -4628,6 +4671,7 @@ function dessinerCarteElfique(c){
     c.fillStyle="#f5e8ce";c.fillText(place.name,p.x,p.y+23);
   }
   const me=cartePoint(heros.position.x,heros.position.z);
+  dessinerConeCamera(c,me.x,me.y,29);
   c.fillStyle="#fff7d5";c.strokeStyle="#1d3534";c.lineWidth=2;
   c.beginPath();c.arc(me.x,me.y,7,0,6.283);c.fill();c.stroke();
   if(destinationCarte){
@@ -4736,6 +4780,7 @@ function dessinerGrandeCarte(){
     c.strokeStyle=portal.color;c.lineWidth=3;c.beginPath();c.arc(p.x,p.y,5,0,6.283);c.stroke();
   }
   const me=cartePoint(heros.position.x,heros.position.z);
+  dessinerConeCamera(c,me.x,me.y,29);
   c.fillStyle="#fff6d0";c.strokeStyle="#233f41";c.lineWidth=2;
   c.beginPath();c.arc(me.x,me.y,7,0,6.283);c.fill();c.stroke();
   if(destinationCarte){
@@ -4819,6 +4864,7 @@ function dessinerMiniCarte() {
       half+(a.z-heros.position.z)*scale);c.stroke();
     const cx=half+(a.x-heros.position.x)*scale,cz=half+(a.z-heros.position.z)*scale;
     c.fillStyle="#d9e3ac";c.beginPath();c.arc(cx,cz,5,0,Math.PI*2);c.fill();
+    dessinerConeCamera(c,half,half,27);
     c.translate(half,half);c.rotate(heros.rotation.y);
     c.fillStyle="#fff2cd";c.beginPath();c.moveTo(0,-10);
     c.lineTo(6,7);c.lineTo(-6,7);c.closePath();c.fill();
@@ -4874,6 +4920,7 @@ function dessinerMiniCarte() {
       missionGuilde===1 && lieu.id==="marche";
     point(lieu.entrance.x,lieu.entrance.z,cible?"#a8eea6":"#edcf83",cible?4:2.4);
   }
+  dessinerConeCamera(c,half,half,27);
   c.translate(half,half);
   c.rotate(heros.rotation.y);
   c.fillStyle="#fbebc0";c.strokeStyle="#1c2d31";c.lineWidth=1.6;
@@ -4882,6 +4929,7 @@ function dessinerMiniCarte() {
   c.restore();
 }
 function miseAJourInterface() {
+  actualiserBoussole();
   const avantStatut=!story.donnees.prologueTermine;
   document.querySelector("#statutBouton").hidden=avantStatut;
   document.querySelector("#niveau").hidden=avantStatut;
