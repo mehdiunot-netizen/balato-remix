@@ -3560,7 +3560,6 @@ function rangerVelo(){
 }
 function basculerVelo(){
  if(magie3D||panneauOuvert||story.isOpen()||carteMondeOuverte)return;
- if(region==="donjon"){message("Le vélo ne peut pas entrer dans les donjons.",2.2);return;}
  if(veloActif){rangerVelo();message("Vélo rangé.",1.8);}
  else{
    veloActif=true;veloElectrique.visible=true;
@@ -4130,7 +4129,6 @@ function creerOmbre(x,z) {
 }
 
 function genererDonjon() {
-  rangerVelo();
   origineDonjon = region;
   region = "donjon";
   mortsDonjon = 0;
@@ -4870,7 +4868,6 @@ function dessinerMiniCarte() {
   c.restore();
 }
 function miseAJourInterface() {
-  boutonVelo.hidden=region==="donjon";
   const avantStatut=!story.donnees.prologueTermine;
   document.querySelector("#statutBouton").hidden=avantStatut;
   document.querySelector("#niveau").hidden=avantStatut;
