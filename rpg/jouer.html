@@ -4439,7 +4439,7 @@ canvas.addEventListener("pointermove", e => {
   if (e.pointerId !== cameraPointer) return;
   cameraAngle -= (e.clientX - ancienX) * .007;
   cameraInclinaison=Math.max(-.09-CAMERA_PITCH_BASE,
-    Math.min(1.22-CAMERA_PITCH_BASE,cameraInclinaison-(e.clientY-ancienY)*.005));
+    Math.min(1.22-CAMERA_PITCH_BASE,cameraInclinaison+(e.clientY-ancienY)*.005));
   ancienX = e.clientX;
   ancienY = e.clientY;
 });
