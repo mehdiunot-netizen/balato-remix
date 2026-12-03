@@ -31,3 +31,11 @@ Cette note utilisateur prévaut sur les anciennes propositions contradictoires. 
 - **Branches jamais découvertes : cases grisées**, non activées, sans scène, détail narratif, solution ou cinématique dévoilée. Leur place et leurs connexions dans l'arbre deviennent visibles à la fin, mais leur contenu reste à découvrir en jouant; les cases peuvent porter un titre générique ou « ??? ».
 - Les états découvert/non découvert sont sauvegardés entre les vies. Le joueur peut continuer ou recommencer pour explorer de nouvelles branches et dégriser progressivement les cases.
 - **Statut : règle de conception confirmée, non implémentée ni vérifiée sur iPhone**. L'arbre réel doit être dérivé des embranchements existants et de ceux que les futurs arcs ajouteront, sans inventer de faux parcours.
+
+## Déclenchement invisible des cinématiques en monde ouvert (validé le 4 décembre 2026)
+- **Du point de vue du joueur**, les cinématiques surgissent naturellement, avec une impression d'imprévu pendant l'exploration libre. Le joueur ne connaît pas à l'avance quelle action, rencontre, localisation ou situation déclenchera quelle scène : aucune liste de conditions, icône de quête révélatrice ou notification « cinématique à débloquer ».
+- **Du point de vue du système**, chaque scène narrative importante possède des conditions cachées cohérentes : lieux traversés, moments, personnages présents, décisions, relations, objets, événements antérieurs et souvenirs d'autres vies. Elles ne sont pas purement aléatoires et doivent répondre aux actions du joueur.
+- Le hasard peut moduler **l'occasion, la variante ou le moment** d'une rencontre secondaire, mais ne doit pas supprimer arbitrairement un événement fondateur indispensable à la continuité de l'intrigue ni annuler les conséquences d'un choix.
+- Les conditions peuvent se combiner : par exemple, un retour à la Guilde avec un indice connu ou une relation particulière débloque une scène différente. Ne pas présenter ces exemples comme déjà codés.
+- Après déclenchement, reprendre le contrôle naturellement et enregistrer l'événement/branche dans la Chronique. Les secrets et conditions non découverts restent cachés pendant le jeu. À la véritable fin, afficher tout l'arbre, mais laisser les branches non vécues **grisées sans spoilers**.
+- **Statut : règle de conception**, non déclarée comme implémentée dans le moteur.
