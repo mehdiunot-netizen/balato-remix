@@ -9,19 +9,52 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x101c29);
-scene.fog = new THREE.Fog(0x101c29, 21, 65);
-scene.add(new THREE.HemisphereLight(0x9ccaf1, 0x152219, 2.2));
-const soleil = new THREE.DirectionalLight(0xffe6be, 2.0);
-soleil.position.set(6, 15, 8);
+scene.background = new THREE.Color(0x8190a1);
+scene.fog = new THREE.Fog(0x89919a, 34, 250);
+scene.add(new THREE.HemisphereLight(0x98b8d4, 0x344534, 1.75));
+const soleil = new THREE.DirectionalLight(0xffc99d, 2.65);
+soleil.position.set(-35, 50, -40);
 scene.add(soleil);
 
-const camera = new THREE.PerspectiveCamera(63, 1, .1, 100);
+const camera = new THREE.PerspectiveCamera(63, 1, .1, 340);
 const horloge = new THREE.Clock();
 const monde = new THREE.Group();
 scene.add(monde);
+
+// Ciel crépusculaire dynamique, léger et sans textures externes.
+const ciel = new THREE.Mesh(new THREE.SphereGeometry(290, 28, 18), new THREE.ShaderMaterial({
+  vertexShader: "varying vec3 vDirection; void main(){vDirection=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+  fragmentShader: `precision mediump float;
+    varying vec3 vDirection;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float noise(vec2 p){
+      vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+      return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),
+                 mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);
+    }
+    void main(){
+      vec3 d=normalize(vDirection);
+      float h=d.y;
+      vec3 warm=vec3(.98,.53,.37);
+      vec3 col=mix(warm,vec3(.30,.43,.65),smoothstep(-.17,.70,h));
+      col=mix(col,vec3(.13,.20,.35),smoothstep(.48,1.0,h)*.38);
+      vec2 c=d.xz*9.0+d.y*3.0;
+      float clouds=noise(c*1.8)+.42*noise(c*3.6);
+      float strata=smoothstep(.66,.99,clouds)*smoothstep(-.12,.25,h);
+      col=mix(col,vec3(.82,.54,.54),strata*.56);
+      float sun=dot(d,normalize(vec3(-.52,.17,-.84)));
+      col+=vec3(1.,.56,.24)*pow(max(0.,sun),95.)*.61;
+      col+=vec3(1.,.36,.18)*pow(max(0.,sun),9.)*.11;
+      gl_FragColor=vec4(col,1.);
+    }`,
+  side: THREE.BackSide, depthWrite:false, fog:false
+}));
+ciel.renderOrder = -20;
+scene.add(ciel);
 
 const mat = (couleur, emissive = 0x000000) =>
   new THREE.MeshStandardMaterial({ color: couleur, roughness: .8, emissive, emissiveIntensity: .4 });
@@ -118,12 +151,122 @@ function arbre(x, z, echelle) {
   mesh(new THREE.ConeGeometry(.8, 2.2, 7), materiaux.feuillage, arbreG, 0, 5, 0);
 }
 
+
+/* Panorama de démonstration : silhouette lointaine non traversable, pour garder
+   les combats du prototype et les contrôles iPhone sans alourdir le monde. */
+const palettePanorama = {
+  montagnes:mat(0x485c6b), lointain:mat(0x5d6575),
+  pierre:mat(0x827e78), mur:mat(0xaaa093),
+  toiture:mat(0x5a5665), ombre:mat(0x384856),
+  bois:mat(0x675042), feuillage:mat(0x345d47),
+  herbe:mat(0x416c4a), chemin:mat(0xb0a392),
+  dore:mat(0xb9a079,0x3b2919)
+};
+const lumiereCascade = new THREE.MeshBasicMaterial({
+  color:0x9fdbea,transparent:true,opacity:.78,side:THREE.DoubleSide,depthWrite:false
+});
+const bleuTour = new THREE.MeshBasicMaterial({color:0x9b89ff});
+const luneTour = new THREE.PointLight(0x9b83ff,0,16,2);
+scene.add(luneTour);
+function creerPanorama() {
+  const p=palettePanorama;
+  // Grandes crêtes visibles au-delà des limites jouables.
+  for (let i=0;i<11;i++){
+    const x=-145+i*29,z=-155-(i%3)*23;
+    const pic=mesh(new THREE.ConeGeometry(34+i%3*8,48+i%4*17,5),
+      i%2?p.montagnes:p.lointain,monde,x,14,z);
+    pic.rotation.y=i*1.17;
+  }
+  // Éperons rocheux et plateau d'une ville de fantasy.
+  for(let i=0;i<12;i++){
+    const x=-78+i*15;
+    const roc=mesh(new THREE.DodecahedronGeometry(1,0),p.montagnes,monde,x,-6,-92);
+    roc.scale.set(11,15+(i%3)*3,17);
+  }
+  boite(114,8,34,p.pierre,monde,10,2,-95);
+  boite(112,9,2,p.mur,monde,10,12,-79);
+  for(let i=0;i<22;i++){
+    const x=-44+i*5;
+    boite(3.0,2.5,2.5,p.mur,monde,x,17.4,-79);
+  }
+  for(let i=0;i<18;i++){
+    const x=-43+i*5.7, z=-101+(i%4)*4.1;
+    const h=7+(i*11%8);
+    boite(4.3,h,5.2,i%4?p.pierre:p.mur,monde,x,10+h/2,z);
+    const toit=mesh(new THREE.ConeGeometry(4.15,4,4),p.toiture,monde,x,12+h,z);
+    toit.rotation.y=Math.PI/4;
+  }
+  // Donjons, palais et hautes flèches sur l'horizon.
+  for(const t of [{x:-40,z:-93,h:25},{x:-4,z:-109,h:35},{x:55,z:-95,h:27}]){
+    boite(8,t.h,8,p.mur,monde,t.x,9+t.h/2,t.z);
+    const toit=mesh(new THREE.ConeGeometry(6.0,9.5,5),p.toiture,monde,t.x,12+t.h,t.z);
+    toit.rotation.y=.35;
+    for(let j=0;j<3;j++)boite(.6,1.8,.7,p.ombre,monde,t.x,11+j*4,t.z-4.04);
+  }
+  // La Tour immuable : visible, mais pas un nouvel étage jouable.
+  const tx=25,tz=-147;
+  boite(10,66,10,p.ombre,monde,tx,41,tz);
+  boite(5,78,5,p.pierre,monde,tx,42,tz);
+  for(let i=0;i<4;i++){
+    boite(13,1.2,13,p.mur,monde,tx,21+i*15,tz);
+    const anneau=mesh(new THREE.TorusGeometry(9.1,.54,6,32),p.dore,monde,tx,22+i*15,tz);
+    anneau.rotation.x=.24+i*.13;
+  }
+  const sommet=mesh(new THREE.ConeGeometry(5,17,6),p.ombre,monde,tx,91,tz);
+  sommet.rotation.y=.33;
+  const rayon=mesh(new THREE.CylinderGeometry(.38,.7,24,8),bleuTour,monde,tx,107,tz);
+  rayon.material=bleuTour;
+  // Deux cascades traversent les escarpements sous les remparts.
+  for(const [x,z] of [[-33,-76],[58,-80]]){
+    const chute=mesh(new THREE.PlaneGeometry(4.2,22),lumiereCascade,monde,x,5,z);
+    chute.rotation.y=.08;
+    mesh(new THREE.SphereGeometry(3,8,5),p.lointain,monde,x,-7,z);
+  }
+  // Rivière et pont de pierre vus depuis la clairière.
+  const eau=mesh(new THREE.PlaneGeometry(8,55),
+    new THREE.MeshBasicMaterial({color:0x527f8e,transparent:true,opacity:.82,side:THREE.DoubleSide}),
+    monde,17,.016,-51);
+  eau.rotation.x=-Math.PI/2;
+  for(let i=0;i<7;i++)boite(5.1,.48,2.3,p.pierre,monde,15.5,.5,-27-i*3.2);
+  for(const x of [11.9,19.1])for(let i=0;i<5;i++)
+    boite(.65,1.3,.65,p.mur,monde,x,1.2,-29-i*5);
+  // Éléments proches de la caméra, à l'écart du couloir de jeu.
+  for(let i=0;i<45;i++){
+    const x=Math.sin(i*19.7)*21,z=Math.cos(i*7.1)*17;
+    if(Math.abs(x)<4.4&&z>-16)continue;
+    const r=.22+(i%5)*.09;
+    const pierre=mesh(new THREE.IcosahedronGeometry(1,0),i%3?p.ombre:p.pierre,monde,x,r*.35,z);
+    pierre.scale.set(r*1.9,r*.8,r*1.5);
+  }
+  for(let i=0;i<100;i++){
+    const x=Math.sin(i*42.18)*20,z=Math.cos(i*21.6)*17;
+    if(Math.abs(x)<2.5&&z>-14&&z<12)continue;
+    const fleur=mesh(new THREE.ConeGeometry(.045,.2,3),i%5?p.herbe:p.dore,monde,x,.12,z);
+    fleur.rotation.z=Math.sin(i)*.22;
+  }
+  // L'entrée du portail reste dégagée et les interactions sont inchangées.
+  for(let i=0;i<16;i++){
+    const z=7-i*1.12;
+    const x=Math.sin(i*2.3)*.36;
+    const dalle=boite(2.4+.3*(i%3),.10,.68,p.chemin,monde,x,-.004,z);
+    dalle.rotation.y=Math.sin(i*4.6)*.08;
+  }
+  for(const x of [-5,5]){
+    boite(.37,2.6,.38,p.pierre,monde,x,1.3,-1.0);
+    mesh(new THREE.OctahedronGeometry(.32,0),p.dore,monde,x,2.8,-1.0);
+  }
+}
+
 function genererForet() {
   region = "foret";
   effacerMonde();
-  scene.background.setHex(0x142a37);
-  scene.fog.color.setHex(0x142a37);
-  decorSol(0x243b30);
+  scene.background.setHex(0x8190a1);
+  scene.fog.color.setHex(0x89919a);
+  scene.fog.near=34;
+  scene.fog.far=250;
+  ciel.visible=true;
+  decorSol(0x42634c);
+  creerPanorama();
   for (let i = 0; i < 53; i++) {
     const x = Math.sin(i * 19.3) * 23;
     const z = Math.cos(i * 13.7) * 24;
@@ -160,6 +303,9 @@ function genererDonjon() {
   effacerMonde();
   scene.background.setHex(0x171326);
   scene.fog.color.setHex(0x171326);
+  scene.fog.near=15;
+  scene.fog.far=68;
+  ciel.visible=false;
   decorSol(0x242637);
   for (let i = 0; i < 14; i++) {
     const x = i % 2 ? -13 : 13;
@@ -491,6 +637,8 @@ function afficher(dt) {
   );
   camera.position.lerp(cible, 1 - Math.exp(-7 * dt));
   camera.lookAt(heros.position.x, 1.3, heros.position.z);
+  ciel.position.copy(camera.position);
+  luneTour.intensity=region==="foret"?0:0;
   if (portail) portail.children[1].rotation.z += dt * .16;
   renderer.render(scene, camera);
 }
