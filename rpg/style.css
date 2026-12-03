@@ -53,3 +53,36 @@ button:active{filter:brightness(1.42);transform:scale(.97)}
 #aide strong{color:#e4efff}
 @media (max-width:660px){#hud{gap:6px}.identite{min-width:115px}.identite strong{font-size:12px}.jauges{max-width:135px}#alerte{font-size:9px;max-width:127px;padding:5px}#objectif{top:103px;max-width:60vw;font-size:10px}#aide{display:none}#actions{grid-template-columns:repeat(2,82px);gap:6px}.boutonAction{height:52px;font-size:11px}#pad{width:115px;height:115px;bottom:24px;left:15px}}
 @media (orientation:portrait){#objectif{top:140px}#actions{bottom:42px}#pad{bottom:45px}#hud{flex-wrap:wrap}}
+
+
+/* Prototype cinématique : HUD en jeu discret, sans bloquer le joystick tactile. */
+:root{font-family:system-ui,-apple-system,Arial,sans-serif;color:#f6ecda;background:#1a2432}
+#hud{gap:12px;filter:drop-shadow(0 3px 8px #0a1017b6)}
+.identite strong{font-family:Georgia,serif;color:#f3dfbb;font-size:16px;letter-spacing:.025em}
+.identite span{color:#e4d7c4}
+.jauges{background:rgba(17,23,31,.48);border:1px solid rgba(223,190,139,.35);backdrop-filter:blur(5px)}
+.jaugeValeur.vie{background:linear-gradient(90deg,#8e3546,#d35c65)}
+.jaugeValeur.endurance{background:linear-gradient(90deg,#337e84,#88c2a8)}
+#statutBouton{background:rgba(36,41,54,.72);border-color:#c6a77f;color:#f6e5c9}
+#objectif{top:137px;left:14px;transform:none;text-align:left;max-width:min(270px,57vw);border-radius:5px;
+  background:linear-gradient(100deg,rgba(24,26,34,.68),rgba(24,26,34,.1));
+  color:#f1ddbb;border:0;border-left:2px solid #d2b47d;box-shadow:none;padding:10px 13px;
+  font:600 12px Georgia,serif;text-shadow:0 1px 5px #000}
+#notification{background:rgba(22,26,39,.72);color:#ffefd5;border-color:rgba(226,199,145,.56)}
+#pad{background:rgba(22,34,42,.24);border:1px solid rgba(238,233,210,.48);backdrop-filter:blur(3px)}
+#stick{background:radial-gradient(circle at 30% 20%,rgba(238,225,200,.7),rgba(86,116,130,.44));border-color:rgba(255,239,209,.67)}
+.boutonAction{border:1px solid rgba(244,224,189,.55);border-radius:50%;box-shadow:0 6px 16px #0c142480}
+#attaque{background:linear-gradient(140deg,rgba(105,51,56,.87),rgba(54,49,62,.83))}
+#pouvoir{background:linear-gradient(140deg,rgba(78,69,121,.88),rgba(40,56,85,.83))}
+#esquive{background:linear-gradient(140deg,rgba(50,86,72,.84),rgba(42,64,69,.81))}
+#panneau .panneauInterne{border-color:#c7ad80;background:linear-gradient(160deg,#1c2734,#111c2c)}
+#panneau .panneauTitre h1{color:#efd4a7;font-family:Georgia,serif}
+@media(max-width:660px){
+  #objectif{top:128px;left:10px;max-width:50vw;font-size:11px;padding:7px 9px}
+  .identite strong{font-size:13px}
+  .jauges{max-width:125px}
+  .boutonAction{border-radius:50%;height:57px;width:77px;font-size:10px}
+  #actions{grid-template-columns:repeat(2,77px);gap:8px}
+  #pad{height:113px;width:113px}
+}
+@media(orientation:portrait){#objectif{top:150px}}
