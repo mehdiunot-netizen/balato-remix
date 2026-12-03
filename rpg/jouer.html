@@ -3424,9 +3424,14 @@ const tunique = mat(0x2d5a6e), tuniqueClair = mat(0x477d8a),
 mesh(new THREE.CylinderGeometry(.31, .48, 1.1, 12), tunique, heros, 0, 1.28, 0);
 mesh(new THREE.SphereGeometry(.48, 12, 8), tuniqueClair, heros, 0, 1.69, 0).scale.set(1,.38,.84);
 mesh(new THREE.CylinderGeometry(.42,.43,.12,12), cuir, heros, 0,.91,0);
+const jambesHero=[];
 for(let i=-1;i<=1;i+=2){
-  mesh(new THREE.CylinderGeometry(.14,.16,.78,9), tunique, heros, i*.25,.45,0);
-  mesh(new THREE.CylinderGeometry(.19,.21,.4,9), bottes, heros,i*.25,.22,-.015);
+  const jambe=new THREE.Group();
+  jambe.position.set(i*.25,.84,0);
+  heros.add(jambe);
+  jambesHero.push(jambe);
+  mesh(new THREE.CylinderGeometry(.14,.16,.78,9), tunique, jambe,0,-.39,0);
+  mesh(new THREE.CylinderGeometry(.19,.21,.4,9), bottes, jambe,0,-.62,-.015);
   mesh(new THREE.SphereGeometry(.20,10,8), bronze, heros,i*.43,1.67,0).scale.set(1,.7,.9);
 }
 mesh(new THREE.CylinderGeometry(.17,.18,.23,10), materiaux.peau, heros,0,1.83,0);
@@ -3442,6 +3447,7 @@ const brasDroit=mesh(new THREE.CylinderGeometry(.125,.14,.82,10),tunique,heros,.
 brasDroit.rotation.z=.12;
 mesh(new THREE.SphereGeometry(.13,10,8),cuir,heros,-.56,.86,0);
 mesh(new THREE.SphereGeometry(.13,10,8),cuir,heros,.56,.86,0);
+// Animation procédurale du héros : indépendante du chargement d'un modèle externe.
 const capeForme=new THREE.Shape();
 capeForme.moveTo(-.39,0);capeForme.lineTo(.39,0);capeForme.lineTo(.62,-1.45);
 capeForme.quadraticCurveTo(0,-1.64,-.63,-1.44);capeForme.closePath();
@@ -3480,6 +3486,29 @@ const coeurPorte=mesh(new THREE.IcosahedronGeometry(.2,1),
     metalness:.16,roughness:.22}),heros,.73,1.0,-.26);
 coeurPorte.visible=false;
 scene.add(heros);
+// Effets de combat réutilisables : deux maillages, sans allocation par image.
+const traceAttaque=new THREE.Mesh(
+  new THREE.RingGeometry(.85,1.8,24,1,.28,Math.PI-.56),
+  new THREE.MeshBasicMaterial({color:0xffe6b5,transparent:true,opacity:0,
+    depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+traceAttaque.rotation.x=-Math.PI/2;
+traceAttaque.position.set(0,1.18,-.34);
+traceAttaque.visible=false;
+heros.add(traceAttaque);
+const chocCombat=new THREE.Mesh(new THREE.RingGeometry(.32,.68,24),
+  new THREE.MeshBasicMaterial({color:0xffd18a,transparent:true,opacity:0,
+    depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+chocCombat.visible=false;
+scene.add(chocCombat);
+let impactRestant=0;
+function montrerImpact(cible,special){
+  chocCombat.position.copy(cible);
+  chocCombat.position.y+=1.2;
+  chocCombat.material.color.setHex(special?0xb6a3ff:0xffdb94);
+  chocCombat.scale.setScalar(.6);
+  chocCombat.visible=true;
+  impactRestant=.24;
+}
 
 // Les géométries primitives ci-dessus servent uniquement de secours si les modèles libres ne chargent pas.
 let modeleChevalier=null, modeleSquelette=null, copierRig=null;
@@ -3591,6 +3620,9 @@ function message(texte, secondes = 3.8) {
 }
 
 function effacerMonde() {
+  impactRestant=0;
+  chocCombat.visible=false;
+  traceAttaque.visible=false;
   while (monde.children.length) {
     const objet = monde.children[0];
     monde.remove(objet);
@@ -3957,12 +3989,12 @@ function genererForet() {
   portail = creerPortail(0, -11);
   portailRetour = creerPortail(12, 12);
   creerRoyaumeElfique();
-  heros.position.set(11, 0, 7);
+  heros.position.set(0, 0, 5);
   poserHerosAuSol();
   tailleAge();
   heros.rotation.y = 0;
   recadrerCamera();
-  message("La forêt inconnue. Une présence magique t'attire vers les ruines.", 5);
+  message("Forêt éternelle : Vaelthar et la princesse se trouvent dans cette clairière.", 5);
   story.entrerMondeElfique();
 }
 
@@ -4181,6 +4213,7 @@ function frapper(special = false) {
   etat.endurance = Math.max(0, etat.endurance - cout);
   dernierCoup = temps;
   animationAttaque = .22;
+  traceAttaque.material.color.setHex(special?0xa9a0ff:0xffe6b5);
   if(actionsHero.attack){
     const action=actionsHero.attack;
     action.reset().play();
@@ -4192,6 +4225,8 @@ function frapper(special = false) {
   const cible = viserCible(special ? 3.6 : 2.8);
   if (cible) {
     cible.vie -= degats;
+    cible.impactRestant=.22;
+    montrerImpact(cible.groupe.position,special);
     cible.groupe.position.x -= Math.sin(heros.rotation.y) * .33;
     cible.groupe.position.z -= Math.cos(heros.rotation.y) * .33;
     if (special) progresserMaitrise(etat, selection, 24);
@@ -4770,7 +4805,9 @@ function miseAJourInterface() {
   const sortie=region==="donjon" && mortsDonjon>=3 &&
     distance(heros.position,{x:0,z:14})<4.2;
   document.querySelector("#entrer").hidden=!(presVille||presForet||sortie||dialogue||lieu||avantPoste);
-  document.querySelector("#objectif").textContent=region==="ville"?
+  const objectifVisible=document.querySelector("#objectif");
+  objectifVisible.style.setProperty("display",region==="ville"?"none":"block","important");
+  objectifVisible.textContent=region==="ville"?
     city.districtAt(heros.position)+" · Donjons terminés : "+etat.donjons:
     region==="foret"?"Forêt éternelle · Aeloria, rivière et ruines antiques":
     "Épreuve : Ombres "+mortsDonjon+"/3";
@@ -4794,8 +4831,13 @@ function actualiser(dt) {
   vitesseVerticale-=17*dt;
   if(hauteurSaut<=0){hauteurSaut=0;vitesseVerticale=Math.max(0,vitesseVerticale);}
   mouvementCourse += Math.hypot(dx,dz)*dt*11;
-  brasGauche.rotation.x = Math.sin(mouvementCourse)*.24;
-  brasDroit.rotation.x = -Math.sin(mouvementCourse)*.22;
+  const marche=Math.min(1,Math.hypot(dx,dz));
+  const cadence=Math.sin(mouvementCourse)*marche;
+  brasGauche.rotation.x = cadence*.34;
+  brasDroit.rotation.x = -cadence*.34;
+  jambesHero[0].rotation.x=cadence*.38;
+  jambesHero[1].rotation.x=-cadence*.38;
+  cape.rotation.x=-.07-marche*.12;
   const px=heros.position.x+dx*vitesse*dt;
   const pz=heros.position.z+dz*vitesse*dt;
   if(region==="ville"){
@@ -4826,7 +4868,24 @@ function actualiser(dt) {
   if(animationHero && !animationAttaque){
     changerAction(bouge?actionsHero.walk:actionsHero.idle);
   }
-  lame.rotation.z = animationAttaque ? Math.sin(animationAttaque * 23) * 1.3 : 0;
+  const phaseAttaque=animationAttaque>0?1-animationAttaque/.22:0;
+  const geste=animationAttaque>0?Math.sin(phaseAttaque*Math.PI):0;
+  if(geste){
+    brasDroit.rotation.x=-geste*1.35;
+    brasGauche.rotation.x=-geste*.7;
+  }
+  brasDroit.rotation.z=.12-geste*.55;
+  lame.rotation.z=geste*1.25;
+  traceAttaque.visible=region==="donjon"&&animationAttaque>0;
+  traceAttaque.material.opacity=geste*.65;
+  traceAttaque.scale.setScalar(.85+phaseAttaque*.4);
+  impactRestant=Math.max(0,impactRestant-dt);
+  chocCombat.visible=region==="donjon"&&impactRestant>0;
+  if(chocCombat.visible){
+    chocCombat.quaternion.copy(camera.quaternion);
+    chocCombat.scale.setScalar(.6+(1-impactRestant/.24)*1.3);
+    chocCombat.material.opacity=impactRestant/.24*.85;
+  }
 
   // L'endurance réduit les dégâts, jamais la vitesse ni la disponibilité des attaques.
   if (temps - dernierCoup >= 1.5) {
@@ -4845,13 +4904,33 @@ function actualiser(dt) {
         ennemi.groupe.rotation.y = Math.atan2(-vx, -vz);
       }
       ennemi.attaque -= dt;
+      ennemi.impactRestant=Math.max(0,(ennemi.impactRestant||0)-dt);
+      ennemi.gesteAttaque=Math.max(0,(ennemi.gesteAttaque||0)-dt);
       if (d < 2 && ennemi.attaque <= 0) {
         ennemi.attaque = 1.8;
+        ennemi.gesteAttaque=.35;
+        const anim=ennemi.animation;
+        if(anim?.actions.attack){
+          const action=anim.actions.attack;
+          action.reset().play();
+          if(anim.current&&anim.current!==action)action.crossFadeFrom(anim.current,.07,false);
+          anim.current=action;
+        }
         if (!invulnerabilite) {
           etat.vie = Math.max(0, etat.vie - 11);
           message("Griffe d'ombre : -11 PV", 1.15);
         }
       }
+      const anim=ennemi.animation;
+      if(anim&&!ennemi.gesteAttaque){
+        const prochaine=d<12&&d>1.6?anim.actions.walk:anim.actions.idle;
+        if(prochaine&&prochaine!==anim.current){
+          prochaine.reset().play();
+          prochaine.crossFadeFrom(anim.current,.12,false);
+          anim.current=prochaine;
+        }
+      }
+      ennemi.groupe.rotation.x=(ennemi.impactRestant/.22)*.16-(ennemi.gesteAttaque/.35)*.2;
       ennemi.groupe.position.y = Math.sin(temps * 3 + ennemi.groupe.position.x) * .1;
     }
     etat.alerte = ennemis.some(e => distance(heros.position, e.groupe.position) < 10);
