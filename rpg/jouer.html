@@ -3070,13 +3070,22 @@ scene.add(soleil);
 const camera = new THREE.PerspectiveCamera(61, 1, .1, 380);
 const CAMERA_RECUL = 6.8;
 const CAMERA_HAUTEUR = 5.05;
-function recadrerCamera() {
-  camera.position.set(
-    heros.position.x+Math.sin(cameraAngle)*CAMERA_RECUL,
-    heros.position.y+CAMERA_HAUTEUR,
-    heros.position.z+Math.cos(cameraAngle)*CAMERA_RECUL
+const CAMERA_CIBLE = 1.46;
+const CAMERA_DISTANCE = Math.hypot(CAMERA_RECUL,CAMERA_HAUTEUR-CAMERA_CIBLE);
+const CAMERA_PITCH_BASE = Math.atan2(CAMERA_HAUTEUR-CAMERA_CIBLE,CAMERA_RECUL);
+// Orbite à deux axes : la distance et le zoom restent fixes.
+function positionVoulueCamera(){
+  const pitch=Math.max(-.09,Math.min(1.22,CAMERA_PITCH_BASE+cameraInclinaison));
+  const reculHorizontal=Math.cos(pitch)*CAMERA_DISTANCE;
+  return new THREE.Vector3(
+    heros.position.x+Math.sin(cameraAngle)*reculHorizontal,
+    heros.position.y+CAMERA_CIBLE+Math.sin(pitch)*CAMERA_DISTANCE,
+    heros.position.z+Math.cos(cameraAngle)*reculHorizontal
   );
-  camera.lookAt(heros.position.x,heros.position.y+1.46,heros.position.z);
+}
+function recadrerCamera() {
+  camera.position.copy(positionVoulueCamera());
+  camera.lookAt(heros.position.x,heros.position.y+CAMERA_CIBLE,heros.position.z);
 }
 const horloge = new THREE.Clock();
 const monde = new THREE.Group();
@@ -3217,6 +3226,7 @@ let figuresElfiques = null;
 let mortsDonjon = 0;
 let portail = null;
 let cameraAngle = 0;
+let cameraInclinaison = 0; // Glissement vertical du doigt, borné pour rester au-dessus du sol.
 let dernierCoup = -9;
 let actionDisponible = 0;
 let specialDisponible = 0;
@@ -4417,17 +4427,21 @@ canvas.addEventListener("dblclick", stopperZoom, {passive:false});
 canvas.addEventListener("wheel", e => {
   if(e.ctrlKey)stopperZoom(e);
 }, {passive:false});
-let cameraPointer = null, ancienX = 0;
+let cameraPointer = null, ancienX = 0, ancienY = 0;
 canvas.addEventListener("pointerdown", e => {
-  if (e.clientX < window.innerWidth * .32) return;
+  if (e.clientX < window.innerWidth * .32 || cameraPointer!==null) return;
   cameraPointer = e.pointerId;
   ancienX = e.clientX;
+  ancienY = e.clientY;
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener("pointermove", e => {
   if (e.pointerId !== cameraPointer) return;
   cameraAngle -= (e.clientX - ancienX) * .007;
+  cameraInclinaison=Math.max(-.09-CAMERA_PITCH_BASE,
+    Math.min(1.22-CAMERA_PITCH_BASE,cameraInclinaison-(e.clientY-ancienY)*.005));
   ancienX = e.clientX;
+  ancienY = e.clientY;
 });
 const relacherCamera = e => { if (e.pointerId === cameraPointer) cameraPointer = null; };
 canvas.addEventListener("pointerup", relacherCamera);
@@ -5092,15 +5106,9 @@ function afficher(dt) {
     renderer.render(scene,camera);
     return;
   }
-  const hauteur = CAMERA_HAUTEUR - 2.2;
-  const recul = CAMERA_RECUL;
-  const cible = new THREE.Vector3(
-    heros.position.x + Math.sin(cameraAngle) * recul,
-    heros.position.y + hauteur + 2.2,
-    heros.position.z + Math.cos(cameraAngle) * recul
-  );
-  camera.position.lerp(cible, 1 - Math.exp(-7 * dt));
-  camera.lookAt(heros.position.x, heros.position.y + 1.46, heros.position.z);
+  const cible=positionVoulueCamera();
+  camera.position.lerp(cible,1-Math.exp(-7*dt));
+  camera.lookAt(heros.position.x,heros.position.y+CAMERA_CIBLE,heros.position.z);
   for(const p of [portail,portailRetour]){
     if(!p)continue;
     p.children[1].rotation.z+=dt*.16;
