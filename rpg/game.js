@@ -94,12 +94,35 @@ let selection = "frappeConcentree";
 let messageEffacement = 0;
 let temps = 0;
 
+// Silhouette 3D du héros : proportions humanoïdes et équipement visibles de dos.
 const heros = new THREE.Group();
-mesh(new THREE.CylinderGeometry(.42, .48, 1.25, 8), materiaux.heros, heros, 0, 1.1, 0);
-mesh(new THREE.SphereGeometry(.31, 10, 8), materiaux.peau, heros, 0, 2.0, 0);
-boite(.85, .95, .15, materiaux.cape, heros, 0, 1.05, .34);
-boite(.12, 1.25, .12, mat(0xc8d7e9), heros, .65, 1.05, -.22);
-const lame = boite(.17, 1.0, .13, mat(0xe8ecf1), heros, .7, 1.38, -.4);
+const cuir=mat(0x292a35), capeSombre=new THREE.MeshStandardMaterial({
+  color:0x292d3c,roughness:.94,side:THREE.DoubleSide
+});
+const cheveux=mat(0x171d25), metal=mat(0xb3b3b9), ornement=mat(0x99805d);
+mesh(new THREE.CylinderGeometry(.39,.49,1.12,8),materiaux.heros,heros,0,1.18,0);
+mesh(new THREE.SphereGeometry(.32,12,10),materiaux.peau,heros,0,2.04,0);
+mesh(new THREE.SphereGeometry(.335,12,8),cheveux,heros,0,2.25,.035).scale.set(1.02,.58,1.05);
+for(const cote of [-1,1]){
+  const bras=mesh(new THREE.CylinderGeometry(.13,.15,.96,7),cuir,heros,cote*.52,1.25,0);
+  bras.rotation.z=-cote*.13;
+  mesh(new THREE.CylinderGeometry(.19,.155,.78,7),cuir,heros,cote*.22,.43,0);
+  boite(.33,.28,.51,cuir,heros,cote*.22,.14,-.12);
+  mesh(new THREE.SphereGeometry(.19,8,6),materiaux.cape,heros,cote*.43,1.73,0);
+}
+boite(.87,.15,.53,cuir,heros,0,.78,0);
+boite(.23,.21,.08,ornement,heros,0,.79,-.31);
+// Cape effilée, cousue dans un plan polygonal derrière le personnage.
+const capeGeo=new THREE.BufferGeometry();
+capeGeo.setAttribute("position",new THREE.Float32BufferAttribute([
+  -.47,1.73,.34, .47,1.73,.34, -.78,.14,.57,
+  .47,1.73,.34, .81,.14,.57, -.78,.14,.57,
+],3));
+capeGeo.computeVertexNormals();
+mesh(capeGeo,capeSombre,heros,0,0,0);
+boite(.16,1.12,.13,cuir,heros,.68,1.13,-.20);
+boite(.28,.20,.43,metal,heros,.68,1.72,-.20);
+const lame = boite(.14,.93,.10,metal,heros,.68,1.34,-.40);
 scene.add(heros);
 
 function message(texte, secondes = 3.8) {
@@ -166,8 +189,6 @@ const lumiereCascade = new THREE.MeshBasicMaterial({
   color:0x9fdbea,transparent:true,opacity:.78,side:THREE.DoubleSide,depthWrite:false
 });
 const bleuTour = new THREE.MeshBasicMaterial({color:0x9b89ff});
-const luneTour = new THREE.PointLight(0x9b83ff,0,16,2);
-scene.add(luneTour);
 function creerPanorama() {
   const p=palettePanorama;
   // Grandes crêtes visibles au-delà des limites jouables.
@@ -638,7 +659,6 @@ function afficher(dt) {
   camera.position.lerp(cible, 1 - Math.exp(-7 * dt));
   camera.lookAt(heros.position.x, 1.3, heros.position.z);
   ciel.position.copy(camera.position);
-  luneTour.intensity=region==="foret"?0:0;
   if (portail) portail.children[1].rotation.z += dt * .16;
   renderer.render(scene, camera);
 }
