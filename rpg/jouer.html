@@ -2139,7 +2139,7 @@ function createCityWorld(THREE, scene) {
   const sky=new THREE.Mesh(new THREE.SphereGeometry(230,28,18),new THREE.ShaderMaterial({
     uniforms:skyUniforms,
     vertexShader:"varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader:"precision mediump float;varying vec3 v;uniform float night,cloudTime;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}void main(){vec3 dir=normalize(v);float h=dir.y;vec3 daySky=mix(vec3(.35,.52,.57),vec3(.085,.24,.40),smoothstep(-.10,.75,h));vec3 nightSky=mix(vec3(.075,.105,.15),vec3(.008,.025,.060),smoothstep(-.08,.75,h));float dusk=sin(3.14159*night);vec3 sky=mix(daySky,nightSky,night);sky+=exp(-pow((h-.04)*7.,2.))*vec3(.18,.085,.04)*dusk;vec2 p=dir.xz*12.+vec2(cloudTime*.0014,cloudTime*.0005);float haze=noise(p*.85)+.22*noise(p*1.75);float clouds=smoothstep(.53,.73,haze)*smoothstep(.02,.38,h)*(1.-night);sky=mix(sky,vec3(.78,.82,.83),clouds*.48);float star=step(.9988,fract(sin(dot(dir.xz,vec2(437.2,197.4)))*43758.5453));sky+=star*vec3(.22,.25,.30)*smoothstep(.72,1.,night)*step(.15,h);gl_FragColor=vec4(sky,1.);}",
+    fragmentShader:"precision mediump float;varying vec3 v;uniform float night,cloudTime;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}void main(){vec3 dir=normalize(v);float h=dir.y;vec3 daySky=mix(vec3(.35,.52,.57),vec3(.085,.24,.40),smoothstep(-.10,.75,h));vec3 nightSky=mix(vec3(.15,.20,.27),vec3(.055,.09,.16),smoothstep(-.08,.75,h));float dusk=sin(3.14159*night);vec3 sky=mix(daySky,nightSky,night);sky+=exp(-pow((h-.04)*7.,2.))*vec3(.18,.085,.04)*dusk;vec2 p=dir.xz*12.+vec2(cloudTime*.0014,cloudTime*.0005);float haze=noise(p*.85)+.22*noise(p*1.75);float clouds=smoothstep(.53,.73,haze)*smoothstep(.02,.38,h)*(1.-night);sky=mix(sky,vec3(.78,.82,.83),clouds*.48);float star=step(.9988,fract(sin(dot(dir.xz,vec2(437.2,197.4)))*43758.5453));sky+=star*vec3(.22,.25,.30)*smoothstep(.72,1.,night)*step(.15,h);gl_FragColor=vec4(sky,1.);}",
     side:THREE.BackSide,depthWrite:false,fog:false
   }));
   sky.renderOrder=-10;group.add(sky);
@@ -3047,6 +3047,8 @@ scene.background = new THREE.Color(0x101c29);
 scene.fog = new THREE.FogExp2(0x102730, .028);
 const lumiereCiel = new THREE.HemisphereLight(0xa6c8c0,0x0c1a14,1.75);
 scene.add(lumiereCiel);
+const lumiereNuit = new THREE.AmbientLight(0xb0cce1, .3);
+scene.add(lumiereNuit);
 const soleil = new THREE.DirectionalLight(0xf9d9a8, 2.45);
 soleil.position.set(-7, 15, -12);
 scene.add(soleil);
@@ -4953,15 +4955,16 @@ function appliquerAmbiance() {
   const hour=heureMonde/60;
   const theta=(hour-6)/24*Math.PI*2;
   soleil.position.set(145*Math.cos(theta),160*Math.sin(theta),-92);
-  soleil.intensity=.35+2.2*light;
+  soleil.intensity=.56+2.0*light;
+  lumiereNuit.intensity=.16+1.75*dark;
   soleil.color.setRGB(1,.72+.26*light,.59+.37*light);
-  lumiereCiel.intensity=.92+1.12*light;
+  lumiereCiel.intensity=1.5+.75*light;
   lumiereCiel.color.setRGB(.37+.31*light,.51+.29*light,.64+.16*light);
   lumiereCiel.groundColor.setRGB(.065+.025*light,.11+.045*light,.12+.07*light);
-  renderer.toneMappingExposure=1.15+.10*light;
+  renderer.toneMappingExposure=1.34+.08*light;
   const fog=region==="ville"?0x7999ab:0x244b44;
-  const darkness=region==="ville"?0x0a1725:0x091b1a;
-  scene.fog.color.setHex(fog).lerp(new THREE.Color(darkness),dark*.57);
+  const darkness=region==="ville"?0x253c49:0x243b37;
+  scene.fog.color.setHex(fog).lerp(new THREE.Color(darkness),dark*.46);
   scene.fog.density=region==="ville"?.0032+dark*.0018:.0095+dark*.0041;
   scene.background.copy(scene.fog.color);
 }
