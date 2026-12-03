@@ -4953,15 +4953,15 @@ function appliquerAmbiance() {
   const hour=heureMonde/60;
   const theta=(hour-6)/24*Math.PI*2;
   soleil.position.set(145*Math.cos(theta),160*Math.sin(theta),-92);
-  soleil.intensity=.1+2.45*light;
+  soleil.intensity=.35+2.2*light;
   soleil.color.setRGB(1,.72+.26*light,.59+.37*light);
-  lumiereCiel.intensity=.37+1.53*light;
+  lumiereCiel.intensity=.92+1.12*light;
   lumiereCiel.color.setRGB(.37+.31*light,.51+.29*light,.64+.16*light);
   lumiereCiel.groundColor.setRGB(.065+.025*light,.11+.045*light,.12+.07*light);
-  renderer.toneMappingExposure=.84+.26*light;
+  renderer.toneMappingExposure=1.15+.10*light;
   const fog=region==="ville"?0x7999ab:0x244b44;
   const darkness=region==="ville"?0x0a1725:0x091b1a;
-  scene.fog.color.setHex(fog).lerp(new THREE.Color(darkness),dark*.79);
+  scene.fog.color.setHex(fog).lerp(new THREE.Color(darkness),dark*.57);
   scene.fog.density=region==="ville"?.0032+dark*.0018:.0095+dark*.0041;
   scene.background.copy(scene.fog.color);
 }
