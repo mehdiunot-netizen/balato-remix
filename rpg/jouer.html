@@ -220,6 +220,18 @@ body.cinematique-magie #interfaceMobile,body.cinematique-magie #notification{dis
 @media(max-width:550px){#cinematiqueMagie .bas{align-items:flex-end}
   #cinematiqueMagie .legende{max-width:72vw}}
 
+/* Un seul bouton tactile pour invoquer ou ranger le vélo. */
+#veloRapide{
+ position:fixed;z-index:5;left:max(17px,env(safe-area-inset-left));
+ bottom:max(165px,calc(env(safe-area-inset-bottom) + 145px));
+ width:58px;height:54px;display:grid;place-items:center;
+ font-size:29px;border-radius:18px;border:1px solid #c4eee1b7;
+ color:#f5fff9;background:#173d4bc9;box-shadow:0 4px 15px #07161ab0;
+ backdrop-filter:blur(5px);touch-action:manipulation;
+}
+#veloRapide[aria-pressed="true"]{border-color:#adf7f6;background:#21727bdc;box-shadow:0 0 16px #3ce7db66}
+@media(max-width:660px){#veloRapide{left:18px;bottom:max(145px,calc(env(safe-area-inset-bottom) + 124px));width:52px;height:49px;font-size:25px}}
+#veloRapide[hidden]{display:none!important}
 </style>
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
 </head>
@@ -257,6 +269,7 @@ body.cinematique-magie #interfaceMobile,body.cinematique-magie #notification{dis
       <button id="saut" class="boutonAction saut" aria-label="Sauter">↑</button>
     </div>
   </div>
+  <button id="veloRapide" type="button" aria-label="Faire apparaître le vélo électrique" aria-pressed="false" title="Vélo électrique">🚲</button>
 
   <section id="panneau" aria-label="Fenêtre de statut" hidden>
     <div class="panneauInterne">
@@ -3488,6 +3501,85 @@ const coeurPorte=mesh(new THREE.IcosahedronGeometry(.2,1),
     metalness:.16,roughness:.22}),heros,.73,1.0,-.26);
 coeurPorte.visible=false;
 scene.add(heros);
+
+// Vélo électrique léger construit dans Three.js : pas de modèle externe ni de serveur.
+const boutonVelo=document.querySelector("#veloRapide");
+let veloActif=false;
+const veloElectrique=new THREE.Group();
+veloElectrique.visible=false;
+scene.add(veloElectrique);
+const veloCadre=new THREE.MeshStandardMaterial({color:0x167b8b,metalness:.5,roughness:.36});
+const veloMetal=new THREE.MeshStandardMaterial({color:0x9ebdc2,metalness:.7,roughness:.28});
+const veloPneu=new THREE.MeshStandardMaterial({color:0x15222c,roughness:.92});
+const veloBatterie=new THREE.MeshStandardMaterial({color:0x2e4251,metalness:.24,roughness:.55});
+const veloPhare=new THREE.MeshBasicMaterial({color:0xa1f6f0});
+const rouesVelo=[];
+function barreVelo(a,b,rayon,materiau=veloCadre){
+ const debut=new THREE.Vector3(...a),fin=new THREE.Vector3(...b);
+ const piece=mesh(new THREE.CylinderGeometry(rayon,rayon,debut.distanceTo(fin),8),
+   materiau,veloElectrique,0,0,0);
+ piece.position.copy(debut).add(fin).multiplyScalar(.5);
+ piece.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),fin.sub(debut).normalize());
+ return piece;
+}
+for(const z of [-.78,.78]){
+ const roue=new THREE.Group();
+ roue.position.set(0,.50,z);
+ veloElectrique.add(roue);
+ const pneu=mesh(new THREE.TorusGeometry(.43,.065,8,24),veloPneu,roue);
+ pneu.rotation.y=Math.PI/2;
+ const jante=mesh(new THREE.TorusGeometry(.33,.025,6,22),veloMetal,roue);
+ jante.rotation.y=Math.PI/2;
+ for(let n=0;n<8;n++){
+   const angle=n*Math.PI/4;
+   const rayon=mesh(new THREE.CylinderGeometry(.009,.009,.66,4),veloMetal,roue);
+   rayon.rotation.z=Math.PI/2;
+   rayon.rotation.x=angle;
+ }
+ const moyeu=mesh(new THREE.CylinderGeometry(.09,.09,.15,10),veloMetal,roue);
+ moyeu.rotation.z=Math.PI/2;
+ rouesVelo.push(roue);
+}
+barreVelo([0,.50,.78],[0,1.13,.27],.045);
+barreVelo([0,1.13,.27],[0,.64,-.08],.054);
+barreVelo([0,.64,-.08],[0,.50,.78],.047);
+barreVelo([0,1.13,.27],[0,1.24,-.50],.052);
+barreVelo([0,1.24,-.50],[0,.50,-.78],.053,veloMetal);
+barreVelo([0,.64,-.08],[0,.50,-.78],.042);
+barreVelo([0,1.13,.27],[0,1.32,.27],.055,veloMetal);
+barreVelo([-.28,1.34,.27],[.28,1.34,.27],.06,veloBatterie);
+barreVelo([-.34,1.38,-.55],[.34,1.38,-.55],.05,veloMetal);
+mesh(new THREE.BoxGeometry(.26,.27,.37),veloBatterie,veloElectrique,0,.86,.12);
+mesh(new THREE.SphereGeometry(.09,8,6),veloPhare,veloElectrique,0,1.32,-.6);
+function rangerVelo(){
+ veloActif=false;
+ veloElectrique.visible=false;
+ boutonVelo.setAttribute("aria-pressed","false");
+ boutonVelo.setAttribute("aria-label","Faire apparaître le vélo électrique");
+ boutonVelo.title="Faire apparaître le vélo";
+}
+function basculerVelo(){
+ if(magie3D||panneauOuvert||story.isOpen()||carteMondeOuverte)return;
+ if(region==="donjon"){message("Le vélo ne peut pas entrer dans les donjons.",2.2);return;}
+ if(veloActif){rangerVelo();message("Vélo rangé.",1.8);}
+ else{
+   veloActif=true;veloElectrique.visible=true;
+   roulade=0;hauteurSaut=0;vitesseVerticale=0;
+   boutonVelo.setAttribute("aria-pressed","true");
+   boutonVelo.setAttribute("aria-label","Ranger le vélo électrique");
+   boutonVelo.title="Ranger le vélo";
+   message("Vélo électrique : dirige-toi au joystick. Aucun coût d'endurance.",3.8);
+ }
+ synchroniserVelo(0,0);
+}
+function synchroniserVelo(dt=0,vitesse=0){
+ if(!veloActif)return;
+ veloElectrique.position.set(heros.position.x,solActuel(),heros.position.z);
+ veloElectrique.rotation.y=heros.rotation.y;
+ veloElectrique.scale.setScalar(etat.age>=18?1:.82);
+ for(const roue of rouesVelo)roue.rotation.x+=dt*vitesse/.43;
+}
+boutonVelo.addEventListener("click",basculerVelo);
 // Effets de combat réutilisables : deux maillages, sans allocation par image.
 const traceAttaque=new THREE.Mesh(
   new THREE.RingGeometry(.85,1.8,24,1,.28,Math.PI-.56),
@@ -3609,6 +3701,7 @@ function poserHerosAuSol(){
   heros.position.y=solActuel();
 }
 function sauter() {
+  if(veloActif){message("Range le vélo avant de sauter.",1.6);return;}
   if (panneauOuvert || story.isOpen() || hauteurSaut > .025) return;
   vitesseVerticale = 6.8;
   message("Saut", .6);
@@ -3959,6 +4052,7 @@ function tailleAge(){
 }
 
 function genererVille(apparition = {x: 0, z: 20}) {
+  rangerVelo();
   region = "ville";
   effacerMonde();
   city.show(true);
@@ -3979,6 +4073,7 @@ function genererVille(apparition = {x: 0, z: 20}) {
 }
 
 function genererForet() {
+  rangerVelo();
   region = "foret";
   effacerMonde();
   city.show(false);
@@ -4035,6 +4130,7 @@ function creerOmbre(x,z) {
 }
 
 function genererDonjon() {
+  rangerVelo();
   origineDonjon = region;
   region = "donjon";
   mortsDonjon = 0;
@@ -4252,6 +4348,7 @@ function frapper(special = false) {
 }
 
 function esquiver() {
+  if(veloActif){message("Range le vélo pour esquiver.",1.8);return;}
   if (panneauOuvert || story.isOpen() || roulade > 0) return;
   roulade = .22;
   invulnerabilite = .28;
@@ -4350,6 +4447,7 @@ window.addEventListener("keydown", e => {
   if (e.code === "Space") { e.preventDefault(); esquiver(); }
   if (e.code === "KeyE") interagir();
   if (e.code === "KeyR") sauter();
+  if (e.code === "KeyB") basculerVelo();
   if (e.code === "Tab") { e.preventDefault(); afficherStatut(!panneauOuvert); }
 });
 window.addEventListener("keyup", e => {
@@ -4772,6 +4870,7 @@ function dessinerMiniCarte() {
   c.restore();
 }
 function miseAJourInterface() {
+  boutonVelo.hidden=region==="donjon";
   const avantStatut=!story.donnees.prologueTermine;
   document.querySelector("#statutBouton").hidden=avantStatut;
   document.querySelector("#niveau").hidden=avantStatut;
@@ -4828,7 +4927,7 @@ function actualiser(dt) {
   const l = Math.max(1, Math.hypot(x, y));
   const dx = (x * Math.cos(cameraAngle) - y * Math.sin(cameraAngle)) / l;
   const dz = (-x * Math.sin(cameraAngle) - y * Math.cos(cameraAngle)) / l;
-  const vitesse = roulade ? 13 : region==="ville" && Math.hypot(x,y)>.8 ? 8.3 : 5;
+  const vitesse = veloActif ? (y<-.25?8:19) : roulade ? 13 : region==="ville" && Math.hypot(x,y)>.8 ? 8.3 : 5;
   hauteurSaut=Math.max(0,hauteurSaut+vitesseVerticale*dt);
   vitesseVerticale-=17*dt;
   if(hauteurSaut<=0){hauteurSaut=0;vitesseVerticale=Math.max(0,vitesseVerticale);}
@@ -4859,14 +4958,15 @@ function actualiser(dt) {
     heros.position.z=limite(pz,-18,19);
   }
   // Le héros suit les rues et les pentes (et conserve la hauteur du saut).
-  heros.position.y=solActuel()+hauteurSaut;
-  ombreSol.position.y=.035-hauteurSaut;
+  heros.position.y=solActuel()+hauteurSaut+(veloActif?.43:0);
+  ombreSol.position.y=.035-hauteurSaut-(veloActif?.43:0);
   ombreSol.material.opacity=.28+.3*Math.exp(-hauteurSaut*.38);
   ombreSol.scale.setScalar(1+hauteurSaut*.12);
   const bouge=Math.hypot(dx,dz)>.05;
   if(bouge){
     heros.rotation.y=Math.atan2(-dx,-dz);
   }
+  synchroniserVelo(dt,Math.hypot(dx,dz)*vitesse);
   if(animationHero && !animationAttaque){
     changerAction(bouge?actionsHero.walk:actionsHero.idle);
   }
@@ -4945,6 +5045,7 @@ function actualiser(dt) {
 // Éclairage de la scène, calculé localement : aucun serveur ni météo externe.
 function appliquerAmbiance() {
   if(region==="donjon"){
+    lumiereNuit.intensity=.08;
     soleil.intensity=.22;
     lumiereCiel.intensity=.62;
     renderer.toneMappingExposure=.92;
