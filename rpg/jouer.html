@@ -3155,15 +3155,26 @@ const CATALOGUE_ARMES=[
   {id:"epee",nom:"Épée de voyageur",prix:32,force:6,bonus:12},
   {id:"espadon",nom:"Espadon de Chasseur",prix:76,force:12,bonus:23}
 ];
-function etatCommerceInitial(){return {coupDeMain:false,armes:[],armeEquipee:null};}
+const CATALOGUE_TENUES=[
+  {id:"voyageur",nom:"Tenue de voyageur",prix:12,couleur:0x2b4652,clair:0x537d85,cape:0x294e65},
+  {id:"chasseur",nom:"Tenue de Chasseur",prix:38,couleur:0x35425a,clair:0x687a98,cape:0x323f61}
+];
+function etatCommerceInitial(){
+  return {coupDeMain:false,armes:[],armeEquipee:null,tenues:[],tenueEquipee:null};
+}
 let commerce=etatCommerceInitial();
 function restaurerCommerce(sauvegarde){
   const valides=CATALOGUE_ARMES.map(x=>x.id);
   const armes=Array.isArray(sauvegarde?.armes)?
     [...new Set(sauvegarde.armes.filter(id=>valides.includes(id)))]:[];
   const armeEquipee=armes.includes(sauvegarde?.armeEquipee)?sauvegarde.armeEquipee:null;
-  commerce={coupDeMain:!!sauvegarde?.coupDeMain,armes,armeEquipee};
+  const tenuesValides=CATALOGUE_TENUES.map(t=>t.id);
+  const tenues=Array.isArray(sauvegarde?.tenues)?
+    [...new Set(sauvegarde.tenues.filter(id=>tenuesValides.includes(id)))]:[];
+  const tenueEquipee=tenues.includes(sauvegarde?.tenueEquipee)?sauvegarde.tenueEquipee:null;
+  commerce={coupDeMain:!!sauvegarde?.coupDeMain,armes,armeEquipee,tenues,tenueEquipee};
   actualiserArmeVisuelle();
+  actualiserTenueVisuelle();
 }
 function equipementActuel(){
   return CATALOGUE_ARMES.find(x=>x.id===commerce.armeEquipee)||null;
@@ -3178,6 +3189,18 @@ function actualiserArmeVisuelle(){
     visuelsArme[3].visible=!baton;
   }
 }
+function actualiserTenueVisuelle(){
+  // Une tenue ne s'affiche que si elle est réellement possédée ET équipée.
+  const tenue=CATALOGUE_TENUES.find(t=>t.id===commerce.tenueEquipee &&
+    commerce.tenues.includes(t.id))||null;
+  for(const piece of visuelsTenue)piece.visible=!!tenue;
+  for(const pied of piedsNus)pied.visible=!tenue;
+  if(tenue){
+    tunique.color.setHex(tenue.couleur);
+    tuniqueClair.color.setHex(tenue.clair);
+    cape.material.color.setHex(tenue.cape);
+  }
+}
 function ouvrirBoutique(){
   const force=Math.max(0,etat.statistiques.force||0);
   const options=[];
@@ -3187,6 +3210,45 @@ function ouvrirBoutique(){
       etat.or+=8;
       sauvegarderProgression();
       ouvrirBoutique();
+    }});
+  }
+  // Les vêtements ont leur propre inventaire et ne sont jamais offerts au départ.
+  for(const tenue of CATALOGUE_TENUES){
+    const possede=commerce.tenues.includes(tenue.id);
+    const equipee=commerce.tenueEquipee===tenue.id;
+    if(!possede){
+      options.push({label:"Acheter "+tenue.nom+" · "+tenue.prix+" pièces",action:()=>{
+        if(etat.or<tenue.prix){
+          message("Il te manque "+(tenue.prix-etat.or)+" pièces.",4);
+        }else{
+          etat.or-=tenue.prix;
+          commerce.tenues.push(tenue.id);
+          commerce.tenueEquipee=tenue.id;
+          actualiserTenueVisuelle();
+          sauvegarderProgression();
+          message(tenue.nom+" obtenue et équipée.",4);
+        }
+        ouvrirBoutique();
+      }});
+    }else{
+      if(!equipee){
+        options.push({label:"Mettre "+tenue.nom,action:()=>{
+          commerce.tenueEquipee=tenue.id;
+          actualiserTenueVisuelle();sauvegarderProgression();ouvrirBoutique();
+        }});
+      }
+      options.push({label:"Vendre "+tenue.nom+" · "+Math.floor(tenue.prix*.6)+" pièces",action:()=>{
+        etat.or+=Math.floor(tenue.prix*.6);
+        commerce.tenues=commerce.tenues.filter(id=>id!==tenue.id);
+        if(commerce.tenueEquipee===tenue.id)commerce.tenueEquipee=null;
+        actualiserTenueVisuelle();sauvegarderProgression();ouvrirBoutique();
+      }});
+    }
+  }
+  if(commerce.tenueEquipee){
+    options.push({label:"Enlever la tenue (rester en caleçon)",action:()=>{
+      commerce.tenueEquipee=null;actualiserTenueVisuelle();
+      sauvegarderProgression();ouvrirBoutique();
     }});
   }
   for(const arme of CATALOGUE_ARMES){
@@ -3240,7 +3302,8 @@ function ouvrirBoutique(){
   story.show("MARCHÉ DES AVENTURIERS","MARCHAND D'ARMES",
     "Pièces : "+etat.or+" · Force : "+force+
     " · Arme équipée : "+(equipementActuel()?.nom||"aucune")+
-    "\nTout le monde peut acheter, même un enfant. La force requise détermine seulement si tu peux manier l'arme. Une arme équipée est perdue à la mort.",
+    " · Tenue : "+(CATALOGUE_TENUES.find(t=>t.id===commerce.tenueEquipee)?.nom||"caleçon")+
+    "\nLes vêtements s'achètent ou se débloquent. Aucune tenue n'est équipée au départ. La force requise ne concerne que les armes.",
     options);
 }
 
@@ -3469,11 +3532,14 @@ function animerCinematiqueMagie3D(dt){
 // Héros fantasy futuriste : visage, vêtements superposés et silhouette lisible sur iPhone.
 // Géométrie procédurale optimisée, sans nouveau téléchargement ni textures externes.
 const heros = new THREE.Group();
+const visuelsTenue=[],piedsNus=[];
 const tunique=mat(0x2b4652),tuniqueClair=mat(0x537d85),
   bronze=mat(0xc6a77b),acier=mat(0xa1c5c7),ombreVisage=mat(0x513b34),
   cuir=mat(0x242f38),bottes=mat(0x17242c),cheveux=mat(0x272630),
   capeTissu=mat(0x294d61),peauHero=mat(0xd7aa8b),sombre=mat(0x182732),
   couture=mat(0x70969b),metail=mat(0x618f98);
+// Ensemble vestimentaire achetable : absent tant que le joueur ne le possède pas.
+const debutPiecesTenue=heros.children.length;
 // Veste ajustée : taille marquée, col protecteur, plaques et couture lumineuse.
 const torseHero=mesh(new THREE.CylinderGeometry(.34,.40,1.04,12),tunique,heros,0,1.34,0);
 torseHero.scale.z=.84;
@@ -3501,20 +3567,35 @@ for(const side of [-1,1]){
   epaule.scale.set(1.05,.65,.89);
   mesh(new THREE.BoxGeometry(.26,.065,.33),bronze,heros,side*.48,1.57,-.04);
 }
-// Bottes hautes, genouillères et pantalon anthracite.
+// On sépare les vêtements du corps pour commencer seulement en sous-vêtement.
+visuelsTenue.push(...heros.children.slice(debutPiecesTenue));
+// Torse nu proportionné et caleçon opaque de départ.
+const torseNu=mesh(new THREE.CylinderGeometry(.295,.335,.95,14),peauHero,heros,0,1.34,0);
+torseNu.scale.z=.80;
+mesh(new THREE.SphereGeometry(.335,16,10),peauHero,heros,0,1.68,0).scale.set(1,.30,.67);
+const boxer=mesh(new THREE.BoxGeometry(.65,.32,.43),cuir,heros,0,.83,0);
+mesh(new THREE.BoxGeometry(.65,.042,.445),tuniqueClair,heros,0,.982,0);
+for(const cote of [-1,1]){
+  mesh(new THREE.BoxGeometry(.032,.28,.445),tuniqueClair,heros,cote*.14,.82,0);
+}
+// Jambes nues, pieds nus. Les pantalons et bottes seront des éléments équipables.
 const jambesHero=[];
 for(const side of [-1,1]){
   const jambe=new THREE.Group();
   jambe.position.set(side*.225,.87,0);
   heros.add(jambe);jambesHero.push(jambe);
+  const peauJambe=mesh(new THREE.CylinderGeometry(.125,.14,.75,10),peauHero,jambe,0,-.37,0);
+  peauJambe.scale.z=.93;
+  const pied=mesh(new THREE.BoxGeometry(.27,.15,.37),peauHero,jambe,0,-.83,-.065);
+  piedsNus.push(pied);
   const pantalon=mesh(new THREE.CylinderGeometry(.15,.17,.73,10),sombre,jambe,0,-.37,0);
-  pantalon.scale.z=.93;
+  pantalon.scale.z=.93;visuelsTenue.push(pantalon);
   const genou=mesh(new THREE.IcosahedronGeometry(.16,1),metail,jambe,0,-.57,-.13);
-  genou.scale.set(1,.66,.55);
-  mesh(new THREE.CylinderGeometry(.17,.19,.39,10),bottes,jambe,0,-.70,0);
-  mesh(new THREE.BoxGeometry(.34,.16,.43),bottes,jambe,0,-.83,-.10);
-  mesh(new THREE.BoxGeometry(.35,.04,.45),cuir,jambe,0,-.895,-.10);
-  mesh(new THREE.BoxGeometry(.29,.045,.045),bronze,jambe,0,-.67,-.19);
+  genou.scale.set(1,.66,.55);visuelsTenue.push(genou);
+  visuelsTenue.push(mesh(new THREE.CylinderGeometry(.17,.19,.39,10),bottes,jambe,0,-.70,0));
+  visuelsTenue.push(mesh(new THREE.BoxGeometry(.34,.16,.43),bottes,jambe,0,-.83,-.10));
+  visuelsTenue.push(mesh(new THREE.BoxGeometry(.35,.04,.45),cuir,jambe,0,-.895,-.10));
+  visuelsTenue.push(mesh(new THREE.BoxGeometry(.29,.045,.045),bronze,jambe,0,-.67,-.19));
 }
 // Visage plus humain : mâchoire, pommettes, yeux, sourcils et chevelure.
 mesh(new THREE.CylinderGeometry(.12,.15,.24,10),peauHero,heros,0,1.85,-.01);
@@ -3545,13 +3626,18 @@ for(const side of [-1,1]){
   meche.rotation.z=side*.3;
 }
 // Les bras restent des pivots pour conserver les animations de marche et combat.
-const brasGauche=mesh(new THREE.CylinderGeometry(.145,.132,.83,10),tunique,heros,-.51,1.33,0);
+const brasGauche=mesh(new THREE.CylinderGeometry(.125,.122,.83,10),peauHero,heros,-.51,1.33,0);
 brasGauche.rotation.z=-.12;
-const brasDroit=mesh(new THREE.CylinderGeometry(.145,.132,.83,10),tunique,heros,.51,1.33,0);
+const brasDroit=mesh(new THREE.CylinderGeometry(.125,.122,.83,10),peauHero,heros,.51,1.33,0);
 brasDroit.rotation.z=.12;
+// Les manches suivent les bras animés, même après équipement.
+for(const bras of [brasGauche,brasDroit]){
+  visuelsTenue.push(mesh(new THREE.CylinderGeometry(.150,.137,.72,10),tunique,bras,0,.045,0));
+  visuelsTenue.push(mesh(new THREE.CylinderGeometry(.156,.147,.10,10),cuir,bras,0,-.28,0));
+}
 for(const side of [-1,1]){
-  mesh(new THREE.BoxGeometry(.25,.20,.29),cuir,heros,side*.54,1.07,0);
-  mesh(new THREE.BoxGeometry(.24,.06,.31),bronze,heros,side*.54,1.16,-.025);
+  visuelsTenue.push(mesh(new THREE.BoxGeometry(.25,.20,.29),cuir,heros,side*.54,1.07,0));
+  visuelsTenue.push(mesh(new THREE.BoxGeometry(.24,.06,.31),bronze,heros,side*.54,1.16,-.025));
   mesh(new THREE.SphereGeometry(.13,10,8),peauHero,heros,side*.56,.88,-.02);
 }
 // Cape avec bas découpé et doublure, qui garde son animation d'origine.
@@ -3564,9 +3650,10 @@ const cape=mesh(new THREE.ShapeGeometry(capeForme),new THREE.MeshStandardMateria
   color:0x294e65,side:THREE.DoubleSide,roughness:.96
 }),heros,0,1.76,.36);
 cape.rotation.x=-.07;
-mesh(new THREE.BoxGeometry(.80,.11,.20),cuir,heros,0,1.77,.35);
+visuelsTenue.push(cape);
+visuelsTenue.push(mesh(new THREE.BoxGeometry(.80,.11,.20),cuir,heros,0,1.77,.35));
 for(const side of [-1,1]){
-  mesh(new THREE.SphereGeometry(.065,8,8),bronze,heros,side*.32,1.76,.29);
+  visuelsTenue.push(mesh(new THREE.SphereGeometry(.065,8,8),bronze,heros,side*.32,1.76,.29));
 }
 // Arme déjà gérée par le système d'équipement : ne pas la rendre permanente.
 const poigneeArme=mesh(new THREE.CylinderGeometry(.055,.068,.8,8),cuir,heros,.73,.77,-.32);
@@ -3576,6 +3663,7 @@ pointe.rotation.y=Math.PI/4;
 const garde=mesh(new THREE.BoxGeometry(.42,.08,.14),bronze,heros,.76,.9,-.37);
 const visuelsArme=[poigneeArme,lame,pointe,garde];
 actualiserArmeVisuelle();
+actualiserTenueVisuelle();
 // Soft contact shadow anchors the character in the terrain without costly
 // realtime shadow maps; the shadow remains on the ground during jumps.
 const ombreImage=document.createElement("canvas");
