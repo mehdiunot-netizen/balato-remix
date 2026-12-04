@@ -3263,6 +3263,9 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.07;
+// Ombres sur les personnages proches, carte limitée pour Safari/iPhone 11.
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101c29);
@@ -3273,7 +3276,20 @@ const lumiereNuit = new THREE.AmbientLight(0xb0cce1, .3);
 scene.add(lumiereNuit);
 const soleil = new THREE.DirectionalLight(0xf9d9a8, 2.45);
 soleil.position.set(-7, 15, -12);
+soleil.castShadow = true;
+const tailleOmbres = window.innerWidth < 900 ? 512 : 1024;
+soleil.shadow.mapSize.set(tailleOmbres, tailleOmbres);
+soleil.shadow.camera.left = -18;
+soleil.shadow.camera.right = 18;
+soleil.shadow.camera.top = 18;
+soleil.shadow.camera.bottom = -18;
+soleil.shadow.camera.near = 1;
+soleil.shadow.camera.far = 300;
+soleil.shadow.normalBias = 0.025;
+soleil.shadow.bias = -0.00012;
+soleil.shadow.radius = 2;
 scene.add(soleil);
+scene.add(soleil.target);
 
 // Focale et recul fixes : aucun zoom utilisateur, même aux transitions.
 const camera = new THREE.PerspectiveCamera(61, 1, .1, 380);
@@ -3889,6 +3905,8 @@ const coeurPorte=mesh(new THREE.IcosahedronGeometry(.2,1),
   new THREE.MeshStandardMaterial({color:0xb8dbb0,emissive:0x5ddda5,emissiveIntensity:1.6,
     metalness:.16,roughness:.22}),heros,.73,1.0,-.26);
 coeurPorte.visible=false;
+// La silhouette (y compris l'équipement) projette enfin une ombre au sol.
+heros.traverse(o=>{if(o.isMesh)o.castShadow=true;});
 scene.add(heros);
 
 // Vélo électrique léger construit dans Three.js : pas de modèle externe ni de serveur.
@@ -4018,7 +4036,7 @@ function installerModele(parent,asset,taille,estHero=false){
   if(!asset||!copierRig||parent.userData.modeleInstalle)return null;
   const objet=copierRig(asset.scene);
   objet.traverse(o=>{
-    if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}
+    if(o.isMesh){o.castShadow=estHero;o.receiveShadow=true;}
     if(o.geometry)o.userData.geometryPartagee=true;
   });
   const boite=new THREE.Box3().setFromObject(objet);
@@ -4157,6 +4175,7 @@ function decorSol(couleur) {
   const sol=mesh(new THREE.PlaneGeometry(90,90),matiere,monde);
   sol.rotation.x=-Math.PI/2;
   sol.position.y=-.06;
+  sol.receiveShadow=true;
 }
 function creerPortail(x, z, actif = true) {
   const groupe = new THREE.Group();
@@ -5477,13 +5496,20 @@ function appliquerAmbiance() {
     soleil.intensity=.22;
     lumiereCiel.intensity=.62;
     renderer.toneMappingExposure=.92;
+    soleil.castShadow=false;
     return;
   }
   const light=lumiereDuJour(heureMonde);
+  // Les ombres sont réservées au plein jour et au crépuscule.
+  soleil.castShadow=light>.16;
   const dark=1-light;
   const hour=heureMonde/60;
   const theta=(hour-6)/24*Math.PI*2;
-  soleil.position.set(145*Math.cos(theta),160*Math.sin(theta),-92);
+  // Suivre le joueur sans calculer les ombres de toute la ville (3,6 km).
+  soleil.position.set(heros.position.x+145*Math.cos(theta),
+    heros.position.y+160*Math.sin(theta),heros.position.z-92);
+  soleil.target.position.copy(heros.position);
+  soleil.target.updateMatrixWorld();
   soleil.intensity=.56+2.0*light;
   lumiereNuit.intensity=.16+1.75*dark;
   soleil.color.setRGB(1,.72+.26*light,.59+.37*light);
