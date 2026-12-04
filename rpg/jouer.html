@@ -2550,6 +2550,7 @@ function initialiserHistoire() {
     donjonsTermines:0,
     enfance:{visites:[],personnalite:{empathie:0,audace:0,curiosite:0,prudence:0},magieVue:false,terminee:false,modeLibre:false},
     branchesDecouvertes:[],
+    parcoursVies:[{vie:1,branches:[],terminee:false}],
     indices:{symbole:false},
     cinematiquesDebloquees:[],
     cinematiquesVisionnees:[],
@@ -2704,11 +2705,24 @@ function createStorySystem(config={}) {
     onChange();
   }
   function modifier(fn){fn(state);onChange();}
-  function branche(id,description){
-    if(!state.branchesDecouvertes.some(x=>x.id===id)){
-      state.branchesDecouvertes.push({id,description,vie:state.mortsObservees+1});
-      onChange();
+  function parcoursCourant(){
+    const vie=state.mortsObservees+1;
+    let parcours=state.parcoursVies.find(x=>x.vie===vie);
+    if(!parcours){
+      parcours={vie,branches:[],terminee:false};
+      state.parcoursVies.push(parcours);
     }
+    return parcours;
+  }
+  function branche(id,description){
+    const parcours=parcoursCourant();
+    if(!parcours.branches.some(x=>x.id===id)){
+      parcours.branches.push({id,description});
+    }
+    if(!state.branchesDecouvertes.some(x=>x.id===id)){
+      state.branchesDecouvertes.push({id,description,vie:parcours.vie});
+    }
+    onChange();
   }
   function trait(nom,lieu,description){
     modifier(s=>{
@@ -2789,9 +2803,27 @@ function createStorySystem(config={}) {
         target.append(bouton);
       }
     }
-    if(state.branchesDecouvertes.length){
-      sectionJournal("CHEMINS DÉCOUVERTS",state.branchesDecouvertes.map(x=>
-        "Vie "+x.vie+" : "+x.description+"."));
+    if(state.parcoursVies.length){
+      sectionJournal("ARBRE DES VIES",[
+        "Chaque vie conserve son propre parcours. Les branches déjà découvertes restent visibles après un retour temporel."
+      ]);
+      for(const parcours of state.parcoursVies){
+        const titre=document.createElement("h3");
+        titre.textContent="Vie "+parcours.vie+(parcours.terminee?" · terminée":" · en cours");
+        target.append(titre);
+        const liste=document.createElement("ol");
+        for(const branche of parcours.branches){
+          const item=document.createElement("li");
+          item.textContent=branche.description;
+          liste.append(item);
+        }
+        if(!parcours.branches.length){
+          const item=document.createElement("li");
+          item.textContent="Aucun embranchement découvert";
+          liste.append(item);
+        }
+        target.append(liste);
+      }
     }
     sectionJournal("CHOIX PERSONNELS",[
       "Première réaction : "+(state.choix.premiereVie||"inconnue")+".",
@@ -2848,6 +2880,15 @@ function createStorySystem(config={}) {
           visites:Array.isArray(data.enfance?.visites)?data.enfance.visites:[],
           personnalite:{...fresh.enfance.personnalite,...data.enfance?.personnalite}},
         branchesDecouvertes:Array.isArray(data.branchesDecouvertes)?data.branchesDecouvertes.slice(-120):[],
+        parcoursVies:Array.isArray(data.parcoursVies)&&data.parcoursVies.length?
+          data.parcoursVies.filter(x=>Number.isInteger(x.vie)&&x.vie>0)
+            .map(x=>({vie:x.vie,terminee:!!x.terminee,
+              branches:Array.isArray(x.branches)?x.branches.filter(b=>typeof b.id==="string"&&typeof b.description==="string"):[]})):
+          (Array.isArray(data.branchesDecouvertes)&&data.branchesDecouvertes.length?
+            [...new Set(data.branchesDecouvertes.map(x=>x.vie).filter(Number.isInteger))].map(vie=>({
+              vie,terminee:vie<existingRun,
+              branches:data.branchesDecouvertes.filter(x=>x.vie===vie).map(x=>({id:x.id,description:x.description}))
+            })): [{vie:existingRun,branches:[],terminee:false}]),
         cinematiquesDebloquees:Array.isArray(data.cinematiquesDebloquees)?
           [...new Set(data.cinematiquesDebloquees.filter(id=>Object.hasOwn(CINEMATIQUES,id)))]:[],
         cinematiquesVisionnees:Array.isArray(data.cinematiquesVisionnees)?
@@ -2997,6 +3038,9 @@ function createStorySystem(config={}) {
     modifier(s=>{
       s.prologueTermine=true;
       s.mortsObservees=Math.max(s.mortsObservees,run-1);
+      const precedente=s.parcoursVies.find(x=>x.vie===run-1);
+      if(precedente)precedente.terminee=true;
+      s.parcoursVies.push({vie:run,branches:[],terminee:false});
       s.enfance.terminee=true;s.enfance.modeLibre=true;
     });
     branche("mort-enfant","Premier retour temporel après une mort à dix ans");
@@ -3054,6 +3098,9 @@ function createStorySystem(config={}) {
         modifier(s=>{
           s.prologueTermine=true;
           s.mortsObservees=Math.max(1,s.mortsObservees);
+          const premiere=s.parcoursVies.find(x=>x.vie===1);
+          if(premiere)premiere.terminee=true;
+          if(!s.parcoursVies.some(x=>x.vie===2))s.parcoursVies.push({vie:2,branches:[],terminee:false});
           s.chroniques.push({vie:1,texte:"Mort à vingt ans. La mémoire de l'enfance a traversé le temps."});
         });
         debloquerCinematique("premiere-mort");
@@ -3094,7 +3141,10 @@ function createStorySystem(config={}) {
     state.relations.princesse=0;
     state.choix.coeur=null;
     state.choix.princesse=null;
+    const precedente=state.parcoursVies.find(x=>x.vie===run-1);
+    if(precedente)precedente.terminee=true;
     state.mortsObservees=Math.max(state.mortsObservees,run-1);
+    parcoursCourant();
     noter("Retour temporel, vie "+run+" : le monde oublie le héros, mais pas ses souvenirs.");
     if(run>=5&&!state.evenements.regardDivin){
       modifier(s=>s.evenements.regardDivin=true);
