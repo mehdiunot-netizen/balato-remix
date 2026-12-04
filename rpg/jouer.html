@@ -706,12 +706,22 @@ function createVisualWorld(THREE, scene) {
     can.width=can.height=256;
     const c=can.getContext("2d");
     c.fillStyle=region==="foret"?"#365547":"#4d515b";c.fillRect(0,0,256,256);
-    for(let i=0;i<4500;i++){
+    // Mélange d'herbes, terre, petits cailloux et zones usées.
+    for(let i=0;i<7000;i++){
       const n=rnd(i*5),m=rnd(i*7.7);
       c.fillStyle=region==="foret"?
         "rgba(120,174,128,"+(.015+rnd(i*3)*.10)+")":
         "rgba(175,172,171,"+(.015+rnd(i*3)*.08)+")";
       c.fillRect(n*256,m*256,rnd(i*11)*4+1,rnd(i*19)*4+1);
+    }
+    if(region==="foret"){
+      for(let i=0;i<1050;i++){
+        const x=rnd(i*23.19)*256,y=rnd(i*31.67)*256;
+        const r=.5+rnd(i*5.1)*2.2;
+        c.fillStyle=i%4===0?"rgba(153,144,116,.24)":
+          i%3===0?"rgba(42,36,27,.27)":"rgba(24,56,32,.22)";
+        c.beginPath();c.ellipse(x,y,r,r*.53,rnd(i)*6.28,0,Math.PI*2);c.fill();
+      }
     }
     const tx=new THREE.CanvasTexture(can);
     tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
@@ -3770,6 +3780,36 @@ const tunique=mat(0x2b4652),tuniqueClair=mat(0x537d85),
   cuir=mat(0x242f38),bottes=mat(0x17242c),cheveux=mat(0x272630),
   capeTissu=mat(0x294d61),peauHero=mat(0xd7aa8b),sombre=mat(0x182732),
   couture=mat(0x70969b),metail=mat(0x618f98);
+// Tissage procédural : fibres visibles sur les vêtements du héros sans
+// télécharger de textures, avec un coût mémoire fixe de 128 x 128 pixels.
+function tissuProcedural(){
+  const can=document.createElement("canvas");
+  can.width=can.height=128;
+  const ctx=can.getContext("2d");
+  const pixels=ctx.createImageData(128,128);
+  for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+    const p=(y*128+x)*4;
+    const fil=(x%4===0?16:0)+(y%4===0?13:0);
+    const grain=Math.floor((Math.sin(x*12.9898+y*78.233)*43758.5453%1+1)%1*17);
+    const v=112+fil+grain;
+    pixels.data[p]=v;pixels.data[p+1]=v;
+    pixels.data[p+2]=v;pixels.data[p+3]=255;
+  }
+  ctx.putImageData(pixels,0,0);
+  const texture=new THREE.CanvasTexture(can);
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.repeat.set(3,5);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  return texture;
+}
+const tissuHero=tissuProcedural();
+for(const matiere of [tunique,tuniqueClair,capeTissu]){
+  matiere.map=tissuHero;
+  matiere.roughness=.96;
+  matiere.metalness=0;
+  matiere.needsUpdate=true;
+}
 // Ensemble vestimentaire achetable : absent tant que le joueur ne le possède pas.
 const debutPiecesTenue=heros.children.length;
 // Veste ajustée : taille marquée, col protecteur, plaques et couture lumineuse.
