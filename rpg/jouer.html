@@ -1857,8 +1857,8 @@ function createCityWorld(THREE, scene) {
   function facadePignonGeometry(){
     // Pignons maçonnés sous le toit, distincts des matériaux d'ardoise.
     const vertices=[
-      -.5,0,-.505, .5,0,-.505, 0,1,-.505,
-      -.5,0,.505, 0,1,.505, .5,0,.505
+      -.5,0,-.505, 0,1,-.505, .5,0,-.505,
+      -.5,0,.505, .5,0,.505, 0,1,.505
     ];
     const geo=new THREE.BufferGeometry();
     geo.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
