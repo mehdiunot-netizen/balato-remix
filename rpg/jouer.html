@@ -3466,46 +3466,109 @@ function animerCinematiqueMagie3D(dt){
   if(t>=c.duree)terminerCinematiqueMagie3D();
 }
 
-// Voyageur : silhouette d'apprenti, cape de tissu et équipement de cuir, matériaux doux.
+// Héros fantasy futuriste : visage, vêtements superposés et silhouette lisible sur iPhone.
+// Géométrie procédurale optimisée, sans nouveau téléchargement ni textures externes.
 const heros = new THREE.Group();
-const tunique = mat(0x2d5a6e), tuniqueClair = mat(0x477d8a),
-  bronze = mat(0xc5a171), acier = mat(0xb7d8df), ombreVisage = mat(0x4d3025),
-  cuir = mat(0x293345), bottes = mat(0x171c26), cheveux = mat(0x222029),
-  capeTissu = mat(0x243b59);
-mesh(new THREE.CylinderGeometry(.31, .48, 1.1, 12), tunique, heros, 0, 1.28, 0);
-mesh(new THREE.SphereGeometry(.48, 12, 8), tuniqueClair, heros, 0, 1.69, 0).scale.set(1,.38,.84);
-mesh(new THREE.CylinderGeometry(.42,.43,.12,12), cuir, heros, 0,.91,0);
+const tunique=mat(0x2b4652),tuniqueClair=mat(0x537d85),
+  bronze=mat(0xc6a77b),acier=mat(0xa1c5c7),ombreVisage=mat(0x513b34),
+  cuir=mat(0x242f38),bottes=mat(0x17242c),cheveux=mat(0x272630),
+  capeTissu=mat(0x294d61),peauHero=mat(0xd7aa8b),sombre=mat(0x182732),
+  couture=mat(0x70969b),metail=mat(0x618f98);
+// Veste ajustée : taille marquée, col protecteur, plaques et couture lumineuse.
+const torseHero=mesh(new THREE.CylinderGeometry(.34,.40,1.04,12),tunique,heros,0,1.34,0);
+torseHero.scale.z=.84;
+mesh(new THREE.CylinderGeometry(.40,.38,.20,12),tuniqueClair,heros,0,1.73,0).scale.z=.86;
+mesh(new THREE.CylinderGeometry(.385,.39,.13,12),cuir,heros,0,.93,0);
+mesh(new THREE.BoxGeometry(.49,.68,.09),tuniqueClair,heros,0,1.39,-.33);
+mesh(new THREE.BoxGeometry(.055,.63,.095),couture,heros,-.20,1.40,-.39);
+mesh(new THREE.BoxGeometry(.052,.58,.095),bronze,heros,.20,1.42,-.39);
+const bretelle=mesh(new THREE.BoxGeometry(.10,.93,.10),cuir,heros,-.11,1.41,-.40);
+bretelle.rotation.z=-.24;
+mesh(new THREE.OctahedronGeometry(.11,0),metail,heros,0,1.59,-.402).rotation.z=.78;
+mesh(new THREE.BoxGeometry(.68,.17,.42),cuir,heros,0,.93,-.02);
+mesh(new THREE.BoxGeometry(.17,.16,.07),bronze,heros,.08,.93,-.27);
+mesh(new THREE.BoxGeometry(.10,.10,.075),sombre,heros,.08,.93,-.31);
+const colGauche=mesh(new THREE.BoxGeometry(.18,.28,.22),sombre,heros,-.22,1.84,-.14);
+colGauche.rotation.z=-.25;
+const colDroit=mesh(new THREE.BoxGeometry(.18,.28,.22),sombre,heros,.22,1.84,-.14);
+colDroit.rotation.z=.25;
+for(const side of [-1,1]){
+  // Poches utilitaires et pans de veste indépendants des jambes.
+  mesh(new THREE.BoxGeometry(.22,.24,.19),side<0?cuir:tuniqueClair,heros,side*.39,.79,.08);
+  mesh(new THREE.BoxGeometry(.21,.055,.20),bronze,heros,side*.39,.92,.08);
+  mesh(new THREE.BoxGeometry(.29,.38,.26),tunique,heros,side*.22,.66,.025);
+  const epaule=mesh(new THREE.IcosahedronGeometry(.24,1),tuniqueClair,heros,side*.45,1.67,-.015);
+  epaule.scale.set(1.05,.65,.89);
+  mesh(new THREE.BoxGeometry(.26,.065,.33),bronze,heros,side*.48,1.57,-.04);
+}
+// Bottes hautes, genouillères et pantalon anthracite.
 const jambesHero=[];
-for(let i=-1;i<=1;i+=2){
+for(const side of [-1,1]){
   const jambe=new THREE.Group();
-  jambe.position.set(i*.25,.84,0);
-  heros.add(jambe);
-  jambesHero.push(jambe);
-  mesh(new THREE.CylinderGeometry(.14,.16,.78,9), tunique, jambe,0,-.39,0);
-  mesh(new THREE.CylinderGeometry(.19,.21,.4,9), bottes, jambe,0,-.62,-.015);
-  mesh(new THREE.SphereGeometry(.20,10,8), bronze, heros,i*.43,1.67,0).scale.set(1,.7,.9);
+  jambe.position.set(side*.225,.87,0);
+  heros.add(jambe);jambesHero.push(jambe);
+  const pantalon=mesh(new THREE.CylinderGeometry(.15,.17,.73,10),sombre,jambe,0,-.37,0);
+  pantalon.scale.z=.93;
+  const genou=mesh(new THREE.IcosahedronGeometry(.16,1),metail,jambe,0,-.57,-.13);
+  genou.scale.set(1,.66,.55);
+  mesh(new THREE.CylinderGeometry(.17,.19,.39,10),bottes,jambe,0,-.70,0);
+  mesh(new THREE.BoxGeometry(.34,.16,.43),bottes,jambe,0,-.83,-.10);
+  mesh(new THREE.BoxGeometry(.35,.04,.45),cuir,jambe,0,-.895,-.10);
+  mesh(new THREE.BoxGeometry(.29,.045,.045),bronze,jambe,0,-.67,-.19);
 }
-mesh(new THREE.CylinderGeometry(.17,.18,.23,10), materiaux.peau, heros,0,1.83,0);
-mesh(new THREE.SphereGeometry(.32,18,14), materiaux.peau, heros,0,2.13,-.035);
-mesh(new THREE.SphereGeometry(.34,16,12), cheveux, heros,0,2.34,.075).scale.set(1,.45,1.05);
-for(const [x,z] of [[-.12,-.295],[.12,-.295]]){
-  mesh(new THREE.SphereGeometry(.026,8,7), ombreVisage, heros, x,2.16,z);
+// Visage plus humain : mâchoire, pommettes, yeux, sourcils et chevelure.
+mesh(new THREE.CylinderGeometry(.12,.15,.24,10),peauHero,heros,0,1.85,-.01);
+const crane=mesh(new THREE.SphereGeometry(.30,20,16),peauHero,heros,0,2.15,-.04);
+crane.scale.set(.96,1.08,.91);
+const machoire=mesh(new THREE.SphereGeometry(.24,14,10),peauHero,heros,0,2.04,-.06);
+machoire.scale.set(1,.52,.92);
+for(const side of [-1,1]){
+  const oreille=mesh(new THREE.SphereGeometry(.075,10,8),peauHero,heros,side*.285,2.13,-.055);
+  oreille.scale.set(.57,.85,.58);
+  const oeil=mesh(new THREE.SphereGeometry(.034,10,8),ombreVisage,heros,side*.115,2.17,-.321);
+  oeil.scale.set(1,.77,.48);
+  const sourcil=mesh(new THREE.BoxGeometry(.12,.03,.048),cheveux,heros,side*.116,2.245,-.310);
+  sourcil.rotation.z=side*.13;
 }
-const nez=mesh(new THREE.ConeGeometry(.055,.16,8),materiaux.peau,heros,0,2.085,-.33);nez.rotation.x=Math.PI/2;
-const brasGauche=mesh(new THREE.CylinderGeometry(.125,.14,.82,10),tunique,heros,-.52,1.31,0);
+const nez=mesh(new THREE.ConeGeometry(.046,.135,8),peauHero,heros,0,2.085,-.34);
+nez.rotation.x=Math.PI/2;
+mesh(new THREE.BoxGeometry(.11,.019,.024),ombreVisage,heros,0,2.01,-.299);
+const coiffe=mesh(new THREE.SphereGeometry(.317,18,12),cheveux,heros,0,2.37,.02);
+coiffe.scale.set(1,.50,.99);
+for(let i=0;i<5;i++){
+  const x=-.22+i*.11;
+  const meche=mesh(new THREE.ConeGeometry(.077,.24+(i%2)*.08,6),cheveux,heros,x,2.31,-.22);
+  meche.rotation.z=.2+i*.07;
+}
+for(const side of [-1,1]){
+  const meche=mesh(new THREE.ConeGeometry(.076,.25,6),cheveux,heros,side*.27,2.21,.09);
+  meche.rotation.z=side*.3;
+}
+// Les bras restent des pivots pour conserver les animations de marche et combat.
+const brasGauche=mesh(new THREE.CylinderGeometry(.145,.132,.83,10),tunique,heros,-.51,1.33,0);
 brasGauche.rotation.z=-.12;
-const brasDroit=mesh(new THREE.CylinderGeometry(.125,.14,.82,10),tunique,heros,.52,1.31,0);
+const brasDroit=mesh(new THREE.CylinderGeometry(.145,.132,.83,10),tunique,heros,.51,1.33,0);
 brasDroit.rotation.z=.12;
-mesh(new THREE.SphereGeometry(.13,10,8),cuir,heros,-.56,.86,0);
-mesh(new THREE.SphereGeometry(.13,10,8),cuir,heros,.56,.86,0);
-// Animation procédurale du héros : indépendante du chargement d'un modèle externe.
+for(const side of [-1,1]){
+  mesh(new THREE.BoxGeometry(.25,.20,.29),cuir,heros,side*.54,1.07,0);
+  mesh(new THREE.BoxGeometry(.24,.06,.31),bronze,heros,side*.54,1.16,-.025);
+  mesh(new THREE.SphereGeometry(.13,10,8),peauHero,heros,side*.56,.88,-.02);
+}
+// Cape avec bas découpé et doublure, qui garde son animation d'origine.
 const capeForme=new THREE.Shape();
-capeForme.moveTo(-.39,0);capeForme.lineTo(.39,0);capeForme.lineTo(.62,-1.45);
-capeForme.quadraticCurveTo(0,-1.64,-.63,-1.44);capeForme.closePath();
-const cape=mesh(new THREE.ShapeGeometry(capeForme), new THREE.MeshStandardMaterial({
- color:0x274466,side:THREE.DoubleSide,roughness:.93
-}),heros,0,1.72,.34);
+capeForme.moveTo(-.38,0);capeForme.lineTo(.38,0);
+capeForme.lineTo(.60,-1.40);capeForme.lineTo(.40,-1.52);
+capeForme.lineTo(.15,-1.43);capeForme.lineTo(-.12,-1.53);
+capeForme.lineTo(-.39,-1.44);capeForme.lineTo(-.61,-1.49);capeForme.closePath();
+const cape=mesh(new THREE.ShapeGeometry(capeForme),new THREE.MeshStandardMaterial({
+  color:0x294e65,side:THREE.DoubleSide,roughness:.96
+}),heros,0,1.76,.36);
 cape.rotation.x=-.07;
+mesh(new THREE.BoxGeometry(.80,.11,.20),cuir,heros,0,1.77,.35);
+for(const side of [-1,1]){
+  mesh(new THREE.SphereGeometry(.065,8,8),bronze,heros,side*.32,1.76,.29);
+}
+// Arme déjà gérée par le système d'équipement : ne pas la rendre permanente.
 const poigneeArme=mesh(new THREE.CylinderGeometry(.055,.068,.8,8),cuir,heros,.73,.77,-.32);
 const lame=mesh(new THREE.BoxGeometry(.095,1.06,.045),acier,heros,.76,1.36,-.37);
 const pointe=mesh(new THREE.ConeGeometry(.14,.27,4),acier,heros,.76,1.97,-.37);
