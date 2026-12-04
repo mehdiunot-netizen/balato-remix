@@ -4632,42 +4632,19 @@ pad.addEventListener("pointerup", relacherJoystick);
 pad.addEventListener("pointercancel", relacherJoystick);
 pad.addEventListener("lostpointercapture", relacherJoystick);
 
-// Bloquer le zoom de Safari (double-tap sur toute l'interface, pas seulement le canvas).
-// Les menus continuent à défiler normalement et la caméra garde ses deux axes.
-const stopperZoom = e => { if (e.cancelable) e.preventDefault(); };
+// Zoom natif bloqué uniquement sur la surface de jeu, sans interception
+// globale des touchend qui perturbait les Pointer Events de la caméra iPhone.
+const stopperZoom=e=>{if(e.cancelable)e.preventDefault();};
 for(const evt of ["gesturestart","gesturechange","gestureend"]){
-  document.addEventListener(evt, stopperZoom, {passive:false,capture:true});
+  canvas.addEventListener(evt,stopperZoom,{passive:false});
 }
-document.addEventListener("dblclick",stopperZoom,{passive:false,capture:true});
-let precedentTap=0,precedentTapX=0,precedentTapY=0;
-document.addEventListener("touchend",e=>{
-  if(e.changedTouches.length!==1||e.touches.length) {
-    precedentTap=0;
-    return;
-  }
-  const touche=e.changedTouches[0],maintenant=Date.now();
-  const cible=e.target;
-  // Conserver l'édition dans les champs texte et les contrôles système.
-  if(cible instanceof Element&&cible.closest("input,textarea,select,[contenteditable]")){
-    precedentTap=0;
-    return;
-  }
-  if(maintenant-precedentTap<350 &&
-    Math.hypot(touche.clientX-precedentTapX,touche.clientY-precedentTapY)<36){
-    stopperZoom(e);
-    precedentTap=0;
-  }else{
-    precedentTap=maintenant;
-    precedentTapX=touche.clientX;
-    precedentTapY=touche.clientY;
-  }
-},{passive:false,capture:true});
 canvas.addEventListener("touchmove",e=>{
   if(e.touches.length>1)stopperZoom(e);
 },{passive:false});
-canvas.addEventListener("wheel", e => {
+canvas.addEventListener("dblclick",stopperZoom,{passive:false});
+canvas.addEventListener("wheel",e=>{
   if(e.ctrlKey)stopperZoom(e);
-}, {passive:false});
+},{passive:false});
 let cameraPointer = null, ancienX = 0, ancienY = 0;
 canvas.addEventListener("pointerdown", e => {
   if (e.clientX < window.innerWidth * .32 || cameraPointer!==null) return;
@@ -4687,6 +4664,7 @@ canvas.addEventListener("pointermove", e => {
 const relacherCamera = e => { if (e.pointerId === cameraPointer) cameraPointer = null; };
 canvas.addEventListener("pointerup", relacherCamera);
 canvas.addEventListener("pointercancel", relacherCamera);
+canvas.addEventListener("lostpointercapture",relacherCamera);
 
 const assoc = {
   KeyW: "avant", KeyZ: "avant", ArrowUp: "avant", KeyS: "arriere", ArrowDown: "arriere",
