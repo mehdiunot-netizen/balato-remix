@@ -1241,6 +1241,26 @@ function createCityWorld(THREE, scene) {
   materials.road.map=surfaceTexture("road");
   materials.sidewalk.map=surfaceTexture("walk");
   materials.walls.map=surfaceTexture("wall");
+  // Écorce fine : nervures verticales et nœuds, répétée sur des troncs instanciés.
+  const ecorceCanvas=document.createElement("canvas");
+  ecorceCanvas.width=ecorceCanvas.height=128;
+  const ecorce=ecorceCanvas.getContext("2d");
+  ecorce.fillStyle="#b7a89a";ecorce.fillRect(0,0,128,128);
+  for(let i=0;i<280;i++){
+    const x=seeded(i*8.1+17)*128;
+    const y=seeded(i*11.3+6)*128;
+    const longueur=7+seeded(i*5.2)*47;
+    ecorce.strokeStyle=i%4===0?"rgba(30,20,13,.32)":
+      i%3===0?"rgba(230,217,200,.27)":"rgba(61,43,31,.18)";
+    ecorce.lineWidth=.6+seeded(i*7.4)*2.2;
+    ecorce.beginPath();ecorce.moveTo(x,y);
+    ecorce.bezierCurveTo(x+2,y+longueur*.27,x-3,y+longueur*.77,
+      x+(seeded(i*10.1)-.5)*6,y+longueur);ecorce.stroke();
+  }
+  const ecorceTexture=new THREE.CanvasTexture(ecorceCanvas);
+  ecorceTexture.wrapS=ecorceTexture.wrapT=THREE.RepeatWrapping;
+  ecorceTexture.colorSpace=THREE.SRGBColorSpace;
+  materials.trunk.map=ecorceTexture;materials.trunk.needsUpdate=true;
   const add=(geometry,mat,x=0,y=0,z=0,parent=group)=>{
     const mesh=new THREE.Mesh(geometry,mat);
     mesh.position.set(x,y+(parent===group?elevationAt(x,z):0),z);
@@ -2112,14 +2132,18 @@ function createCityWorld(THREE, scene) {
     const radius=2.3+seeded(i*3)*2.7;
     const h=5+seeded(i*13)*6;
     trunks.push({x,y:h*.35,z,sx:.52,sy:h*.74,sz:.52});
+    // Couronne non parfaitement ronde : masses décentrées de hauteur variable.
     for(let crown=0;crown<4;crown++){
       const angle=i*1.41+crown*2.39;
-      const side=crown===0?0:radius*.41;
+      const side=crown===0?0:radius*(.28+seeded(i*9+crown)*.23);
       const cx=x+Math.sin(angle)*side,cz=z+Math.cos(angle)*side;
-      const rr=radius*(crown===0?.85:.6+seeded(i*7+crown)*.18);
-      crowns.push({x:cx,y:h*(crown===0?.89:.73)+(crown%2)*.28,
-        z:cz,sx:rr*1.1,sy:rr*.78,sz:rr*.98,
-        color:[0x365f43,0x497a54,0x2d5947,0x6c875b,0x5d865b][(i+crown)%5]});
+      const rr=radius*(crown===0?.92:.55+seeded(i*7+crown)*.24);
+      const centreY=h*(crown===0?.92:.68+seeded(i*5+crown)*.15);
+      crowns.push({x:cx,y:centreY,z:cz,
+        sx:rr*(.82+seeded(i+crown*12)*.48),
+        sy:rr*(.62+seeded(i*8+crown)*.29),
+        sz:rr*(.80+seeded(i*6+crown)*.44),
+        color:[0x365f43,0x497a54,0x2d5947,0x617c52,0x4d7552][(i+crown)%5]});
     }
     if(i%4===0)branches.push({x:x+.7,y:h*.55,z,sx:.15,sy:2.6,sz:.15,tilt:.6});
     if(i%5===0)grassTufts.push({x:x+2,y:.15,z:z+2,sx:.4,sy:.55,sz:.4});
