@@ -1173,9 +1173,9 @@ function createCityWorld(THREE, scene) {
   const material = (color, roughness=.91) =>
     new THREE.MeshStandardMaterial({color,roughness,metalness:.03});
   const materials={
-    road:material(0x323d46),
-    roadMark:new THREE.MeshBasicMaterial({color:0xb1b5b1}),
-    sidewalk:material(0x828b8a),
+    road:material(0x47494a,.98),
+    roadMark:new THREE.MeshBasicMaterial({color:0xa3a49e}),
+    sidewalk:material(0x95928c,.97),
     concrete:material(0x6d7978),
     stone:material(0x687d79),
     windows:new THREE.MeshStandardMaterial({color:0x9db6c0,roughness:.36,metalness:.06,
@@ -1193,29 +1193,44 @@ function createCityWorld(THREE, scene) {
   };
   // Materiaux de rue et façades : texture procédurale discrète, sans
   // téléchargement d'images ni gourmandise GPU (128 px, une fois au démarrage).
+  // Bitume, trottoir et crépi : grains irréguliers, sans quadrillage artificiel.
   function surfaceTexture(kind){
-    const c=document.createElement("canvas");
-    c.width=c.height=128;
+    const n=256,c=document.createElement("canvas");
+    c.width=c.height=n;
     const g=c.getContext("2d");
-    g.fillStyle=kind==="road"?"#d0d2cf":kind==="walk"?"#ebebe5":"#e6e3db";
-    g.fillRect(0,0,128,128);
+    const base=kind==="road"?[151,153,151]:kind==="walk"?[219,217,211]:[221,217,207];
+    const im=g.createImageData(n,n);
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      const k=(y*n+x)*4;
+      const grain=(seeded(x*71.2+y*113.9+kind.length*97)-.5)*
+        (kind==="road"?54:kind==="walk"?25:18);
+      const tache=(Math.sin(x*.061+y*.031)+Math.cos(y*.052-x*.023))*3;
+      for(let ch=0;ch<3;ch++)im.data[k+ch]=base[ch]+grain+tache;
+      im.data[k+3]=255;
+    }
+    g.putImageData(im,0,0);
     if(kind==="walk"){
-      g.strokeStyle="rgba(57,62,61,.19)";g.lineWidth=1.4;
-      for(let n=0;n<=128;n+=16){
-        g.beginPath();g.moveTo(n,0);g.lineTo(n,128);g.stroke();
-        g.beginPath();g.moveTo(0,n);g.lineTo(128,n);g.stroke();
+      g.strokeStyle="rgba(50,52,50,.24)";g.lineWidth=1.2;
+      for(let row=0;row<8;row++){
+        const y=row*32;
+        g.beginPath();g.moveTo(0,y);g.lineTo(n,y);g.stroke();
+        for(let x=(row%2)*24;x<n;x+=48){
+          g.beginPath();g.moveTo(x,y);g.lineTo(x,y+32);g.stroke();
+        }
       }
     }else if(kind==="wall"){
-      g.strokeStyle="rgba(86,78,72,.095)";g.lineWidth=1;
-      for(let n=0;n<=128;n+=16){
-        g.beginPath();g.moveTo(0,n);g.lineTo(128,n);g.stroke();
+      for(let i=0;i<140;i++){
+        const x=seeded(i*18+5)*n,y=seeded(i*31+9)*n;
+        g.strokeStyle="rgba(78,74,66,"+(.018+seeded(i*7)*.05)+")";
+        g.lineWidth=.5+seeded(i*5)*2;
+        g.beginPath();g.moveTo(x,y);g.lineTo(x+seeded(i*3)*2,y+5+seeded(i*13)*15);g.stroke();
       }
-    }
-    for(let i=0;i<1650;i++){
-      const xx=Math.floor(seeded(i*7+1)*128),yy=Math.floor(seeded(i*17+2)*128);
-      const alpha=.015+seeded(i*21+3)*.10;
-      g.fillStyle=seeded(i*4)>.5?"rgba(18,30,31,"+alpha+")":"rgba(255,255,255,"+alpha+")";
-      g.fillRect(xx,yy,1+seeded(i*3)*2,1+seeded(i*9)*2);
+    }else{
+      for(let i=0;i<500;i++){
+        const x=seeded(i*11+3)*n,y=seeded(i*17+5)*n;
+        g.fillStyle=seeded(i*31)>.5?"rgba(205,204,196,.18)":"rgba(23,27,30,.16)";
+        g.fillRect(x,y,.5+seeded(i*6)*1.4,.5+seeded(i*9)*1.4);
+      }
     }
     const tx=new THREE.CanvasTexture(c);
     tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
@@ -1282,17 +1297,26 @@ function createCityWorld(THREE, scene) {
   const texCanvas=document.createElement("canvas");
   texCanvas.width=texCanvas.height=256;
   const ctx=texCanvas.getContext("2d");
-  ctx.fillStyle="#55725a";ctx.fillRect(0,0,256,256);
-  for(let i=0;i<4800;i++){
+  ctx.fillStyle="#657e59";ctx.fillRect(0,0,256,256);
+  for(let i=0;i<3200;i++){
     const x=seeded(i*13.9)*256,z=seeded(i*2.7)*256;
-    const a=seeded(i*17);
-    ctx.fillStyle="rgba(13,54,30,"+(.026+a*.13)+")";
-    ctx.fillRect(x,z,seeded(i*5)*4+1,seeded(i*7)*4+1);
+    const rad=1+seeded(i*5)*8;
+    ctx.fillStyle=i%5===0?"rgba(78,66,48,.11)":
+      i%3===0?"rgba(23,65,35,.13)":"rgba(164,174,108,.09)";
+    ctx.beginPath();ctx.ellipse(x,z,rad,rad*.57,seeded(i*3)*6.28,0,Math.PI*2);ctx.fill();
+  }
+  for(let i=0;i<10500;i++){
+    const x=seeded(i*7.3+12)*256,z=seeded(i*21.7+22)*256;
+    const h=1.6+seeded(i*13.2)*5;
+    ctx.strokeStyle=i%4===0?"rgba(165,189,107,.38)":
+      i%3===0?"rgba(29,79,39,.37)":"rgba(83,124,63,.28)";
+    ctx.lineWidth=.5+seeded(i*19)*.7;
+    ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(x+(seeded(i*11)-.5)*2.5,z-h);ctx.stroke();
   }
   const tex=new THREE.CanvasTexture(texCanvas);
   tex.colorSpace=THREE.SRGBColorSpace;
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-  tex.repeat.set(95,95);tex.anisotropy=4;
+  tex.repeat.set(190,190);tex.anisotropy=4;
   // Réel mesh 3D sculpté, résolution ≈ 7 m : adapté à l'iPhone 11.
   const groundGeo=new THREE.PlaneGeometry(3650,3650,264,264);
   groundGeo.rotateX(-Math.PI/2);
@@ -1310,7 +1334,7 @@ function createCityWorld(THREE, scene) {
   groundGeo.setAttribute("color",new THREE.Float32BufferAttribute(vertColors,3));
   groundGeo.computeVertexNormals();
   const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({
-    map:tex,color:0xbad8bf,vertexColors:true,roughness:1
+    map:tex,color:0xc3d1b4,vertexColors:true,roughness:1
   }));
   group.add(ground);
   ground.receiveShadow=true;
@@ -1697,6 +1721,19 @@ function createCityWorld(THREE, scene) {
   for(let t=0;t<settlements.length;t++){
     const town=settlements[t],large=town.id==="col"?12:24;
     parkParcels.push({x:town.x,y:0,z:town.z,sx:29,sy:.02,sz:23});
+    // A Hautes-Rives, des pavillons isolés sont disposés sur des parcelles lisibles.
+    if(town.id==="hautesrives"){
+      for(let i=0;i<16;i++){
+        const colonne=i%4,rangee=Math.floor(i/4);
+        const x=town.x+[-71,-43,43,71][colonne]+(seeded(i*17+300)-.5)*2;
+        const z=town.z+[-74,-37,37,74][rangee]+(seeded(i*31+410)-.5)*2;
+        const w=9.5+seeded(i*43+400)*2.8,d=11+seeded(i*19+500)*2.4;
+        const h=6+seeded(i*29+600)*3.5;
+        makeBuilding(x,z,w,d,h,"riche",3500+i*13);
+        streetTrees.push({x:x+(colonne<2?-9:9),z:z+8,r:2.2+seeded(i*12)*.6});
+      }
+      continue;
+    }
     for(let i=0;i<large;i++){
       const side=i%2===0?-1:1;
       const lane=Math.floor(i/2);
