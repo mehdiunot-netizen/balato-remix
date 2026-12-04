@@ -1589,7 +1589,7 @@ function createCityWorld(THREE, scene) {
   // courtyard villas and narrow old-town storefronts are distributed per district.
   const parkParcels=[];
   // Seven unique anchor locations, reserved rather than hidden under random towers.
-  const reservedBlocks=new Set(["-2,-2","1,-2","1,1","-2,1","-4,0","3,-3","3,2"]);
+  const reservedBlocks=new Set(["-2,-2","1,-2","0,-2","-2,1","-4,0","3,-3","3,2"]);
   for(let bx=-urbanBlocks;bx<urbanBlocks;bx++)for(let bz=-urbanBlocks;bz<urbanBlocks;bz++){
     const cx=(bx+.5)*block,cz=(bz+.5)*block;
     if(Math.abs(cx)<30&&Math.abs(cz)<30)continue;
@@ -1762,7 +1762,7 @@ function createCityWorld(THREE, scene) {
       info:"La Guilde enregistre les Chasseurs et surveille les portails."},
     {id:"hopital",name:"Hôpital municipal",x:72,z:-72,w:34,d:22,h:13,
       info:"Un hôpital de la cité, où les blessés des donjons sont pris en charge."},
-    {id:"marche",name:"Marché des Aventuriers",x:72,z:72,w:32,d:22,h:8,
+    {id:"marche",name:"Marché des Aventuriers",x:24,z:-72,w:32,d:22,h:8,
       info:"Les vendeurs échangent provisions et équipement d'expédition."},
     {id:"cafe",name:"Café des Voyageurs",x:-72,z:72,w:22,d:19,h:9,
       info:"Les habitués y parlent de la Tour et des portails."},
@@ -2230,7 +2230,7 @@ function createCityWorld(THREE, scene) {
     {name:"Place des Portails",x:0,z:0,r:37},
     {name:"Quartier de la Guilde",x:-55,z:-48,r:36},
     {name:"Quartier de l'Hôpital",x:55,z:-48,r:37},
-    {name:"Quartier commerçant",x:55,z:55,r:45},
+    {name:"Quartier commerçant",x:24,z:-72,r:35},
     {name:"Vieux quartier",x:-55,z:55,r:45},
     {name:"Gare de la ville",x:-160,z:5,r:40},
     {name:"Zone industrielle",x:0,z:175,r:95},
@@ -2651,7 +2651,7 @@ function createStorySystem(config={}) {
   function debutPremiereVie() {
     if(!enfanceActive())return;
     show("PROLOGUE · UNE ENFANCE ORDINAIRE","LA CITÉ · 10 ANS",
-      "Tu as dix ans. Dans la ville, humains et androïdes vivent côte à côte. Ton père est Chasseur : il affronte les dangers que les autres habitants préfèrent ignorer. Tu peux explorer le marché, l'hôpital et la Guilde, où son métier est connu. Tes décisions forgeront ta personnalité. Pour l'instant, la magie n'existe que dans les vieilles histoires, et aucune fenêtre de statut n'apparaît.",
+      "Tu as dix ans. Dans la ville, humains et androïdes vivent côte à côte. Ton père est Chasseur : il affronte les dangers que les autres habitants préfèrent ignorer. Le Marché des Aventuriers se trouve au nord de la place centrale. Tu peux aussi explorer l'hôpital et la Guilde, où son métier est connu. Tes décisions forgeront ta personnalité. Pour l'instant, la magie n'existe que dans les vieilles histoires, et aucune fenêtre de statut n'apparaît.",
       [{label:"Sortir explorer la ville",action:()=>{
         branche("premier-pas","Premiers pas dans la cité");
         noter("À dix ans, le héros a commencé à explorer sa ville.");
@@ -3050,6 +3050,7 @@ function createStorySystem(config={}) {
       if(e.magieVue)return "Retourne au portail de la place pour faire avancer l'histoire.";
       const noms={marche:"marché",hopital:"hôpital",guilde:"Guilde"};
       const reste=["marche","hopital","guilde"].filter(x=>!e.visites.includes(x));
+      if(reste.includes("marche"))return "Première mission : visite le Marché des Aventuriers, au nord de la place centrale.";
       return reste.length?
         "Enfance : explore le "+reste.map(x=>noms[x]).join(", le ")+".":
         "Enfance : retourne vers le portail de la place centrale.";
@@ -4366,7 +4367,7 @@ function interagir() {
           missionGuilde=1;
           message("Guilde : première mission. Va au Marché des Aventuriers et reviens nous voir.",7);
         }else if(missionGuilde===1){
-          message("Guilde : le marché se trouve au nord-est de la place centrale.",5);
+          message("Guilde : le Marché des Aventuriers se trouve au nord de la place centrale, après la fontaine.",5);
         }else if(missionGuilde===2){
           missionGuilde=3;
           etat.or+=20;
@@ -4922,6 +4923,13 @@ function dessinerGrandeCarte(){
   for(const l of city.landmarks){
     const p=cartePoint(l.x,l.z);
     c.fillStyle="#ebc47e";c.beginPath();c.arc(p.x,p.y,2.4,0,6.283);c.fill();
+    if(l.id==="marche"&&(missionGuilde===1||
+      (story.enfanceActive()&&!story.donnees.enfance.visites.includes("marche")))){
+      c.strokeStyle="#ffe29c";c.lineWidth=2.5;
+      c.beginPath();c.arc(p.x,p.y,10,0,6.283);c.stroke();
+      c.fillStyle="#fff1bf";c.font="bold 10px system-ui";c.textAlign="center";
+      c.fillText("MISSION",p.x,p.y-15);
+    }
   }
   for(const portal of [
     {...city.props.portal,color:"#ae91fa"},
@@ -5115,13 +5123,19 @@ function miseAJourInterface() {
     distance(heros.position,{x:0,z:14})<4.2;
   document.querySelector("#entrer").hidden=!(presVille||presForet||sortie||dialogue||lieu||avantPoste);
   const objectifVisible=document.querySelector("#objectif");
-  objectifVisible.style.setProperty("display",region==="ville"?"none":"block","important");
+  const premierMarche=region==="ville"&&story.enfanceActive()&&
+    !story.donnees.enfance.visites.includes("marche");
+  const guideMarche=region==="ville"&&(premierMarche||missionGuilde===1);
+  objectifVisible.style.setProperty("display",region==="ville"&&!guideMarche?"none":"block","important");
   objectifVisible.textContent=region==="ville"?
     city.districtAt(heros.position)+" · Donjons terminés : "+etat.donjons:
     region==="foret"?"Forêt éternelle · Aeloria, rivière et ruines antiques":
     "Épreuve : Ombres "+mortsDonjon+"/3";
   const storyObjectif=story.objectif(region);
-  if(storyObjectif && region!=="donjon")document.querySelector("#objectif").textContent=storyObjectif;
+  if(storyObjectif && region!=="donjon")objectifVisible.textContent=storyObjectif;
+  if(guideMarche)objectifVisible.textContent=
+    premierMarche?"Première mission : marché au NORD de la place centrale.":
+      "Mission de la Guilde : trouve le marché au NORD de la place.";
   // Do not replace stat buttons every 130 ms: mobile taps need stable DOM.
 }
 
