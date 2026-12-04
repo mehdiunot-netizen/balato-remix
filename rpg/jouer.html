@@ -3035,15 +3035,15 @@ function createStorySystem(config={}) {
   }
   function premiereMortEnfant(run){
     if(state.prologueTermine)return;
+    branche("mort-enfant","Mort pendant l’enfance : une autre vie commence");
     modifier(s=>{
       s.prologueTermine=true;
       s.mortsObservees=Math.max(s.mortsObservees,run-1);
       const precedente=s.parcoursVies.find(x=>x.vie===run-1);
       if(precedente)precedente.terminee=true;
-      s.parcoursVies.push({vie:run,branches:[],terminee:false});
+      if(!s.parcoursVies.some(x=>x.vie===run))s.parcoursVies.push({vie:run,branches:[],terminee:false});
       s.enfance.terminee=true;s.enfance.modeLibre=true;
     });
-    branche("mort-enfant","Premier retour temporel après une mort à dix ans");
     debloquerCinematique("mort-enfant");
     debloquerCinematique("premier-statut");
     noter("La boucle a commencé en pleine enfance, sans passage obligé à l'âge adulte.");
@@ -3095,6 +3095,7 @@ function createStorySystem(config={}) {
       ({empathie:"la personne à qui tu as tendu la main.",audace:"la lumière interdite.",
         curiosite:"les questions restées sans réponse.",prudence:"le choix de protéger les autres."}[dominant]),
       [{label:"Ouvrir les yeux",action:()=>{
+        branche("mort-adulte","Première mort à vingt ans");
         modifier(s=>{
           s.prologueTermine=true;
           s.mortsObservees=Math.max(1,s.mortsObservees);
@@ -3142,7 +3143,12 @@ function createStorySystem(config={}) {
     state.choix.coeur=null;
     state.choix.princesse=null;
     const precedente=state.parcoursVies.find(x=>x.vie===run-1);
-    if(precedente)precedente.terminee=true;
+    if(precedente){
+      precedente.terminee=true;
+      if(!precedente.branches.some(x=>x.id==="mort-vie-"+(run-1))){
+        precedente.branches.push({id:"mort-vie-"+(run-1),description:"Fin de cette vie : retour dix ans en arrière"});
+      }
+    }
     state.mortsObservees=Math.max(state.mortsObservees,run-1);
     parcoursCourant();
     noter("Retour temporel, vie "+run+" : le monde oublie le héros, mais pas ses souvenirs.");
