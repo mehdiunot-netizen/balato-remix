@@ -8,7 +8,7 @@
   <style>
 :root{font-family:system-ui,-apple-system,Arial,sans-serif;color:#f5f8ff;background:#101c29}
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;touch-action:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;touch-action:none;-webkit-text-size-adjust:100%;overscroll-behavior:none}
 [hidden]{display:none!important}
 #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 button{color:#f6f7ff;border:1px solid #6f839b;background:rgba(22,35,57,.86);font-weight:750;cursor:pointer;touch-action:none}
@@ -4632,15 +4632,39 @@ pad.addEventListener("pointerup", relacherJoystick);
 pad.addEventListener("pointercancel", relacherJoystick);
 pad.addEventListener("lostpointercapture", relacherJoystick);
 
-// Une seule interaction tactile à la fois pour la rotation : aucun zoom.
+// Bloquer le zoom de Safari (double-tap sur toute l'interface, pas seulement le canvas).
+// Les menus continuent à défiler normalement et la caméra garde ses deux axes.
 const stopperZoom = e => { if (e.cancelable) e.preventDefault(); };
-for (const evt of ["gesturestart","gesturechange","gestureend"]) {
-  document.addEventListener(evt, stopperZoom, {passive:false});
+for(const evt of ["gesturestart","gesturechange","gestureend"]){
+  document.addEventListener(evt, stopperZoom, {passive:false,capture:true});
 }
-canvas.addEventListener("touchmove", e => {
+document.addEventListener("dblclick",stopperZoom,{passive:false,capture:true});
+let precedentTap=0,precedentTapX=0,precedentTapY=0;
+document.addEventListener("touchend",e=>{
+  if(e.changedTouches.length!==1||e.touches.length) {
+    precedentTap=0;
+    return;
+  }
+  const touche=e.changedTouches[0],maintenant=Date.now();
+  const cible=e.target;
+  // Conserver l'édition dans les champs texte et les contrôles système.
+  if(cible instanceof Element&&cible.closest("input,textarea,select,[contenteditable]")){
+    precedentTap=0;
+    return;
+  }
+  if(maintenant-precedentTap<350 &&
+    Math.hypot(touche.clientX-precedentTapX,touche.clientY-precedentTapY)<36){
+    stopperZoom(e);
+    precedentTap=0;
+  }else{
+    precedentTap=maintenant;
+    precedentTapX=touche.clientX;
+    precedentTapY=touche.clientY;
+  }
+},{passive:false,capture:true});
+canvas.addEventListener("touchmove",e=>{
   if(e.touches.length>1)stopperZoom(e);
-}, {passive:false});
-canvas.addEventListener("dblclick", stopperZoom, {passive:false});
+},{passive:false});
 canvas.addEventListener("wheel", e => {
   if(e.ctrlKey)stopperZoom(e);
 }, {passive:false});
