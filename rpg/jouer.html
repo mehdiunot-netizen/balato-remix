@@ -575,6 +575,8 @@ function createVisualWorld(THREE, scene) {
   const forestRadius=890;
   const renderChunks=[];
   let lastCull=-1;
+  // Conserver le donjon déjà construit pour éviter un pic de chargement à chaque entrée.
+  let dungeonCache=null;
   const ease=(a,b,t)=>{
     const x=Math.max(0,Math.min(1,(t-a)/(b-a)));
     return x*x*(3-2*x);
@@ -1040,17 +1042,45 @@ function createVisualWorld(THREE, scene) {
     glow.position.set(0,4,-5);visual.add(glow);
     motes();
   }
+  function garderDonjon(){
+    if(region!=="donjon"||!visual.children.length)return;
+    dungeonCache={
+      objects:[...visual.children],particles,pond,glow,stream,villageLight
+    };
+    for(const objet of dungeonCache.objects)visual.remove(objet);
+    particles=null;pond=null;glow=null;stream=null;villageLight=null;
+    renderChunks.length=0;lastCull=-1;
+  }
+  function reprendreDonjon(){
+    if(!dungeonCache)return false;
+    for(const objet of dungeonCache.objects)visual.add(objet);
+    particles=dungeonCache.particles;
+    pond=dungeonCache.pond;
+    glow=dungeonCache.glow;
+    stream=dungeonCache.stream;
+    villageLight=dungeonCache.villageLight;
+    return true;
+  }
   function rebuild(next) {
+    // Le donjon en mémoire n'a pas besoin d'être détruit puis reconstruit.
+    if(region===next&&visual.children.length)return;
+    if(region==="donjon"&&next!=="donjon")garderDonjon();
+    else clean();
     region=next;
-    clean();
     skyUniforms.dark.value=region==="donjon"?1:0;
     lune.visible=region==="foret";aura.visible=region==="foret";
+    if(region==="donjon"&&reprendreDonjon())return;
     floor();
     if(region==="foret"){
       pathsAndRiver();plants();canopy();elvenSettlement();
       cobblestones();shrine();pondArea();motes();
     }
     else dungeon();
+  }
+  function prechargerDonjon(){
+    // Préparation hors écran seulement quand le héros est dans le monde humain.
+    if(visual.visible||dungeonCache||(region==="donjon"&&visual.children.length))return;
+    rebuild("donjon");
   }
   function update(time,dt,player,daylight=1) {
     const dark=Math.max(0,Math.min(1,1-daylight));
@@ -1077,7 +1107,7 @@ function createVisualWorld(THREE, scene) {
     visual.visible=visible;
     sky.visible=visible;
   }
-  return {rebuild,update,show,elevationAt,forestRadius,elfVillage:{x:310,z:-218,name:"Cité sylvestre d’Aeloria"}};
+  return {rebuild,prechargerDonjon,update,show,elevationAt,forestRadius,elfVillage:{x:310,z:-218,name:"Cité sylvestre d’Aeloria"}};
 }
 
 /* Monde humain : ville contemporaine explorable (~3,6 × 3,6 km).
@@ -3076,7 +3106,13 @@ function createStorySystem(config={}) {
 
 const canvas = document.querySelector("#scene");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+const resolutionNormale=Math.min(window.devicePixelRatio||1,1.25);
+const resolutionDonjon=Math.min(window.devicePixelRatio||1,1);
+renderer.setPixelRatio(resolutionNormale);
+function reglerResolutionDonjon(active){
+  const ratio=active?resolutionDonjon:resolutionNormale;
+  if(Math.abs(renderer.getPixelRatio()-ratio)>.01)renderer.setPixelRatio(ratio);
+}
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -4241,6 +4277,7 @@ function tailleAge(){
 function genererVille(apparition = {x: 0, z: 20}) {
   rangerVelo();
   region = "ville";
+  reglerResolutionDonjon(false);
   effacerMonde();
   city.show(true);
   visuals.show(false);
@@ -4262,6 +4299,7 @@ function genererVille(apparition = {x: 0, z: 20}) {
 function genererForet() {
   rangerVelo();
   region = "foret";
+  reglerResolutionDonjon(false);
   effacerMonde();
   city.show(false);
   visuals.show(true);
@@ -4319,6 +4357,7 @@ function creerOmbre(x,z) {
 function genererDonjon() {
   origineDonjon = region;
   region = "donjon";
+  reglerResolutionDonjon(true);
   mortsDonjon = 0;
   effacerMonde();
   city.show(false);
@@ -5375,6 +5414,14 @@ if(!restaurerProgression()){
 chargerModelesLibres();
 miseAJourInterface();
 boucle();
+// Préparer une fois le décor du donjon pendant un moment libre, sans afficher
+// le donjon à la place de la ville. Safari ancien utilise le délai de secours.
+const chaufferDonjon=()=>{
+  if(region==="ville")visuals.prechargerDonjon();
+};
+if(typeof window.requestIdleCallback==="function")
+  window.requestIdleCallback(chaufferDonjon,{timeout:3000});
+else window.setTimeout(chaufferDonjon,1800);
 
 </script>
 </body>
