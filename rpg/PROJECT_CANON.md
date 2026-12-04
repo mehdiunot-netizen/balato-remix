@@ -72,3 +72,9 @@ Mise à jour : 3 décembre 2026. Ce dossier ne concerne que le RPG sous `rpg/`, 
 - **Dans l'arbre final**, une branche principale peut donc contenir de multiples embranchements et sous-branches secondaires, tous rattachés à cette même run. Les événements accomplis sont reconnus dans la Chronique; les événements non vécus restent grisées conformément à la règle générale et ne révèlent pas leurs secrets.
 - **Exemple de conception, non implémenté** : pendant une même vie, aider un habitant, enquêter à la Guilde, explorer un portail et sauver son père peut former un parcours unique, avec des dialogues et cinématiques sensibles à l'ensemble de ces événements.
 - **Statut** : intention de design validée; ne pas prétendre que le moteur actuel gère déjà l'ensemble de ces combinaisons.
+
+## Village des Cèdres : quêtes secondaires (décision du 4 décembre 2026)
+- Le **Village des Cèdres**, hameau forestier de la région humaine déjà présent sur la carte, relève des **quêtes secondaires**, et non d'une étape obligatoire de la quête principale.
+- L'exploration du village et ses éventuelles quêtes doivent rester facultatives et compatibles avec la possibilité de réaliser de nombreuses quêtes secondaires dans une même vie.
+- **La trame précise, les personnages, les récompenses et les déclencheurs sont encore à définir.** L'idée précédente de disparitions d'habitants n'a pas été validée et ne doit pas être considérée comme canon.
+- **Statut : décision narrative validée, quêtes propres au village pas encore implémentées.** Ne pas confondre la présence du village sur la carte avec une intrigue déjà jouable.
