@@ -1532,7 +1532,9 @@ function createCityWorld(THREE, scene) {
   // Deterministic city blocks, with four different architectural neighborhoods.
   const buildings=[],foundations=[],roofs=[],windowInstances=[],windowGlow=[],balconies=[],doors=[];
   const windowSills=[],windowLintels=[],windowSides=[],shutters=[],shopColumns=[],shopSigns=[];
-  const pitchedRoofs=[],cornices=[],awning=[],shopWindows=[],chimneys=[],roofTanks=[],roofUnits=[],wallPanels=[],ivy=[],fence=[],streetTrees=[];
+  const pitchedRoofs=[],gableFaces=[],roofRidges=[],roofGutters=[];
+  const entranceSteps=[],entranceFrames=[],entranceCanopies=[],porchPillars=[];
+  const cornices=[],awning=[],shopWindows=[],chimneys=[],roofTanks=[],roofUnits=[],wallPanels=[],ivy=[],fence=[],streetTrees=[];
   const awningColors=[0x9c5e4d,0xc3a575,0x598677,0x667b97,0x7e667e];
   const brickColors=[0xbba38c,0x9d7e73,0x968579,0x8c9990,0x9a8175];
   const copper=material(0x756855), awningMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8,side:THREE.DoubleSide});
@@ -1540,6 +1542,34 @@ function createCityWorld(THREE, scene) {
   const facades=[0xb8a797,0x899aa3,0x9eaca5,0xacb1ab,0x8c949d,0xc0ad9c,0x797e86,0x8c9f96];
   const roofColors=[0x4e5e68,0x60666e,0x4d645e,0x6b6660];
   const special=[];
+  // Ardoises et tuiles peintes une fois, puis instanciées sur les pentes.
+  const couvertureCanvas=document.createElement("canvas");
+  couvertureCanvas.width=couvertureCanvas.height=256;
+  const couvertureContexte=couvertureCanvas.getContext("2d");
+  couvertureContexte.fillStyle="#d5d7d4";
+  couvertureContexte.fillRect(0,0,256,256);
+  for(let row=0;row<16;row++){
+    const y=row*16,offset=(row%2)*12;
+    couvertureContexte.strokeStyle="rgba(48,54,56,.33)";
+    couvertureContexte.lineWidth=1.1;
+    couvertureContexte.beginPath();
+    couvertureContexte.moveTo(0,y);couvertureContexte.lineTo(256,y);
+    couvertureContexte.stroke();
+    for(let x=-24+offset;x<256;x+=24){
+      const nuance=Math.floor(seeded(row*57+x*13)*24);
+      couvertureContexte.fillStyle="rgba(54,62,64,"+(.028+nuance/650)+")";
+      couvertureContexte.fillRect(x+1,y+2,22,13);
+      couvertureContexte.beginPath();
+      couvertureContexte.moveTo(x,y);couvertureContexte.lineTo(x,y+16);
+      couvertureContexte.stroke();
+    }
+  }
+  const couvertureTexture=new THREE.CanvasTexture(couvertureCanvas);
+  couvertureTexture.colorSpace=THREE.SRGBColorSpace;
+  couvertureTexture.wrapS=couvertureTexture.wrapT=THREE.RepeatWrapping;
+  const materiauToit=new THREE.MeshStandardMaterial({
+    color:0xffffff,map:couvertureTexture,roughness:.94,side:THREE.DoubleSide
+  });
   function makeBuilding(cx,cz,w,d,h,kind,seed) {
     // All collisions are on the same absolute positions as the rendered footprints.
     if(Math.hypot(cx,cz)<31 || Math.hypot(cx,cz+31)<12)return;
@@ -1556,10 +1586,18 @@ function createCityWorld(THREE, scene) {
       color:[0x777e79,0x848682,0x6d7470][Math.floor(seeded(seed*71)*3)]});
     buildings.push({x:cx,y:h*.5,z:cz,sx:w,sy:h,sz:d,color});
     const roofColor=roofColors[Math.floor(seeded(seed*41)*4)];
-    if(kind==="riche" || (kind==="ancien"&&seeded(seed+117)>.38)){
+    const village=Math.max(Math.abs(cx),Math.abs(cz))>650;
+    if(kind==="riche" || (village&&kind!=="industriel") ||
+       (kind==="ancien"&&seeded(seed+117)>.38)){
       const slope=kind==="riche"?3.0:2.2;
-      pitchedRoofs.push({x:cx,y:h+.1,z:cz,sx:w+.5,sy:slope,sz:d+.5,
-        color:kind==="riche"?0x6e5450:0x6a6d72});
+      pitchedRoofs.push({x:cx,y:h+.1,z:cz,sx:w+.8,sy:slope,sz:d+.9,
+        color:kind==="riche"?0x79726e:0x646c70});
+      gableFaces.push({x:cx,y:h+.095,z:cz,sx:w+.35,sy:slope,sz:d+.86,color});
+      roofRidges.push({x:cx,y:h+.11+slope,z:cz,sx:.20,sy:.14,sz:d+1.0,color:roofColor});
+      for(const side of [-1,1])roofGutters.push({
+        x:cx+side*(w*.5+.40),y:h+.09,z:cz,
+        sx:.14,sy:.14,sz:d+1.05,color:0x5e6567
+      });
       cornices.push({x:cx,y:h+.14,z:cz,sx:w+.6,sy:.35,sz:d+.6,color:roofColor});
       if(kind==="riche"){
         for(let side of [-1,1])chimneys.push({x:cx+side*w*.3,y:h+1.6,z:cz+d*.19,
@@ -1655,6 +1693,26 @@ function createCityWorld(THREE, scene) {
     }
     const doorX=cx;
     doors.push({x:doorX,y:1.1,z:cz-d*.5-.08,sx:1.6,sy:2.2,sz:.16,color:0x32424b});
+    if(village){
+      const fac=cz-d*.5;
+      // Entrée repérable à hauteur humaine, sans porte magique ni façade plate.
+      entranceSteps.push({x:cx,y:.13,z:fac-.82,
+        sx:2.55,sy:.25,sz:1.40,color:0x99978d});
+      for(const side of [-1,1])entranceFrames.push({
+        x:cx+side*.96,y:1.23,z:fac-.15,
+        sx:.18,sy:2.48,sz:.31,color:0xb5a791
+      });
+      entranceFrames.push({x:cx,y:2.47,z:fac-.15,
+        sx:2.13,sy:.20,sz:.37,color:0xb5a791});
+      entranceCanopies.push({x:cx,y:3.04,z:fac-.72,
+        sx:3.4,sy:.23,sz:2.1,color:roofColor});
+      if(kind==="riche"){
+        for(const side of [-1,1])porchPillars.push({
+          x:cx+side*1.48,y:1.51,z:fac-1.62,
+          sx:.12,sy:3.01,sz:.12,color:0xb9b0a4
+        });
+      }
+    }
     if(kind==="riche"&&h>17){
       for(let level=1;level<rows;level+=2){
         balconies.push({x:cx,y:2.5+level*2.65,z:cz-d*.5-.65,sx:w*.82,sy:.15,sz:1.2});
@@ -1778,22 +1836,47 @@ function createCityWorld(THREE, scene) {
   terrainStrips(parkParcels,materials.park,.012);
   // Gabled roofs instead of the previous pyramidal cones.
   // Normalized model: ridge spans z, eaves sit at y=0.
-  function gableGeometry() {
-    const p=[
-      -.5,0,-.5, .5,0,-.5, 0,1,-.5,
-      -.5,0,.5, 0,1,.5, .5,0,.5,
-      -.5,0,-.5, 0,1,-.5, 0,1,.5,
-      -.5,0,-.5, 0,1,.5, -.5,0,.5,
-      0,1,-.5, .5,0,-.5, .5,0,.5,
-      0,1,-.5, .5,0,.5, 0,1,.5
+  function gableGeometry(){
+    // Deux pentes réelles avec normales et UV, pas un cône ou une pyramide.
+    const vertices=[
+      -.5,0,-.5,  0,1,-.5, -.5,0,.5,
+      -.5,0,.5,   0,1,-.5,  0,1,.5,
+       0,1,-.5,  .5,0,-.5,  0,1,.5,
+       0,1,.5,   .5,0,-.5, .5,0,.5
     ];
-    const g=new THREE.BufferGeometry();
-    g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));
-    g.computeVertexNormals();
-    return g;
+    const uvs=[
+      0,0, .5,0, 0,1, 0,1, .5,0, .5,1,
+      .5,0,1,0,.5,1, .5,1,1,0,1,1
+    ];
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
+    geo.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));
+    geo.computeVertexNormals();
+    return geo;
   }
-  chunkedInstances(gableGeometry(),materials.base,pitchedRoofs,120);
+  function facadePignonGeometry(){
+    // Pignons maçonnés sous le toit, distincts des matériaux d'ardoise.
+    const vertices=[
+      -.5,0,-.505, .5,0,-.505, 0,1,-.505,
+      -.5,0,.505, 0,1,.505, .5,0,.505
+    ];
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
+    geo.setAttribute("uv",new THREE.Float32BufferAttribute([
+      0,0,1,0,.5,1, 0,0,.5,1,1,0
+    ],2));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  chunkedInstances(gableGeometry(),materiauToit,pitchedRoofs,120);
+  chunkedInstances(facadePignonGeometry(),materials.walls,gableFaces,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.base,roofRidges,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.stone,roofGutters,120);
   chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.base,cornices,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.stone,entranceSteps,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.walls,entranceFrames,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.base,entranceCanopies,120);
+  chunkedInstances(new THREE.BoxGeometry(1,1,1),materials.walls,porchPillars,120);
   chunkedInstances(new THREE.BoxGeometry(1,1,1),awningMaterial,awning,120);
   chunkedInstances(new THREE.BoxGeometry(1,1,1),windowFront,shopWindows,120);
   chunkedInstances(new THREE.BoxGeometry(1,1,1),copper,chimneys,120);
