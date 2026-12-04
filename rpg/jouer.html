@@ -604,6 +604,28 @@ function createVisualWorld(THREE, scene) {
   }
   const mat=(color)=>new THREE.MeshStandardMaterial({color,roughness:.96});
   const pierre=mat(0x68706e), roc=mat(0x3e5551), tronc=mat(0x615043);
+  // Écorce dessinée localement, sans téléchargement externe.
+  function ecorceProcedurale(){
+    const can=document.createElement("canvas");can.width=128;can.height=256;
+    const c=can.getContext("2d");
+    c.fillStyle="#8d8170";c.fillRect(0,0,128,256);
+    for(let i=0;i<470;i++){
+      const x=(i*37.71)%128,y=(i*19.39)%256;
+      const largeur=1+(i%4),longueur=8+(i*13)%61;
+      c.strokeStyle=i%3===0?"rgba(34,28,22,.35)":"rgba(226,210,184,.16)";
+      c.lineWidth=largeur;c.beginPath();c.moveTo(x,y);
+      c.bezierCurveTo(x+Math.sin(i)*3,y+longueur*.25,x-2,y+longueur*.7,x+Math.sin(i*2)*2,y+longueur);
+      c.stroke();
+    }
+    const tx=new THREE.CanvasTexture(can);
+    tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
+    tx.repeat.set(1,2);tx.colorSpace=THREE.SRGBColorSpace;
+    tx.anisotropy=2;return tx;
+  }
+  tronc.map=ecorceProcedurale();
+  tronc.color.setHex(0xc1b5a2);
+  tronc.roughness=1;
+  tronc.needsUpdate=true;
   const bleu=new THREE.MeshBasicMaterial({color:0x9ccffc,transparent:true,opacity:.76,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
   const green=new THREE.MeshStandardMaterial({color:0x739179,roughness:1});
   const rnd=(n)=>{const a=Math.sin(n*127.137+13.78)*43758.5453;return a-Math.floor(a)};
@@ -784,7 +806,7 @@ function createVisualWorld(THREE, scene) {
       const height=(3.6+rnd(i*37)*3.2)*sc;
       trunks.push({x,y:ground+height*.48,z,sx:.22*sc,sy:height*.98,sz:.22*sc});
       shade.push({x,y:ground+.03,z,sx:1.75*sc,sy:1,sz:1.75*sc});
-      const hue=[0x2d5947,0x346955,0x497e62,0x294e44,0x3a6957][i%5];
+      const hue=[0x416b45,0x52784a,0x648458,0x355c43,0x496e4b][i%5];
       for(let j=0;j<4;j++){
         const angle=j*2.4+i*.77;
         const yy=ground+height*(.73+rnd(i+j*19)*.24);
@@ -806,8 +828,19 @@ function createVisualWorld(THREE, scene) {
     }
     inst(new THREE.CylinderGeometry(.63,1,1,7),tronc,trunks);
     inst(new THREE.CylinderGeometry(.7,.9,1,6),tronc,branches);
-    inst(new THREE.SphereGeometry(1,9,7),
-      new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}),leaves);
+    // Houppiers irréguliers, géométrie instanciée légère pour iPhone.
+    const feuillageGeo=new THREE.IcosahedronGeometry(1,1);
+    const feuillagePos=feuillageGeo.attributes.position;
+    for(let k=0;k<feuillagePos.count;k++){
+      const x=feuillagePos.getX(k),y=feuillagePos.getY(k),z=feuillagePos.getZ(k);
+      const distortion=1+.11*Math.sin(x*7.3+y*5.7+z*3.1)
+        +.07*Math.cos(x*11.2-z*9.1);
+      feuillagePos.setXYZ(k,x*distortion,y*distortion,z*distortion);
+    }
+    feuillageGeo.computeVertexNormals();
+    inst(feuillageGeo,new THREE.MeshStandardMaterial({
+      color:0xffffff,roughness:1,metalness:0,flatShading:false
+    }),leaves);
     inst(new THREE.DodecahedronGeometry(1,0),pierre,rocks);
     const shadeGeo=new THREE.CircleGeometry(1,12);
     shadeGeo.rotateX(-Math.PI/2);
