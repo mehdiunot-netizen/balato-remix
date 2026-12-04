@@ -520,7 +520,7 @@ function terminerDonjon(etat, hasard = Math.random) {
 }
 
 function retourTemporel(etat) {
-  const prochain = creerEtat(etat.run, Math.max(10, etat.age - 10));
+  const prochain = creerEtat(etat.run, Math.max(0, etat.age - 10));
   prochain.vieNumero=(etat.vieNumero||1)+1;
   prochain.secondesAge=etat.secondesAge||0;
   prochain.morts = etat.morts + 1;
@@ -2883,7 +2883,7 @@ function createStorySystem(config={}) {
           visites:Array.isArray(data.enfance?.visites)?data.enfance.visites:[],
           personnalite:{...fresh.enfance.personnalite,...data.enfance?.personnalite}},
         branchesDecouvertes:Array.isArray(data.branchesDecouvertes)?data.branchesDecouvertes.slice(-120):[],
-        jalonsTemporels:Array.isArray(data.jalonsTemporels)?data.jalonsTemporels.filter(j=>Number.isInteger(j.vie)&&Number.isFinite(j.age)&&j.monde).slice(-180):[],
+        jalonsTemporels:Array.isArray(data.jalonsTemporels)?data.jalonsTemporels.filter(j=>Number.isInteger(j.vie)&&Number.isFinite(j.age)&&j.monde).slice(-512):[],
         parcoursVies:Array.isArray(data.parcoursVies)&&data.parcoursVies.length?
           data.parcoursVies.filter(x=>Number.isInteger(x.vie)&&x.vie>0)
             .map(x=>({vie:x.vie,terminee:!!x.terminee,
@@ -3150,13 +3150,14 @@ function createStorySystem(config={}) {
   function enregistrerJalon(age){
     if(!Number.isFinite(age))return;
     const vie=state.mortsObservees+1;
-    if(state.jalonsTemporels.some(j=>j.vie===vie&&j.age===age))return;
+    // Sample at most once per five minutes of active play, keeping the earliest state.
+    if(state.jalonsTemporels.some(j=>j.vie===vie&&Math.floor(j.age*12)===Math.floor(age*12)))return;
     state.jalonsTemporels.push({vie,age,
       monde:JSON.parse(JSON.stringify({
         choix:state.choix,relations:state.relations,artefacts:state.artefacts,
         evenements:state.evenements,enfance:state.enfance
       }))});
-    if(state.jalonsTemporels.length>180)state.jalonsTemporels.splice(0,state.jalonsTemporels.length-180);
+    if(state.jalonsTemporels.length>512)state.jalonsTemporels.splice(0,state.jalonsTemporels.length-512);
   }
   function restaurerMondeA(age,viePrecedente){
     const candidats=state.jalonsTemporels.filter(j=>j.vie===viePrecedente&&j.age<=age)
@@ -4556,6 +4557,7 @@ function ruine(x,z) {
 function sauvegarderProgression() {
   if(region==="donjon")return; // restart at the last safe outdoor checkpoint
   try{
+    story.enregistrerJalon(etat.age+(etat.secondesAge||0)/SECONDES_REELLES_PAR_AN);
     localStorage.setItem(SAVE_KEY,JSON.stringify({
       version:1,etat,region,missionGuilde,commerce,sacConsommables,
       heureMonde,
@@ -5029,7 +5031,7 @@ function mourir() {
   selection = "frappeConcentree";
   missionGuilde = 0;
   genererVille();
-  story.retourTemporel(etat.vieNumero,etat.age);
+  story.retourTemporel(etat.vieNumero,etat.age+(etat.secondesAge||0)/SECONDES_REELLES_PAR_AN);
   sauvegarderProgression();
   message("ANOMALIE — Retour temporel : vie " + etat.vieNumero +
     ". Pouvoirs à récupérer par des épreuves.", 8);
