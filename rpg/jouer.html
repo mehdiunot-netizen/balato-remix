@@ -3224,7 +3224,7 @@ function createStorySystem(config={}) {
   }
   function parlerVaelthar() {
     if(!state.evenements.foret){entrerMondeElfique();return;}
-    if(state.choix.revelation==="confiance" && !parcoursCourant().branches.some(x=>x.id==="confident-vaelthar")){
+    if(state.choix.revelation==="confiance" && !parcoursCourant().branches.some(x=>["confident-vaelthar","confident-refuse"].includes(x.id))){
       show("UNE CONFIDENCE DANS LA FORÊT","VAELTHAR",
         "Le roi remarque ton trouble. Tu peux lui parler du retour temporel, ou garder ton secret. Il ne connaît encore aucune de tes autres vies.",
         [{label:"Lui révéler la boucle",action:()=>{
@@ -3322,14 +3322,24 @@ function createStorySystem(config={}) {
       branche("tour-inscriptions","Découverte des inscriptions de la Tour");
       noter("Découverte de ruines faisant allusion à la Tour et aux dimensions.");
     }
+    const confidence=parcoursCourant().branches.some(x=>x.id==="confident-vaelthar");
     show("MYSTÈRE · LES MONDES SUPERPOSÉS","UNE INSCRIPTION ANCIENNE",
-      "Des glyphes évoquent une Tour qui relierait des civilisations, des royaumes et des êtres que certains appellent dieux. Tu ne peux pas encore emprunter ce passage. Les inscriptions semblent changer lorsque tu les regardes de trop près.",
-      [{label:"Mémoriser les symboles",action:close}]);
+      confidence?"Les glyphes ressemblent aux signes décrits par Vaelthar. Grâce à sa confidence, tu reconnais une carte incomplète des mondes. Le passage demeure fermé.":"Des glyphes évoquent une Tour qui relierait des civilisations, des royaumes et des dieux. Sans aide, leur signification demeure obscure.",
+      confidence?[
+        {label:"Relever la carte pour Vaelthar",action:()=>{
+          branche("tour-carte","Carte des mondes relevée avec les indices de Vaelthar");
+          noter("Un indice interdimensionnel a été découvert.");
+        }},
+        {label:"Quitter les ruines",action:close}
+      ]:[{label:"Mémoriser les symboles",action:()=>{
+        branche("tour-symboles","Symboles de la Tour mémorisés sans les déchiffrer");
+      }}]);
   }
   function victoireDonjon(){
     state.donjonsTermines++;
     noter("Un donjon a été terminé. Les épreuves peuvent modifier les compétences acquises.");
     if(state.donjonsTermines===1){
+      branche("premier-donjon","Premier donjon terminé");
       debloquerCinematique("premier-donjon");
       show("CHAPITRE I · LE PREMIER DONJON","UNE VICTOIRE QUI COMPTE",
         "Les trois Ombres sont tombées. Le portail s'ouvre enfin. Tu comprends que la force ne vient pas seulement du nombre inscrit dans la Fenêtre de statut, mais aussi de ce que tu décides d'apprendre.",
