@@ -402,9 +402,9 @@ function rangEffectif(niveau, alerte) {
   return niveau + (alerte ? 1 : 0);
 }
 
-function creerEtat(run = 2, age = 10) {
+function creerEtat(run = 1, age = 10) {
   return {
-    run, age, niveau: 1, xp: 0, or: 0, vie: 100, vieMax: 100,
+    run, vieNumero:1, age, niveau: 1, xp: 0, or: 0, vie: 100, vieMax: 100,
     endurance: 100, magie: 100, alerte: false,
     pointsStats:0, multiplicateurStats:1, cyclesAnomalie:0,
     statistiques: {
@@ -520,7 +520,8 @@ function terminerDonjon(etat, hasard = Math.random) {
 }
 
 function retourTemporel(etat) {
-  const prochain = creerEtat(etat.run + 1, Math.max(10, etat.age - 10));
+  const prochain = creerEtat(etat.run, Math.max(10, etat.age - 10));
+  prochain.vieNumero=(etat.vieNumero||1)+1;
   prochain.morts = etat.morts + 1;
   // The soul retains its anomaly milestones, but not its ordinary stats,
   // equipment or acquired skills; those still have to be reconquered.
@@ -4431,12 +4432,18 @@ function restaurerProgression() {
     if(donnees.version!==1||!donnees.etat?.statistiques||!donnees.etat?.competences ||
         !["ville","foret"].includes(donnees.region))return false;
     etat=donnees.etat;
+    // Migration : l'ancien code utilisait « run » comme compteur de vies.
+    // Une sauvegarde est une seule partie, même après plusieurs décès.
+    if(!Number.isInteger(etat.vieNumero)){
+      etat.vieNumero=Math.max(1,Number(etat.run)||1,Number(etat.morts||0)+1);
+    }
+    etat.run=1;
     heureMonde=normaliserHeure(donnees.heureMonde??HEURE_DEPART);
     dernierePhase=phaseDuJour(heureMonde);
-    story.restore(donnees.histoire,etat.run);
+    story.restore(donnees.histoire,etat.vieNumero);
     restaurerCommerce(donnees.commerce);
     sacConsommables=normaliserConsommables(donnees.sacConsommables);
-    if(!donnees.histoire?.enfance&&!story.donnees.prologueTermine&&etat.run===1)
+    if(!donnees.histoire?.enfance&&!story.donnees.prologueTermine&&etat.vieNumero===1)
       etat.age=10;
     missionGuilde=Math.max(0,Math.min(3,Number(donnees.missionGuilde)||0));
     const pos=donnees.position||{x:0,z:20};
@@ -4453,8 +4460,8 @@ function restaurerProgression() {
     }
     recadrerCamera();
     appliquerAmbiance();
-    message("Partie retrouvée · RUN "+etat.run+" · "+etat.or+" pièces",4);
-    if(!story.donnees.prologueTermine && etat.run===1)story.debutPremiereVie();
+    message("Partie retrouvée · Vie "+etat.vieNumero+" · "+etat.or+" pièces",4);
+    if(!story.donnees.prologueTermine && etat.vieNumero===1)story.debutPremiereVie();
     return true;
   }catch(err){
     console.warn("Impossible de reprendre cette sauvegarde",err);
@@ -4730,7 +4737,7 @@ function interagir() {
   if(region === "foret") {
     if(distance(heros.position,{x:12,z:12})<4.2){genererVille({x:0,z:city.props.forestGate.z+9});sauvegarderProgression();return;}
     if(distance(heros.position,{x:-4,z:-1})<3.8){story.parlerVaelthar();return;}
-    if(distance(heros.position,{x:4,z:-2})<3.8){story.parlerPrincesse(etat.run,etat.age);return;}
+    if(distance(heros.position,{x:4,z:-2})<3.8){story.parlerPrincesse(etat.vieNumero,etat.age);return;}
     if(distance(heros.position,{x:-11,z:-13})<3.9){story.examinerTour();return;}
     if(figuresElfiques?.habitants){
       const habitant=figuresElfiques.habitants.find(h=>
@@ -4879,9 +4886,9 @@ function mourir() {
   selection = "frappeConcentree";
   missionGuilde = 0;
   genererVille();
-  story.retourTemporel(etat.run);
+  story.retourTemporel(etat.vieNumero);
   sauvegarderProgression();
-  message("ANOMALIE — Retour temporel : RUN " + etat.run +
+  message("ANOMALIE — Retour temporel : vie " + etat.vieNumero +
     ". Pouvoirs à récupérer par des épreuves.", 8);
 }
 
@@ -5534,7 +5541,7 @@ function miseAJourInterface() {
   document.querySelector("#niveau").textContent="Niv. "+etat.niveau;
   document.querySelector("#run").textContent=avantStatut?
     etat.age+" ans · "+afficherHeure(heureMonde):
-    "RUN "+etat.run+" · "+etat.age+" ans · "+afficherHeure(heureMonde);
+    "PARTIE "+etat.run+" · VIE "+etat.vieNumero+" · "+etat.age+" ans · "+afficherHeure(heureMonde);
   document.querySelector("#zone").textContent=region==="ville"?city.districtAt(heros.position):
     region==="foret"?"Forêt ancienne":"Donjon E";
   document.querySelector("#rang").textContent=obtenirRang(etat,selection);
