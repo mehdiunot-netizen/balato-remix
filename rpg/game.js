@@ -10,7 +10,9 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8190a1);
@@ -18,6 +20,14 @@ scene.fog = new THREE.Fog(0x89919a, 34, 250);
 scene.add(new THREE.HemisphereLight(0x98b8d4, 0x344534, 1.75));
 const soleil = new THREE.DirectionalLight(0xffc99d, 2.65);
 soleil.position.set(-35, 50, -40);
+soleil.castShadow = true;
+soleil.shadow.mapSize.set(1024, 1024);
+soleil.shadow.camera.left = -30;
+soleil.shadow.camera.right = 30;
+soleil.shadow.camera.top = 30;
+soleil.shadow.camera.bottom = -30;
+soleil.shadow.camera.far = 120;
+soleil.shadow.normalBias = 0.03;
 scene.add(soleil);
 
 const camera = new THREE.PerspectiveCamera(63, 1, .1, 340);
@@ -69,6 +79,10 @@ const mesh = (geometry, material, parent, x = 0, y = 0, z = 0) => {
   const objet = new THREE.Mesh(geometry, material);
   objet.position.set(x, y, z);
   parent.add(objet);
+  if (material instanceof THREE.MeshStandardMaterial) {
+    objet.castShadow = true;
+    objet.receiveShadow = true;
+  }
   return objet;
 };
 const boite = (w, h, d, material, parent, x, y, z) =>
@@ -148,6 +162,8 @@ function decorSol(couleur) {
   const sol = mesh(new THREE.PlaneGeometry(90, 90), mat(couleur), monde);
   sol.rotation.x = -Math.PI / 2;
   sol.position.y = -.05;
+  sol.castShadow = false;
+  sol.receiveShadow = true;
 }
 
 function creerPortail(x, z, actif = true) {
@@ -164,14 +180,33 @@ function creerPortail(x, z, actif = true) {
   return groupe;
 }
 
-function arbre(x, z, echelle) {
+// Silhouettes asymétriques et houppiers composés : fini les sapins en cônes.
+const feuillesNaturelles = [0x31523a,0x3c6241,0x456849,0x4b6b3c]
+  .map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
+function arbre(x, z, echelle, indice=0) {
   const arbreG = new THREE.Group();
   arbreG.position.set(x, 0, z);
   arbreG.scale.setScalar(echelle);
+  arbreG.rotation.y=indice*2.399;
   monde.add(arbreG);
-  mesh(new THREE.CylinderGeometry(.17, .24, 2.7, 6), materiaux.tronc, arbreG, 0, 1.35, 0);
-  mesh(new THREE.ConeGeometry(1.1, 3.2, 7), materiaux.feuillage, arbreG, 0, 3.55, 0);
-  mesh(new THREE.ConeGeometry(.8, 2.2, 7), materiaux.feuillage, arbreG, 0, 5, 0);
+  const tronc=mesh(new THREE.CylinderGeometry(.15,.28,3.4,9),materiaux.tronc,arbreG,0,1.7,0);
+  tronc.rotation.z=Math.sin(indice*3.1)*.055;
+  for(let i=0;i<3;i++){
+    const a=i*Math.PI*2/3+indice*.37;
+    const branche=mesh(new THREE.CylinderGeometry(.055,.11,1.6,6),materiaux.tronc,
+      arbreG,Math.sin(a)*.35,2.6+i*.17,Math.cos(a)*.35);
+    branche.rotation.z=Math.sin(a)*.72;
+    branche.rotation.x=-Math.cos(a)*.72;
+  }
+  for(let i=0;i<6;i++){
+    const a=i*2.399+indice*.31;
+    const r=i===0?0:.55+(i%2)*.24;
+    const couronne=mesh(new THREE.IcosahedronGeometry(1,1),
+      feuillesNaturelles[(i+indice)%feuillesNaturelles.length],
+      arbreG,Math.sin(a)*r,3.4+(i%3)*.28,Math.cos(a)*r);
+    couronne.scale.set(.9+(i%2)*.28,.78+(i%3)*.18,.94+(i%2)*.21);
+    couronne.rotation.set(a*.1,a*.33,a*.06);
+  }
 }
 
 
@@ -194,9 +229,20 @@ function creerPanorama() {
   // Grandes crêtes visibles au-delà des limites jouables.
   for (let i=0;i<11;i++){
     const x=-145+i*29,z=-155-(i%3)*23;
-    const pic=mesh(new THREE.ConeGeometry(34+i%3*8,48+i%4*17,5),
-      i%2?p.montagnes:p.lointain,monde,x,14,z);
-    pic.rotation.y=i*1.17;
+    const hauteur=48+i%4*15;
+    const sommets=new Float32Array([
+      -32,-5,6, -24,11,-2, -15,hauteur*.58,1,
+      -5,hauteur,2, 5,hauteur*.73,-4, 17,hauteur*.43,3, 34,-5,9,
+      -3,-14,25, -3,-14,-25
+    ]);
+    const faces=[];
+    for(let k=0;k<6;k++)faces.push(k,k+1,7,k+1,k,8);
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.BufferAttribute(sommets,3));
+    geo.setIndex(faces);
+    geo.computeVertexNormals();
+    const pic=mesh(geo,i%2?p.montagnes:p.lointain,monde,x,0,z);
+    pic.castShadow=false;
   }
   // Éperons rocheux et plateau d'une ville de fantasy.
   for(let i=0;i<12;i++){
@@ -292,7 +338,7 @@ function genererForet() {
     const x = Math.sin(i * 19.3) * 23;
     const z = Math.cos(i * 13.7) * 24;
     if (Math.abs(x) < 3.5 && z > -16 && z < 12) continue;
-    arbre(x, z, .65 + (i % 7) * .09);
+    arbre(x, z, .65 + (i % 7) * .09, i);
   }
   for (let i = 0; i < 12; i++) {
     const x = Math.sin(i * 9.8) * 17;
