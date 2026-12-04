@@ -2897,11 +2897,26 @@ function createStorySystem(config={}) {
         indices:{...fresh.indices,...data.indices},
         chroniques:Array.isArray(data.chroniques)?data.chroniques.slice(-120):[]
       };
+      // Old saves can have only the lives where a branch was recorded.
+      // Always restore a valid active life, even if that life has no choices.
+      const seen=new Set();
+      state.parcoursVies=state.parcoursVies.filter(x=>{
+        if(seen.has(x.vie))return false;
+        seen.add(x.vie);
+        x.terminee=x.vie<existingRun;
+        return true;
+      }).sort((a,b)=>a.vie-b.vie);
+      if(!seen.has(existingRun)){
+        state.parcoursVies.push({vie:existingRun,branches:[],terminee:false});
+        state.parcoursVies.sort((a,b)=>a.vie-b.vie);
+      }
+      state.mortsObservees=Math.max(state.mortsObservees||0,existingRun-1);
     }else if(existingRun>=2){
       // A player with an earlier V9 save has already begun at age 10:
       // respect that save instead of forcing the entire prologue again.
       fresh.prologueTermine=true;
       fresh.mortsObservees=Math.max(1,existingRun-1);
+      fresh.parcoursVies=[{vie:existingRun,branches:[],terminee:false}];
       fresh.chroniques=[{vie:1,texte:"Souvenirs restaurés depuis l'ancienne sauvegarde."}];
       state=fresh;
     }else state=fresh;
@@ -4532,6 +4547,7 @@ function restaurerProgression() {
       etat.vieNumero=Math.max(1,Number(etat.run)||1,Number(etat.morts||0)+1);
     }
     etat.run=1;
+    etat.vieNumero=Math.max(1,Math.floor(Number(etat.vieNumero)||1));
     heureMonde=normaliserHeure(donnees.heureMonde??HEURE_DEPART);
     dernierePhase=phaseDuJour(heureMonde);
     story.restore(donnees.histoire,etat.vieNumero);
