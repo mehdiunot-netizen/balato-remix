@@ -404,7 +404,7 @@ function rangEffectif(niveau, alerte) {
 
 function creerEtat(run = 1, age = 10) {
   return {
-    run, vieNumero:1, age, niveau: 1, xp: 0, or: 0, vie: 100, vieMax: 100,
+    run, vieNumero:1, age, secondesAge:0, niveau: 1, xp: 0, or: 0, vie: 100, vieMax: 100,
     endurance: 100, magie: 100, alerte: false,
     pointsStats:0, multiplicateurStats:1, cyclesAnomalie:0,
     statistiques: {
@@ -522,6 +522,7 @@ function terminerDonjon(etat, hasard = Math.random) {
 function retourTemporel(etat) {
   const prochain = creerEtat(etat.run, Math.max(10, etat.age - 10));
   prochain.vieNumero=(etat.vieNumero||1)+1;
+  prochain.secondesAge=etat.secondesAge||0;
   prochain.morts = etat.morts + 1;
   // The soul retains its anomaly milestones, but not its ordinary stats,
   // equipment or acquired skills; those still have to be reconquered.
@@ -535,7 +536,8 @@ function retourTemporel(etat) {
 
 /* Horloge et éclairage du monde — fonctions pures testables hors navigateur. */
 const DUREE_JOUR_MINUTES = 1440;
-const MINUTES_JEU_PAR_SECONDE = 1.0; // 24 minutes réelles pour une journée
+const MINUTES_JEU_PAR_SECONDE = 1.0; // cycle jour/nuit visuel indépendant de l’âge
+const SECONDES_REELLES_PAR_AN = 3600; // réglage provisoire : 1 heure active = 1 an, 10 ans = 10 heures
 // The adventure starts in late afternoon, close to the prologue's first night.
 const HEURE_DEPART = 17 * 60 + 30;
 
@@ -4548,6 +4550,7 @@ function restaurerProgression() {
     }
     etat.run=1;
     etat.vieNumero=Math.max(1,Math.floor(Number(etat.vieNumero)||1));
+    etat.secondesAge=Number.isFinite(etat.secondesAge)?Math.max(0,etat.secondesAge):0;
     heureMonde=normaliserHeure(donnees.heureMonde??HEURE_DEPART);
     dernierePhase=phaseDuJour(heureMonde);
     story.restore(donnees.histoire,etat.vieNumero);
@@ -5897,6 +5900,17 @@ function boucle() {
   temps += dt;
   if(!magie3D&&!story.isOpen()&&!panneauOuvert&&!carteMondeOuverte&&!inventaireOuvert){
     heureMonde=avancerHeure(heureMonde,dt);
+    // L’âge avance pendant le jeu actif, indépendamment du cycle jour/nuit.
+    // Les menus et les cinématiques ne consomment pas de temps de vie.
+    etat.secondesAge+=dt;
+    if(etat.secondesAge>=SECONDES_REELLES_PAR_AN){
+      const annees=Math.floor(etat.secondesAge/SECONDES_REELLES_PAR_AN);
+      etat.secondesAge-=annees*SECONDES_REELLES_PAR_AN;
+      etat.age+=annees;
+      tailleAge();
+      message("Anniversaire : "+etat.age+" ans. Le temps continue dans cette vie.",5);
+      sauvegarderProgression();
+    }
     const phase=phaseDuJour(heureMonde);
     if(dernierePhase!==phase){
       if(dernierePhase&&temps>5&&region!=="donjon"){
