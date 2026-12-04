@@ -3142,6 +3142,7 @@ function createStorySystem(config={}) {
     state.relations.princesse=0;
     state.choix.coeur=null;
     state.choix.princesse=null;
+    state.choix.revelation=null;
     const precedente=state.parcoursVies.find(x=>x.vie===run-1);
     if(precedente){
       precedente.terminee=true;
@@ -3223,6 +3224,18 @@ function createStorySystem(config={}) {
   }
   function parlerVaelthar() {
     if(!state.evenements.foret){entrerMondeElfique();return;}
+    if(state.choix.revelation==="confiance" && !parcoursCourant().branches.some(x=>x.id==="confident-vaelthar")){
+      show("UNE CONFIDENCE DANS LA FORÊT","VAELTHAR",
+        "Le roi remarque ton trouble. Tu peux lui parler du retour temporel, ou garder ton secret. Il ne connaît encore aucune de tes autres vies.",
+        [{label:"Lui révéler la boucle",action:()=>{
+          modifier(s=>s.relations.vaelthar+=2);
+          branche("confident-vaelthar","Vaelthar connaît le secret de cette vie");
+          noter("Vaelthar promet de rechercher les traces de la Tour pour comprendre la boucle.");
+        }},{label:"Ne rien lui révéler",action:()=>{
+          branche("confident-refuse","Le héros a gardé le silence devant Vaelthar");
+        }}]);
+      return;
+    }
     if(state.artefacts.coeurForet==="héros"){
       show("LE ROI ELFE","VAELTHAR",
         "« Je sens toujours le Cœur de la Forêt éternelle. Son pouvoir n'appartient ni à toi ni à moi seul. Veux-tu me le confier, maintenant ? »",
@@ -3242,6 +3255,20 @@ function createStorySystem(config={}) {
     if(!state.evenements.foret){entrerMondeElfique();return;}
     if(!state.evenements.princesseRencontree){
       modifier(s=>{s.evenements.princesseRencontree=true;s.rencontres.princesse+=1;});
+      branche("rencontre-princesse","Rencontre facultative avec la princesse elfique");
+      if(state.choix.revelation==="secret"){
+        show("LE SECRET DU HÉROS","LA PRINCESSE ELFIQUE",
+          "La princesse t'observe sans savoir que tu as déjà vécu. Tu peux préserver ton secret ou choisir de lui faire confiance.",
+          [{label:"Garder le secret",action:()=>{
+            modifier(s=>{s.choix.princesse="secret";s.relations.princesse+=1;});
+            branche("princesse-secret","La princesse ignore les vies antérieures");
+          }},{label:"Lui raconter la vérité",action:()=>{
+            modifier(s=>{s.choix.princesse="confiance";s.relations.princesse+=3;});
+            branche("princesse-verite","La princesse apprend le secret du retour temporel");
+            scenePrincesseSuite(age);
+          }}]);
+        return;
+      }
       if(state.viesPartageesPrincesse>=2){
         show("UN SOUVENIR QUI N'APPARTIENT PAS À CETTE VIE","LA PRINCESSE ELFIQUE",
           "La princesse s'arrête devant toi, troublée. « Je ne t'ai jamais rencontré... et pourtant je me souviens de quelques instants que nous n'avons pas encore vécus. Tu es déjà revenu, n'est-ce pas ? » Seules les vies que vous avez réellement partagées semblent lui revenir.",
@@ -3292,6 +3319,7 @@ function createStorySystem(config={}) {
   function examinerTour(){
     if(!state.evenements.tour){
       modifier(s=>s.evenements.tour=true);
+      branche("tour-inscriptions","Découverte des inscriptions de la Tour");
       noter("Découverte de ruines faisant allusion à la Tour et aux dimensions.");
     }
     show("MYSTÈRE · LES MONDES SUPERPOSÉS","UNE INSCRIPTION ANCIENNE",
@@ -3333,8 +3361,8 @@ function createStorySystem(config={}) {
     }
     if(region==="foret"){
       if(!state.evenements.foret)return "Une rencontre inattendue t'attend dans la forêt.";
-      if(!state.evenements.princesseRencontree)return "Rencontrer la princesse elfique.";
-      return "Explorer les ruines, parler au roi ou retourner dans la cité.";
+      if(!state.evenements.princesseRencontree)return "Explorer librement la forêt, parler à Vaelthar ou rencontrer la princesse (facultatif).";
+      return "Explorer les ruines, parler au roi ou retourner dans la cité. La princesse suit son propre chemin.";
     }
     if(region==="ville"&&!state.evenements.foret)return "Explorer la cité, la Guilde et le passage vers la forêt.";
     return "";
