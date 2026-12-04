@@ -78,3 +78,11 @@ Mise à jour : 3 décembre 2026. Ce dossier ne concerne que le RPG sous `rpg/`, 
 - L'exploration du village et ses éventuelles quêtes doivent rester facultatives et compatibles avec la possibilité de réaliser de nombreuses quêtes secondaires dans une même vie.
 - **La trame précise, les personnages, les récompenses et les déclencheurs sont encore à définir.** L'idée précédente de disparitions d'habitants n'a pas été validée et ne doit pas être considérée comme canon.
 - **Statut : décision narrative validée, quêtes propres au village pas encore implémentées.** Ne pas confondre la présence du village sur la carte avec une intrigue déjà jouable.
+
+## Priorité visuelle : personnages et animation crédibles (4 décembre 2026)
+- **Ordre demandé par le joueur : 1. héros, 2. vélo, 3. princesse elfique.** Hautes-Rives est repoussé après ces trois chantiers, pas supprimé du monde.
+- Le réalisme visuel est une **priorité fondamentale du RPG**, et pas seulement une question de couleurs : proportions humaines/elfiques convaincantes, silhouettes et visages expressifs, mouvements articulés et interactions cohérentes avec l'environnement. Préserver un rendu jouable sur iPhone 11.
+- **Héros** : départ sans équipement, en short simple; les autres vêtements s'achètent ou se débloquent. Apparence et animation de la marche à rendre crédibles.
+- **Vélo électrique** : posture assise, mains au guidon, jambes reliées au pédalier; ne jamais jouer l'animation de course ou de marche pendant la conduite. Les roues tournent avec le déplacement. Ce niveau de qualité est attendu, pas encore confirmé en jeu.
+- **Princesse elfique** : modèle distinct et travaillé, proportions crédibles, oreilles fines, traits du visage subtils, cheveux et vêtements à plusieurs couches, sabre de racines reconnaissable, posture d'une combattante autonome, animations de respiration, déplacement et combat naturelles. Garder son caractère, ses convictions et son indépendance; ne pas en faire un compagnon automatique ni une romance imposée.
+- **État du moteur** : la princesse actuelle est encore une silhouette procédurale simple, sans animation 3D sophistiquée. Ces exigences sont validées comme direction de travail mais **ne sont pas déclarées implémentées**. La réfection de Hautes-Rives attendra.
