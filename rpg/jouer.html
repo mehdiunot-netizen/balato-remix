@@ -3390,6 +3390,22 @@ let carteMondeOuverte=false;
 // Mission urbaine légère, intégrée au décor : pas de menu web supplémentaire.
 let missionGuilde = 0;
 const SAVE_KEY = "rpg-cite-v9";
+const CONSOMMABLES=[{id:"potionSoin",nom:"Potion de soin",prix:5,soin:35}];
+let sacConsommables={potionSoin:0};
+function normaliserConsommables(source){
+  const n=Number(source?.potionSoin);
+  return {potionSoin:Number.isFinite(n)?Math.max(0,Math.min(99,Math.floor(n))):0};
+}
+function ajouterPotion(){
+  sacConsommables.potionSoin=Math.min(99,sacConsommables.potionSoin+1);
+}
+function utiliserPotion(){
+  if(!sacConsommables.potionSoin||etat.vie>=etat.vieMax)return;
+  const soin=Math.min(35,etat.vieMax-etat.vie);
+  etat.vie+=soin;sacConsommables.potionSoin--;
+  message("Potion : +"+soin+" PV",2);
+  sauvegarderProgression();
+}
 
 const CATALOGUE_ARMES=[
   {id:"baton",nom:"Bâton d'entraînement",prix:6,force:2,bonus:3},
@@ -3446,6 +3462,12 @@ function actualiserTenueVisuelle(){
 function ouvrirBoutique(){
   const force=Math.max(0,etat.statistiques.force||0);
   const options=[];
+  options.push({label:"Acheter une potion de soin · 5 pièces",action:()=>{
+    if(etat.or<5)message("Pas assez de pièces.",3);
+    else if(sacConsommables.potionSoin>=99)message("Sac plein.",3);
+    else{etat.or-=5;ajouterPotion();sauvegarderProgression();message("Potion ajoutée au sac.",3);}
+    ouvrirBoutique();
+  }});
   if(!commerce.coupDeMain){
     options.push({label:"Aider le marchand à ranger ses caisses (+8 pièces)",action:()=>{
       commerce.coupDeMain=true;
@@ -4394,7 +4416,7 @@ function sauvegarderProgression() {
   if(region==="donjon")return; // restart at the last safe outdoor checkpoint
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({
-      version:1,etat,region,missionGuilde,commerce,
+      version:1,etat,region,missionGuilde,commerce,sacConsommables,
       heureMonde,
       histoire:story.snapshot(),
       position:{x:heros.position.x,z:heros.position.z}
@@ -4413,6 +4435,7 @@ function restaurerProgression() {
     dernierePhase=phaseDuJour(heureMonde);
     story.restore(donnees.histoire,etat.run);
     restaurerCommerce(donnees.commerce);
+    sacConsommables=normaliserConsommables(donnees.sacConsommables);
     if(!donnees.histoire?.enfance&&!story.donnees.prologueTermine&&etat.run===1)
       etat.age=10;
     missionGuilde=Math.max(0,Math.min(3,Number(donnees.missionGuilde)||0));
@@ -4644,7 +4667,7 @@ function genererDonjon() {
 }
 
 function interagir() {
-  if (magie3D || panneauOuvert || story.isOpen() || carteMondeOuverte) return;
+  if (magie3D || panneauOuvert || story.isOpen() || carteMondeOuverte || inventaireOuvert) return;
   if (region === "ville") {
     if(story.enfanceActive?.()){
       if(distance(heros.position,city.props.portal)<5.4){
@@ -4824,7 +4847,8 @@ function frapper(special = false) {
       ennemis = ennemis.filter(e => e !== cible);
       mortsDonjon++;
       const texte = vaincreEnnemi(etat);
-      if (texte) message(texte, 5);
+      if(etat.victoires%2===0){ajouterPotion();message("Butin : potion de soin !",3);}
+      else if(texte)message(texte,5);
       if (mortsDonjon === 3) {
         portail.children[1].material.opacity = .7;
         portail.children[1].material.color.setHex(0x7955fc);
@@ -5036,6 +5060,15 @@ function remplirInventaire(){
   section("🛡 Tenues",CATALOGUE_TENUES,commerce.tenues,commerce.tenueEquipee,
     id=>{commerce.tenueEquipee=id;actualiserTenueVisuelle();},
     ()=>{commerce.tenueEquipee=null;actualiserTenueVisuelle();});
+  const titrePotion=document.createElement("h3");titrePotion.textContent="🧪 Consommables";
+  contenu.append(titrePotion);
+  const lignePotion=document.createElement("div");lignePotion.className="sacLigne";
+  const nomPotion=document.createElement("span");
+  nomPotion.textContent="Potion de soin × "+sacConsommables.potionSoin+" · +35 PV";
+  const boirePotion=document.createElement("button");boirePotion.textContent="Utiliser";
+  boirePotion.disabled=!sacConsommables.potionSoin||etat.vie>=etat.vieMax;
+  boirePotion.onclick=()=>{utiliserPotion();remplirInventaire();};
+  lignePotion.append(nomPotion,boirePotion);contenu.append(lignePotion);
 }
 boutonSac.addEventListener("click",()=>afficherInventaire(!inventaireOuvert));
 document.querySelector("#fermerSac").addEventListener("click",()=>afficherInventaire(false));
@@ -5533,7 +5566,7 @@ function miseAJourInterface() {
 }
 
 function actualiser(dt) {
-  if (magie3D || panneauOuvert || story.isOpen() || carteMondeOuverte) return;
+  if (magie3D || panneauOuvert || story.isOpen() || carteMondeOuverte || inventaireOuvert) return;
   roulade = Math.max(0, roulade - dt);
   invulnerabilite = Math.max(0, invulnerabilite - dt);
   animationAttaque = Math.max(0, animationAttaque - dt);
