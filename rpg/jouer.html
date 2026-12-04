@@ -4864,7 +4864,6 @@ function dessinerMiniCarte() {
       half+(a.z-heros.position.z)*scale);c.stroke();
     const cx=half+(a.x-heros.position.x)*scale,cz=half+(a.z-heros.position.z)*scale;
     c.fillStyle="#d9e3ac";c.beginPath();c.arc(cx,cz,5,0,Math.PI*2);c.fill();
-    dessinerConeCamera(c,half,half,27);
     c.translate(half,half);c.rotate(heros.rotation.y);
     c.fillStyle="#fff2cd";c.beginPath();c.moveTo(0,-10);
     c.lineTo(6,7);c.lineTo(-6,7);c.closePath();c.fill();
@@ -4920,7 +4919,6 @@ function dessinerMiniCarte() {
       missionGuilde===1 && lieu.id==="marche";
     point(lieu.entrance.x,lieu.entrance.z,cible?"#a8eea6":"#edcf83",cible?4:2.4);
   }
-  dessinerConeCamera(c,half,half,27);
   c.translate(half,half);
   c.rotate(heros.rotation.y);
   c.fillStyle="#fbebc0";c.strokeStyle="#1c2d31";c.lineWidth=1.6;
