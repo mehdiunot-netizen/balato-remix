@@ -4955,7 +4955,95 @@ document.querySelector("#esquive").addEventListener("pointerdown", e => { e.prev
 const boutonSaut = document.querySelector("#saut");
 if (boutonSaut) boutonSaut.addEventListener("pointerdown", e => { e.preventDefault(); sauter(); });
 document.querySelector("#entrer").addEventListener("pointerdown", e => { e.preventDefault(); interagir(); });
-document.querySelector("#statutBouton").addEventListener("click", () => afficherStatut(!panneauOuvert));
+// Inventaire accessible à tout moment : les achats et les objets équipés
+// utilisent la sauvegarde existante "commerce", sans réinitialiser les parties.
+let inventaireOuvert=false;
+const styleInventaire=document.createElement("style");
+styleInventaire.textContent=`
+#boutonSac{border:1px solid #b1bfae;background:#243a3b;color:#fff;
+ border-radius:12px;padding:8px 12px;font:600 14px system-ui;cursor:pointer}
+#inventaireRpg[hidden]{display:none!important}
+#inventaireRpg{position:fixed;inset:0;z-index:10020;background:#071019d9;
+ display:flex;align-items:center;justify-content:center;padding:14px}
+#inventaireRpg .sacFenetre{width:min(550px,100%);max-height:88dvh;overflow:auto;
+ background:linear-gradient(150deg,#213c42,#111e2c);color:#eff8f2;
+ border:1px solid #789c94;border-radius:18px;padding:18px;
+ box-shadow:0 12px 45px #000b}
+#inventaireRpg .sacEntete{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#inventaireRpg h2{font:700 23px system-ui;margin:0 0 12px}
+#inventaireRpg h3{font:700 16px system-ui;margin:15px 0 7px}
+#inventaireRpg .sacLigne{display:flex;align-items:center;justify-content:space-between;
+ gap:12px;padding:10px 0;border-bottom:1px solid #ffffff25}
+#inventaireRpg .sacLigne span{font:14px system-ui;line-height:1.45}
+#inventaireRpg button{background:#37675f;border:1px solid #94b9a7;color:white;
+ border-radius:10px;padding:9px 12px;font:600 14px system-ui;cursor:pointer}
+#inventaireRpg button:disabled{opacity:.45;cursor:default}
+#inventaireRpg .sacVide{opacity:.8;font:14px system-ui}
+`;
+document.head.append(styleInventaire);
+const boutonSac=document.createElement("button");
+boutonSac.id="boutonSac";boutonSac.textContent="🎒 Sac";
+boutonSac.setAttribute("aria-label","Ouvrir l'inventaire et les équipements");
+document.querySelector("#hud .identite").append(boutonSac);
+const inventaireRpg=document.createElement("section");
+inventaireRpg.id="inventaireRpg";inventaireRpg.hidden=true;
+inventaireRpg.setAttribute("role","dialog");
+inventaireRpg.setAttribute("aria-modal","true");
+inventaireRpg.setAttribute("aria-label","Inventaire et équipements");
+inventaireRpg.innerHTML='<div class="sacFenetre"><div class="sacEntete"><h2>🎒 Inventaire</h2><button id="fermerSac">Fermer ✕</button></div><div id="sacContenu"></div></div>';
+document.body.append(inventaireRpg);
+function afficherInventaire(ouvrir){
+  inventaireOuvert=ouvrir;
+  inventaireRpg.hidden=!ouvrir;
+  if(ouvrir){
+    if(panneauOuvert)afficherStatut(false);
+    remplirInventaire();
+  }
+}
+function remplirInventaire(){
+  const contenu=document.querySelector("#sacContenu");
+  contenu.replaceChildren();
+  const resume=document.createElement("p");
+  resume.textContent="Or : "+etat.or+" pièces · Force : "+(etat.statistiques.force||0);
+  contenu.append(resume);
+  const section=(titre,items,possessions,equipe,mettre,retirer)=>{
+    const h=document.createElement("h3");h.textContent=titre;contenu.append(h);
+    if(!possessions.length){
+      const vide=document.createElement("p");vide.className="sacVide";
+      vide.textContent="Aucun objet possédé. Tu peux en acheter chez le marchand.";
+      contenu.append(vide);return;
+    }
+    for(const id of possessions){
+      const item=items.find(x=>x.id===id);if(!item)continue;
+      const ligne=document.createElement("div");ligne.className="sacLigne";
+      const texte=document.createElement("span");
+      const active=equipe===id;
+      texte.textContent=item.nom+(item.force?" · Force requise : "+item.force:"")+
+        (active?" · ÉQUIPÉ":"");
+      const action=document.createElement("button");
+      action.textContent=active?"Retirer":"Équiper";
+      action.disabled=!active&&!!item.force&&(etat.statistiques.force||0)<item.force;
+      action.onclick=()=>{
+        if(active)retirer();else mettre(id);
+        sauvegarderProgression();remplirInventaire();
+      };
+      ligne.append(texte,action);contenu.append(ligne);
+    }
+  };
+  section("⚔ Armes",CATALOGUE_ARMES,commerce.armes,commerce.armeEquipee,
+    id=>{commerce.armeEquipee=id;actualiserArmeVisuelle();},
+    ()=>{commerce.armeEquipee=null;actualiserArmeVisuelle();});
+  section("🛡 Tenues",CATALOGUE_TENUES,commerce.tenues,commerce.tenueEquipee,
+    id=>{commerce.tenueEquipee=id;actualiserTenueVisuelle();},
+    ()=>{commerce.tenueEquipee=null;actualiserTenueVisuelle();});
+}
+boutonSac.addEventListener("click",()=>afficherInventaire(!inventaireOuvert));
+document.querySelector("#fermerSac").addEventListener("click",()=>afficherInventaire(false));
+inventaireRpg.addEventListener("click",e=>{if(e.target===inventaireRpg)afficherInventaire(false);});
+document.querySelector("#statutBouton").addEventListener("click", () => {
+  if(inventaireOuvert)afficherInventaire(false);
+  afficherStatut(!panneauOuvert);
+});
 document.querySelector("#fermer").addEventListener("click", () => afficherStatut(false));
 
 function afficherStatut(ouvert) {
@@ -5647,7 +5735,7 @@ function boucle() {
   requestAnimationFrame(boucle);
   const dt = Math.min(horloge.getDelta(), .045);
   temps += dt;
-  if(!magie3D&&!story.isOpen()&&!panneauOuvert&&!carteMondeOuverte){
+  if(!magie3D&&!story.isOpen()&&!panneauOuvert&&!carteMondeOuverte&&!inventaireOuvert){
     heureMonde=avancerHeure(heureMonde,dt);
     const phase=phaseDuJour(heureMonde);
     if(dernierePhase!==phase){
