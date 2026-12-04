@@ -1469,8 +1469,10 @@ function createCityWorld(THREE, scene) {
     const len=Math.abs(town.z);
     roads.push({x:town.x,z:town.z*.5,sx:10,sz:len+18});
     roads.push({x:town.x,z:town.z,sx:150,sz:8});
-    roads.push({x:town.x-36,z:town.z,sx:8,sz:130});
-    roads.push({x:town.x+36,z:town.z,sx:8,sz:130});
+    // Hautes-Rives : les voies secondaires ne traversent pas les parcelles.
+    const decalageVoies=town.id==="hautesrives"?22:36;
+    roads.push({x:town.x-decalageVoies,z:town.z,sx:8,sz:170});
+    roads.push({x:town.x+decalageVoies,z:town.z,sx:8,sz:170});
     pavements.push({x:town.x-6,z:town.z,sx:125,sz:2.4});
     pavements.push({x:town.x+6,z:town.z+22,sx:125,sz:2.4});
   }
