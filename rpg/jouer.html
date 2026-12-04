@@ -4781,7 +4781,7 @@ function degatsEndurance() {
 }
 
 function frapper(special = false) {
-  if (panneauOuvert || story.isOpen() || region !== "donjon") return;
+  if (panneauOuvert || inventaireOuvert || carteMondeOuverte || story.isOpen() || region !== "donjon") return;
   if (special && temps < specialDisponible) return;
   if (!special && temps < actionDisponible) return;
   if (special && selection === "pasVif") {
@@ -4961,6 +4961,9 @@ const assoc = {
 window.addEventListener("keydown", e => {
   if (assoc[e.code]) { touches[assoc[e.code]] = true; e.preventDefault(); }
   if (e.repeat) return;
+  if (e.code === "KeyI") { e.preventDefault(); afficherInventaire(!inventaireOuvert); return; }
+  if (e.code === "Escape" && inventaireOuvert) { afficherInventaire(false); return; }
+  if (inventaireOuvert) return;
   if (e.code === "KeyJ") frapper();
   if (e.code === "KeyK") frapper(true);
   if (e.code === "Space") { e.preventDefault(); esquiver(); }
@@ -5017,7 +5020,14 @@ inventaireRpg.setAttribute("aria-label","Inventaire et équipements");
 inventaireRpg.innerHTML='<div class="sacFenetre"><div class="sacEntete"><h2>🎒 Inventaire</h2><button id="fermerSac">Fermer ✕</button></div><div id="sacContenu"></div></div>';
 document.body.append(inventaireRpg);
 function afficherInventaire(ouvrir){
+  if(ouvrir && (story.isOpen() || magie3D))return;
   inventaireOuvert=ouvrir;
+  if(ouvrir){
+    // Empêche un déplacement résiduel au moment où le sac est ouvert.
+    for(const touche of Object.keys(touches))touches[touche]=false;
+    joystick.x=0;joystick.y=0;
+    stick.style.transform="translate(0px,0px)";
+  }
   inventaireRpg.hidden=!ouvrir;
   if(ouvrir){
     if(panneauOuvert)afficherStatut(false);
