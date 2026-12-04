@@ -2553,6 +2553,7 @@ function initialiserHistoire() {
     enfance:{visites:[],personnalite:{empathie:0,audace:0,curiosite:0,prudence:0},magieVue:false,terminee:false,modeLibre:false},
     branchesDecouvertes:[],
     parcoursVies:[{vie:1,branches:[],terminee:false}],
+    jalonsTemporels:[],
     indices:{symbole:false},
     cinematiquesDebloquees:[],
     cinematiquesVisionnees:[],
@@ -2882,6 +2883,7 @@ function createStorySystem(config={}) {
           visites:Array.isArray(data.enfance?.visites)?data.enfance.visites:[],
           personnalite:{...fresh.enfance.personnalite,...data.enfance?.personnalite}},
         branchesDecouvertes:Array.isArray(data.branchesDecouvertes)?data.branchesDecouvertes.slice(-120):[],
+        jalonsTemporels:Array.isArray(data.jalonsTemporels)?data.jalonsTemporels.filter(j=>Number.isInteger(j.vie)&&Number.isFinite(j.age)&&j.monde).slice(-180):[],
         parcoursVies:Array.isArray(data.parcoursVies)&&data.parcoursVies.length?
           data.parcoursVies.filter(x=>Number.isInteger(x.vie)&&x.vie>0)
             .map(x=>({vie:x.vie,terminee:!!x.terminee,
@@ -3144,7 +3146,29 @@ function createStorySystem(config={}) {
         }}
       ]);
   }
-  function retourTemporel(run){
+  // Snapshots of mutable world state, separated from the hero's permanent memories.
+  function enregistrerJalon(age){
+    if(!Number.isFinite(age))return;
+    const vie=state.mortsObservees+1;
+    if(state.jalonsTemporels.some(j=>j.vie===vie&&j.age===age))return;
+    state.jalonsTemporels.push({vie,age,
+      monde:JSON.parse(JSON.stringify({
+        choix:state.choix,relations:state.relations,artefacts:state.artefacts,
+        evenements:state.evenements,enfance:state.enfance
+      }))});
+    if(state.jalonsTemporels.length>180)state.jalonsTemporels.splice(0,state.jalonsTemporels.length-180);
+  }
+  function restaurerMondeA(age,viePrecedente){
+    const candidats=state.jalonsTemporels.filter(j=>j.vie===viePrecedente&&j.age<=age)
+      .sort((a,b)=>b.age-a.age);
+    if(!candidats.length)return false;
+    const m=candidats[0].monde;
+    for(const cle of ["choix","relations","artefacts","evenements","enfance"]){
+      if(m[cle])state[cle]=JSON.parse(JSON.stringify(m[cle]));
+    }
+    return true;
+  }
+  function retourTemporel(run,ageCible){
     // Historical memories remain; people of the new timeline have not
     // personally met the hero yet. Their trust must be earned again.
     const relationPrincesse=state.relations.princesse;
@@ -3152,14 +3176,18 @@ function createStorySystem(config={}) {
     if(princesseConnue&&relationPrincesse>=3){
       state.viesPartageesPrincesse=(state.viesPartageesPrincesse||0)+1;
     }
-    state.artefacts.coeurForet="inconnu";
-    state.evenements.foret=false;
-    state.evenements.princesseRencontree=false;
-    state.relations.vaelthar=0;
-    state.relations.princesse=0;
-    state.choix.coeur=null;
-    state.choix.princesse=null;
-    state.choix.revelation=null;
+    const mondeRestaure=restaurerMondeA(ageCible,run-1);
+    if(!mondeRestaure){
+      // Legacy saves have no dated snapshots: use a clean-world fallback.
+      state.artefacts.coeurForet="inconnu";
+      state.evenements.foret=false;
+      state.evenements.princesseRencontree=false;
+      state.relations.vaelthar=0;
+      state.relations.princesse=0;
+      state.choix.coeur=null;
+      state.choix.princesse=null;
+      state.choix.revelation=null;
+    }
     const precedente=state.parcoursVies.find(x=>x.vie===run-1);
     if(precedente){
       precedente.terminee=true;
@@ -3169,7 +3197,8 @@ function createStorySystem(config={}) {
     }
     state.mortsObservees=Math.max(state.mortsObservees,run-1);
     parcoursCourant();
-    noter("Retour temporel, vie "+run+" : le monde oublie le héros, mais pas ses souvenirs.");
+    enregistrerJalon(ageCible);
+    noter("Retour temporel, vie "+run+" : "+(mondeRestaure?"état historique restauré.":"ancien monde réinitialisé faute de jalon.") );
     if(run>=5&&!state.evenements.regardDivin){
       modifier(s=>s.evenements.regardDivin=true);
       debloquerCinematique("observatrices");
@@ -3399,7 +3428,7 @@ function createStorySystem(config={}) {
     parlerPrincesse,examinerTour,victoireDonjon,objectif,show,close,
     isOpen:()=>active||journalOpen,snapshot:()=>JSON.parse(JSON.stringify(state)),
     restore:restored,afficherJournal,fermerJournal,
-    revoirPremiereVie,jouerCinematique,cinematiquesDisponibles,
+    revoirPremiereVie,jouerCinematique,cinematiquesDisponibles,enregistrerJalon,
     get artefact(){return state.artefacts.coeurForet;},
     get donnees(){return state;}
   };
@@ -4554,6 +4583,7 @@ function restaurerProgression() {
     heureMonde=normaliserHeure(donnees.heureMonde??HEURE_DEPART);
     dernierePhase=phaseDuJour(heureMonde);
     story.restore(donnees.histoire,etat.vieNumero);
+    story.enregistrerJalon(etat.age);
     restaurerCommerce(donnees.commerce);
     sacConsommables=normaliserConsommables(donnees.sacConsommables);
     if(!donnees.histoire?.enfance&&!story.donnees.prologueTermine&&etat.vieNumero===1)
@@ -4999,7 +5029,7 @@ function mourir() {
   selection = "frappeConcentree";
   missionGuilde = 0;
   genererVille();
-  story.retourTemporel(etat.vieNumero);
+  story.retourTemporel(etat.vieNumero,etat.age);
   sauvegarderProgression();
   message("ANOMALIE — Retour temporel : vie " + etat.vieNumero +
     ". Pouvoirs à récupérer par des épreuves.", 8);
@@ -5907,6 +5937,7 @@ function boucle() {
       const annees=Math.floor(etat.secondesAge/SECONDES_REELLES_PAR_AN);
       etat.secondesAge-=annees*SECONDES_REELLES_PAR_AN;
       etat.age+=annees;
+      story.enregistrerJalon(etat.age);
       tailleAge();
       message("Anniversaire : "+etat.age+" ans. Le temps continue dans cette vie.",5);
       sauvegarderProgression();
@@ -5945,6 +5976,7 @@ if(!restaurerProgression()){
   etat=creerEtat(1,10);
   genererVille();
   story.debutPremiereVie();
+  story.enregistrerJalon(etat.age);
 }
 chargerModelesLibres();
 miseAJourInterface();
