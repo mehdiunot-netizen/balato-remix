@@ -28,7 +28,7 @@
 .item-salve::after{width:9px;height:5px;background:#cba16b;border-radius:2px;top:3px;left:8px}
 </style>
 </head><body>
-<div id="hud"><div id="brand">La Cour des Échos</div><small>Zone d'entraînement • prototype 0.24</small><div>Endurance</div><div class="meter"><i id="stamina"></i></div><div>Vie <span id="hpText">100/100</span></div><div class="meter"><i id="hp"></i></div><div id="levelText">Niv. 1 · XP 0/50</div><div class="meter"><i id="xp"></i></div><div id="state">Au repos</div><div id="credits" class="credits">◎ 0 crédits</div><div id="msg">Monstres : est · Meule : ouest · Marchand : au sud</div><div id="hint">ZQSD / WASD · souris glissée : caméra · Maj : courir · Espace : esquive · clic : attaque · F : garde</div></div>
+<div id="hud"><div id="brand">La Cour des Échos</div><small>Zone d'entraînement • prototype 0.25</small><div>Endurance</div><div class="meter"><i id="stamina"></i></div><div>Vie <span id="hpText">100/100</span></div><div class="meter"><i id="hp"></i></div><div id="levelText">Niv. 1 · XP 0/50</div><div class="meter"><i id="xp"></i></div><div id="state">Au repos</div><div id="credits" class="credits">◎ 0 crédits</div><div id="msg">Monstres : est · Meule : ouest · Marchand : au sud</div><div id="hint">ZQSD / WASD · souris glissée : caméra · Maj : courir · Espace : esquive · clic : attaque · F : garde</div></div>
 <div id="joy"><div id="knob"></div></div><div id="actions"><button data-act="attack">Attaque</button><button data-act="guard">Garde</button><button data-act="dodge">Esquive</button><button data-act="run" aria-pressed="false">Course</button></div>
 <button id="merchantBtn" hidden>Vendre du butin</button><button id="sharpenBtn" hidden>Aiguiser l’épée (+3 dégâts)</button><div id="sysButtons"><button id="bagBtn">Sac</button><button id="skillBtn">Compétences</button></div><section id="system" hidden><header><h2 id="sysTitle">INVENTAIRE</h2><button id="closeSys">Fermer</button></header><div id="sysBody"></div></section><div id="loading">Chargement de la cour…</div>
 <script>
@@ -412,6 +412,29 @@ function reinforceSword() {
   return 'Épées brutes renforcées · +3 dégâts.';
 }
 
+const shopStock = [
+  {id:'salve', quantity:1, cost:22, detail:'Restaure jusqu’à 30 PV'},
+  {id:'salve', quantity:5, cost:95, detail:'Lot de cinq remèdes'},
+  {id:'sword', quantity:1, cost:185, detail:'+4 dégâts une fois équipée'},
+  {id:'armor', quantity:1, cost:320, detail:'Réduit les dégâts subis de 3'}
+];
+
+function purchaseStock(index) {
+  const offer = shopStock[index];
+  if (!offer || coins < offer.cost) return 'Crédits insuffisants.';
+  const limit = items[offer.id].max;
+  const capacity = inventory.reduce((room, entry) => {
+    if (!entry) return room + limit;
+    return room + (entry.id === offer.id ? limit-entry.n : 0);
+  },0);
+  if (capacity < offer.quantity) return 'Le sac est trop plein pour cet achat.';
+  addItem(offer.id,offer.quantity);
+  coins -= offer.cost;
+  renderCredits();
+  saveCharacter();
+  return offer.quantity+' × '+items[offer.id].name+' reçu · −'+offer.cost+' crédits';
+}
+
 function renderMerchant(message = '') {
   sysTitle.textContent = 'Comptoir du camp';
   sysBody.replaceChildren();
@@ -444,6 +467,12 @@ function renderMerchant(message = '') {
       'Vendre · '+payout,() => sellLoot(index));
   });
   if (!listed) element('p','Aucun butin disponible à la vente.','');
+
+  element('h3','À vendre','shop-section');
+  shopStock.forEach((offer,index) => {
+    row(offer.id,items[offer.id].name+' × '+offer.quantity,offer.detail,
+      'Acheter · '+offer.cost,() => purchaseStock(index),coins<offer.cost);
+  });
 
   element('h3','Atelier','shop-section');
   row('salve','Remède de mousse','3 gels · restaure jusqu’à 30 PV',
