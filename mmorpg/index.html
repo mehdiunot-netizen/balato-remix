@@ -26,17 +26,21 @@
 .item-armor::after{width:13px;height:2px;background:#c9a677;top:17px;left:6px;transform:rotate(-12deg)}
 .item-salve::before{inset:7px 4px 2px;background:linear-gradient(145deg,#c8f89d,#52835f 52%,#294d3f);border:1px solid #b0d7b4;border-radius:5px 5px 7px 7px}
 .item-salve::after{width:9px;height:5px;background:#cba16b;border-radius:2px;top:3px;left:8px}
+
+#towerBtn{position:fixed;z-index:5;left:50%;bottom:max(145px,calc(env(safe-area-inset-bottom) + 145px));transform:translateX(-50%);width:auto;height:auto;padding:12px 18px;border-radius:8px;background:#23283a;color:#eee1c6}
+#towerBtn[hidden]{display:none}
+#towerStatus{margin-top:5px;color:#edc783;text-shadow:0 1px 3px #000}
 </style>
 </head><body>
-<div id="hud"><div id="brand">La Cour des Échos</div><small>Zone d'entraînement • prototype 0.25</small><div>Endurance</div><div class="meter"><i id="stamina"></i></div><div>Vie <span id="hpText">100/100</span></div><div class="meter"><i id="hp"></i></div><div id="levelText">Niv. 1 · XP 0/50</div><div class="meter"><i id="xp"></i></div><div id="state">Au repos</div><div id="credits" class="credits">◎ 0 crédits</div><div id="msg">Monstres : est · Meule : ouest · Marchand : au sud</div><div id="hint">ZQSD / WASD · souris glissée : caméra · Maj : courir · Espace : esquive · clic : attaque · F : garde</div></div>
+<div id="hud"><div id="brand">La Cour des Échos</div><small>Zone d'entraînement • prototype 0.26</small><div>Endurance</div><div class="meter"><i id="stamina"></i></div><div>Vie <span id="hpText">100/100</span></div><div class="meter"><i id="hp"></i></div><div id="levelText">Niv. 1 · XP 0/50</div><div class="meter"><i id="xp"></i></div><div id="state">Au repos</div><div id="towerStatus" hidden></div><div id="credits" class="credits">◎ 0 crédits</div><div id="msg">Monstres : est · Meule : ouest · Marchand : au sud</div><div id="hint">ZQSD / WASD · souris glissée : caméra · Maj : courir · Espace : esquive · clic : attaque · F : garde</div></div>
 <div id="joy"><div id="knob"></div></div><div id="actions"><button data-act="attack">Attaque</button><button data-act="guard">Garde</button><button data-act="dodge">Esquive</button><button data-act="run" aria-pressed="false">Course</button></div>
-<button id="merchantBtn" hidden>Vendre du butin</button><button id="sharpenBtn" hidden>Aiguiser l’épée (+3 dégâts)</button><div id="sysButtons"><button id="bagBtn">Sac</button><button id="skillBtn">Compétences</button></div><section id="system" hidden><header><h2 id="sysTitle">INVENTAIRE</h2><button id="closeSys">Fermer</button></header><div id="sysBody"></div></section><div id="loading">Chargement de la cour…</div>
+<button id="towerBtn" hidden>Portail de la Tour</button><button id="merchantBtn" hidden>Vendre du butin</button><button id="sharpenBtn" hidden>Aiguiser l’épée (+3 dégâts)</button><div id="sysButtons"><button id="bagBtn">Sac</button><button id="skillBtn">Compétences</button></div><section id="system" hidden><header><h2 id="sysTitle">INVENTAIRE</h2><button id="closeSys">Fermer</button></header><div id="sysBody"></div></section><div id="loading">Chargement de la cour…</div>
 <script>
 (function(){
 const clearSelection=()=>{const s=window.getSelection?.();if(s&&s.rangeCount)s.removeAllRanges()};const stop=e=>{if(e.cancelable)e.preventDefault();clearSelection()};
 const opts={capture:true,passive:false};
 for(const type of ['gesturestart','gesturechange','gestureend','dblclick','contextmenu','selectstart','dragstart'])document.addEventListener(type,stop,opts);
-document.addEventListener('selectionchange',clearSelection,true);document.addEventListener('pointerdown',clearSelection,true);document.addEventListener('touchstart',e=>{clearSelection();if(e.touches.length>1||!e.target.closest?.('#system, #sysButtons, #sharpenBtn, #merchantBtn'))stop(e)},opts);document.addEventListener('touchend',clearSelection,true);window.addEventListener('pageshow',clearSelection);clearSelection();
+document.addEventListener('selectionchange',clearSelection,true);document.addEventListener('pointerdown',clearSelection,true);document.addEventListener('touchstart',e=>{clearSelection();if(e.touches.length>1||!e.target.closest?.('#system, #sysButtons, #sharpenBtn, #merchantBtn, #towerBtn'))stop(e)},opts);document.addEventListener('touchend',clearSelection,true);window.addEventListener('pageshow',clearSelection);clearSelection();
 document.addEventListener('touchmove',e=>{const panel=e.target.closest?.('#system');if(e.touches.length>1||!panel)stop(e)},opts);
 document.addEventListener('wheel',e=>{if(e.ctrlKey||!e.target.closest?.('#system'))stop(e)},opts);
 })();
@@ -102,6 +106,7 @@ const cv=renderer.domElement;let drag=null;cv.addEventListener('pointerdown',e=>
 const joy=document.getElementById('joy'),knob=document.getElementById('knob');let jid=null;function joystick(e){let b=joy.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,r=39,k=Math.max(1,Math.hypot(x,y)/r);joyX=x/k/r;joyY=y/k/r;knob.style.transform='translate('+joyX*r+'px,'+joyY*r+'px)'}joy.onpointerdown=e=>{jid=e.pointerId;joy.setPointerCapture(jid);joystick(e)};joy.onpointermove=e=>{if(e.pointerId===jid)joystick(e)};joy.onpointerup=joy.onpointercancel=e=>{if(e.pointerId===jid){jid=null;joyX=joyY=0;knob.style.transform=''}};
 for(const b of document.querySelectorAll('[data-act]')){b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);const a=b.dataset.act;if(a==='attack')strike();if(a==='dodge')roll();if(a==='guard')guard=true;if(a==='run'){runTouch=!runTouch;b.setAttribute('aria-pressed',String(runTouch));b.textContent=runTouch?'Course ON':'Course'}};b.onpointerup=b.onpointercancel=()=>{if(b.dataset.act==='guard')guard=false}}
 function walkable(x,z){
+  if(tower.inside)return Math.hypot(x,z-TOWER_Z)<=9;
   return Math.hypot(x,z)<=13.9 || Math.hypot(x-20,z)<=8.5
     || (x>=12 && x<=16 && Math.abs(z)<4);
 }
@@ -146,11 +151,11 @@ if(dodge){const t=1-dodge/.62,c=T.MathUtils.smoothstep(t,0,.20)*(1-T.MathUtils.s
 let edge=null;if(activeSweep||attack){const da=attackSpec.b-attackSpec.a,de=attackSpec.l-attackSpec.h;edge=new T.Vector3(Math.cos(swordAngle)*Math.cos(swordElevation)*da-Math.sin(swordAngle)*Math.sin(swordElevation)*de,Math.cos(swordElevation)*de,-Math.sin(swordAngle)*Math.cos(swordElevation)*da-Math.cos(swordAngle)*Math.sin(swordElevation)*de).applyAxisAngle(new T.Vector3(0,1,0),player.rotation.y)}orientSword(swordAngle,swordElevation,edge);
 if(activeSweep){sword.updateWorldMatrix(true,false);const current=[sword.localToWorld(new T.Vector3(0,.17,0)),sword.localToWorld(new T.Vector3(0,1.25,0))],previous=bladePrevious||current;
 player.updateWorldMatrix(true,false);let k=0;for(let i=0;i<12;i++){const a=i/12,b=(i+1)/12,pa=previous[0].clone().lerp(previous[1],a),pb=previous[0].clone().lerp(previous[1],b),ca=current[0].clone().lerp(current[1],a),cb=current[0].clone().lerp(current[1],b);for(const p of [pa,pb,cb,pa,cb,ca]){player.worldToLocal(p.clone()).toArray(slashPos,k);k+=3}}slashGeo.attributes.position.needsUpdate=true;slash.visible=true;
-if(!hitDone&&bladeTouches(previous,current,dummy.position.clone().add(new T.Vector3(0,1.30,.18)),.39)){hitDone=true;hitFlash=.25}for(const m of monsters){if(m.dead||struck.has(m))continue;if(monsterHit(previous,current,m)){struck.add(m);m.hp-=damage();m.flash=.18;notice(m.name+' : -'+damage()+' PV');if(m.hp<=0)killMonster(m)}}
+if(!hitDone&&bladeTouches(previous,current,dummy.position.clone().add(new T.Vector3(0,1.30,.18)),.39)){hitDone=true;hitFlash=.25}for(const m of monsters){if(m.dead||struck.has(m)||!!m.floor!==tower.inside)continue;if(monsterHit(previous,current,m)){struck.add(m);m.hp-=damage();m.flash=.18;notice(m.name+' : -'+damage()+' PV');if(m.hp<=0)killMonster(m)}}
 bladePrevious=attack?current:null;
 }else if(!attack){bladePrevious=null}
 if(attackFinished&&!dodge){comboUntil=simTime+.65}if(!attack&&!dodge&&queuedAttack){queuedAttack=false;beginAttack()}
-updateMonsters(dt);updateLoot(dt);updateStats();updateGrind(dt);updateMerchant();hitFlash=Math.max(0,hitFlash-dt);dummy.rotation.x=hitFlash?Math.sin(hitFlash*50)*.1:0;target2.material=hitFlash?iron:gold;
+updateMonsters(dt);updateLoot(dt);updateStats();updateGrind(dt);updateMerchant();updateTower();hitFlash=Math.max(0,hitFlash-dt);dummy.rotation.x=hitFlash?Math.sin(hitFlash*50)*.1:0;target2.material=hitFlash?iron:gold;
 for(let i=0;i<flames.length;i++){flames[i].scale.y=1+.18*Math.sin(time*9+i);flames[i].rotation.y=time*.9+i}
 staminaEl.style.width=stam+'%';stateEl.textContent=dodge?'Esquive':attack?('Combo '+(comboIndex+1)+' · '+attackSpec.name):guard?'Garde':sprint?'Course':moving>.1?'Déplacement':'Au repos';
 targetCam.copy(player.position).add(new T.Vector3(0,1.25,0));let dist=6.7;desired.set(targetCam.x+Math.sin(yaw)*Math.cos(pitch)*dist,targetCam.y+Math.sin(pitch)*dist,targetCam.z+Math.cos(yaw)*Math.cos(pitch)*dist);cam.position.lerp(desired,1-Math.exp(-dt*12));cam.lookAt(targetCam)}
@@ -190,10 +195,10 @@ const saveKey = 'chatgpt-mmorpg:senko:v1';
 function saveCharacter() {
   try {
     localStorage.setItem(saveKey, JSON.stringify({
-      level, xp, skillPoints, power, vitality, sharp, inventory, coins, hp, equipped, temper,
+      level, xp, skillPoints, power, vitality, sharp, inventory, coins, hp, equipped, temper, tower,
       position: [player.position.x, player.position.z, player.rotation.y],
-      groundLoot: loots.map(({id,n,root}) => ({id,n,x:root.position.x,z:root.position.z})),
-      encounterState: monsters.map(m => ({
+      groundLoot: loots.map(({id,n,root,floor}) => ({id,n,x:root.position.x,z:root.position.z,floor})),
+      encounterState: monsters.filter(m=>!m.floor).map(m => ({
         name:m.name,hp:m.hp,x:m.root.position.x,z:m.root.position.z,
         respawn:m.dead ? Math.max(0,m.respawn-simTime) : null
       }))
@@ -220,6 +225,11 @@ function loadCharacter() {
     temper = integer(data.temper, 0, 1);
     maxHp = 100 + vitality * 10;
     hp = integer(data.hp, 1, maxHp, maxHp);
+    if(data.tower && typeof data.tower==='object'){
+      tower.floor=integer(data.tower.floor,1,TOWER_TOP);
+      tower.inside=data.tower.inside===true;
+      tower.cleared=data.tower.cleared===true;
+    }
     if (Array.isArray(data.position)) {
       const [x,z,facing] = data.position;
       if ([x,z,facing].every(Number.isFinite) && walkable(x,z)) {
@@ -227,12 +237,13 @@ function loadCharacter() {
         player.rotation.y=facing;
       }
     }
-    const inWorld=(x,z)=>Number.isFinite(x) && Number.isFinite(z) && Math.hypot(x,z)<35;
+    const inWorld=(x,z)=>Number.isFinite(x) && Number.isFinite(z) && (Math.hypot(x,z)<35 || Math.hypot(x,z-TOWER_Z)<12);
     if (Array.isArray(data.groundLoot)) {
       for (const entry of data.groundLoot) {
         if (!entry || !Object.prototype.hasOwnProperty.call(items,entry.id) || !inWorld(entry.x,entry.z)) continue;
         const n=integer(entry.n,1,items[entry.id].max,0);
-        if(n)placeLoot(entry.id,n,entry.x,entry.z);
+        const floor=integer(entry.floor,0,TOWER_TOP);
+        if(n)placeLoot(entry.id,n,entry.x,entry.z,floor);
       }
     }
     if (Array.isArray(data.encounterState)) {
@@ -275,7 +286,7 @@ function notice(t){document.getElementById('msg').textContent=t;msgUntil=simTime
 function addItem(id,n){if(id==="coin"){const credited=Math.min(n,Number.MAX_SAFE_INTEGER-coins);coins+=credited;renderCredits();return n-credited}const def=items[id];if(!def)return n;for(let i=0;i<40&&n;i++){const v=inventory[i];if(v&&v.id===id&&v.n<def.max){const q=Math.min(n,def.max-v.n);v.n+=q;n-=q}}for(let i=0;i<40&&n;i++)if(!inventory[i]){const q=Math.min(n,def.max);inventory[i]={id,n:q};n-=q}return n}
 function updateStats(){document.getElementById('hpText').textContent=Math.ceil(hp)+'/'+maxHp;document.getElementById('hp').style.width=100*hp/maxHp+'%';document.getElementById('levelText').textContent='Niv. '+level+' · XP '+xp+'/'+(level*50);document.getElementById('xp').style.width=100*xp/(level*50)+'%'}
 function earn(n){xp+=n;while(xp>=level*50){xp-=level*50;level++;skillPoints++;hp=maxHp;notice('Niveau '+level+' ! +1 point de compétence')}saveCharacter()}
-function renderPanel(){panel.classList.toggle('shop',tab==='merchant');if(tab==='merchant'){renderMerchant();return}sysTitle.textContent=tab==='bag'?'INVENTAIRE // SYS_ERR':'COMPÉTENCES // SYS_ERR';sysBody.replaceChildren();const el=(tag,txt,parent=sysBody)=>{const e=document.createElement(tag);e.textContent=txt;parent.append(e);return e};if(tab==='bag'){el('div',inventory.filter(Boolean).length+'/40 cases · '+(equipped.sword===null?'Épée d’entraînement':'Épée brute')+' · Aiguisage +'+(sharp*3)+' · '+damage()+' dégâts');const grid=el('div','');grid.id='slots';inventory.forEach((v,i)=>{const b=el('button',v?'':'·',grid);if(v)b.append(itemIcon(v.id));b.className='slot'+(selected===i?' selected':'');b.title=v?items[v.id].name:'Vide';b.setAttribute('aria-label',v?items[v.id].name+' × '+v.n:'Case vide');b.style.touchAction='manipulation';if(v)el('b',isEquipped(i)?'✓':String(v.n),b);b.onclick=()=>{selected=i;renderPanel()}});const v=inventory[selected];const d=el('div','');d.id='details';if(v){const def=items[v.id];el('strong',def.icon+' '+def.name,d);el('p',def.type+' · Quantité : '+v.n+' / '+def.max,d);el('p',def.desc,d);if(v.id==='sword'||v.id==='armor'){const action=el('button',isEquipped(selected)?'Retirer':'Équiper',d);action.onclick=()=>toggleEquipment(selected)}if(v.id==='salve'){const action=el('button','Utiliser',d);action.disabled=hp>=maxHp;action.onclick=useSalve}}else el('p','Sélectionne un objet dans ton sac pour afficher sa fiche.',d);}else{el('p','Niveau '+level+' · '+skillPoints+' point(s) disponible(s)');for(const [name,desc,act] of [['Force','+3 dégâts',()=>power++],['Vitalité','+10 PV max',()=>{vitality++;maxHp+=10;hp+=10}]]){el('p',name+' : '+(name==='Force'?power:vitality)+' · '+desc);const b=el('button','Améliorer');b.disabled=!skillPoints;b.onclick=()=>{if(skillPoints){skillPoints--;act();saveCharacter();updateStats();renderPanel()}}}}}
+function renderPanel(){panel.classList.toggle('shop',tab==='merchant');if(tab==='merchant'){renderMerchant();return}if(tab==='tower'){renderTowerChoice();return}sysTitle.textContent=tab==='bag'?'INVENTAIRE // SYS_ERR':'COMPÉTENCES // SYS_ERR';sysBody.replaceChildren();const el=(tag,txt,parent=sysBody)=>{const e=document.createElement(tag);e.textContent=txt;parent.append(e);return e};if(tab==='bag'){el('div',inventory.filter(Boolean).length+'/40 cases · '+(equipped.sword===null?'Épée d’entraînement':'Épée brute')+' · Aiguisage +'+(sharp*3)+' · '+damage()+' dégâts');const grid=el('div','');grid.id='slots';inventory.forEach((v,i)=>{const b=el('button',v?'':'·',grid);if(v)b.append(itemIcon(v.id));b.className='slot'+(selected===i?' selected':'');b.title=v?items[v.id].name:'Vide';b.setAttribute('aria-label',v?items[v.id].name+' × '+v.n:'Case vide');b.style.touchAction='manipulation';if(v)el('b',isEquipped(i)?'✓':String(v.n),b);b.onclick=()=>{selected=i;renderPanel()}});const v=inventory[selected];const d=el('div','');d.id='details';if(v){const def=items[v.id];el('strong',def.icon+' '+def.name,d);el('p',def.type+' · Quantité : '+v.n+' / '+def.max,d);el('p',def.desc,d);if(v.id==='sword'||v.id==='armor'){const action=el('button',isEquipped(selected)?'Retirer':'Équiper',d);action.onclick=()=>toggleEquipment(selected)}if(v.id==='salve'){const action=el('button','Utiliser',d);action.disabled=hp>=maxHp;action.onclick=useSalve}}else el('p','Sélectionne un objet dans ton sac pour afficher sa fiche.',d);}else{el('p','Niveau '+level+' · '+skillPoints+' point(s) disponible(s)');for(const [name,desc,act] of [['Force','+3 dégâts',()=>power++],['Vitalité','+10 PV max',()=>{vitality++;maxHp+=10;hp+=10}]]){el('p',name+' : '+(name==='Force'?power:vitality)+' · '+desc);const b=el('button','Améliorer');b.disabled=!skillPoints;b.onclick=()=>{if(skillPoints){skillPoints--;act();saveCharacter();updateStats();renderPanel()}}}}}
 function openPanel(t){if(!panel.hidden&&tab===t){panel.hidden=true;return}tab=t;panel.hidden=false;joyX=joyY=0;keys.clear();guard=false;moveV.set(0,0,0);document.getElementById('knob').style.transform='';renderPanel()}
 document.getElementById('bagBtn').onclick=()=>openPanel('bag');document.getElementById('skillBtn').onclick=()=>openPanel('skills');document.getElementById('closeSys').onclick=()=>panel.hidden=true;addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='KeyI')openPanel('bag');if(e.code==='KeyK')openPanel('skills');if(e.code==='Escape')panel.hidden=true});
 const merchant = group(0, .17, 8);
@@ -498,7 +509,7 @@ function spawnMonster(type,x,z,profile){const root=group(x,.17,z),slime=type==='
   oval(0,height*.55,.36,.19,.13,.21,color,root);
   oval(0,height*.58,.50,.105,.07,.07,dark,root);
 }
-const bar=group(0,height+.2,0,root);block(.7,.075,.035,0,0,0,dark,bar);const fill=block(.68,.05,.04,0,0,.025,mat(0xd66962),bar);const max=profile.hp;const m={type,root,body,bar,fill,hp:max,max,height,radius:slime?.75:.68,scale,home:new T.Vector3(x,.17,z),dead:false,respawn:0,cd:0,wind:0,flash:0,name:profile.name,profile,heading:0,pending:false};monsters.push(m)}
+const bar=group(0,height+.2,0,root);block(.7,.075,.035,0,0,0,dark,bar);const fill=block(.68,.05,.04,0,0,.025,mat(0xd66962),bar);const max=profile.hp;const m={type,root,body,bar,fill,hp:max,max,height,radius:slime?.75:.68,scale,home:new T.Vector3(x,.17,z),dead:false,respawn:0,cd:0,wind:0,flash:0,name:profile.name,profile,heading:0,pending:false};monsters.push(m);return m}
 const encounter = [
   ['slime',16,-2,'Goutte des mousses',0x618457,26,.42,1.65,7,0,Math.PI,1.3],
   ['slime',17, 2,'Gel de tourbe',0x766c44,40,.75,2.0,10,0,Math.PI,1.0],
@@ -518,20 +529,29 @@ function monsterHit(previous,current,m){const h=m.height*m.scale,r=m.radius;for(
 function bladeTouches(previous,current,center,radius){for(let i=0;i<=12;i++){const a=previous[0].clone().lerp(current[0],i/12),b=previous[1].clone().lerp(current[1],i/12),ab=b.clone().sub(a),u=T.MathUtils.clamp(center.clone().sub(a).dot(ab)/Math.max(ab.lengthSq(),1e-8),0,1);if(a.addScaledVector(ab,u).distanceToSquared(center)<=radius*radius)return true}return false}
 const lootGeometry=new T.DodecahedronGeometry(.15,0);
 const lootMaterials={coin:mat(0xe4bb57),other:mat(0xa8ba82)};
-function placeLoot(id,n,x,z){
+function placeLoot(id,n,x,z,floor=0){
   const root=group(x,.32,z);
   mesh(lootGeometry,id==='coin' ? lootMaterials.coin : lootMaterials.other,0,0,0,root);
-  loots.push({id,n,root});
+  loots.push({id,n,root,floor});
 }
 function drop(id,n,pos,index){
-  placeLoot(id,n,pos.x+Math.cos(index*2.4)*.38,pos.z+Math.sin(index*2.4)*.38);
+  placeLoot(id,n,pos.x+Math.cos(index*2.4)*.38,pos.z+Math.sin(index*2.4)*.38,tower.inside?tower.floor:0);
 }
-function killMonster(m){m.dead=true;m.root.visible=false;m.respawn=simTime+12;drop(m.type==='slime'?'gel':'fang',1+Math.floor(rand()*3),m.root.position,0);drop('coin',m.type==='slime'?2:5,m.root.position,1);if(m.type==='beast'&&rand()<.2)drop('sword',1,m.root.position,3);if(m.profile.armorDrop)drop('armor',1,m.root.position,4);earn(m.type==='slime'?20:35)}
-function updateLoot(dt){for(let i=loots.length-1;i>=0;i--){const l=loots[i];l.root.rotation.y+=dt*2;l.root.position.y=.35+.06*Math.sin(simTime*4+i);if(player.position.distanceTo(l.root.position)<1.1){const rem=addItem(l.id,l.n);const transferred=l.n-rem;if(transferred)notice('+'+transferred+' '+items[l.id].name);l.n=rem;if(!rem){scene.remove(l.root);loots.splice(i,1)}else if(!transferred&&simTime>msgUntil)notice('Inventaire plein');if(transferred)saveCharacter()}}}
+function killMonster(m){m.hp=0;m.dead=true;m.root.visible=false;m.respawn=simTime+12;drop(m.type==='slime'?'gel':'fang',1+Math.floor(rand()*3),m.root.position,0);drop('coin',m.type==='slime'?2:5,m.root.position,1);if(m.type==='beast'&&rand()<.2)drop('sword',1,m.root.position,3);if(m.profile.armorDrop)drop('armor',1,m.root.position,4);
+if(m.floor && monsters.every(other=>other.floor!==m.floor || other.dead)){
+  tower.cleared=true;
+  notice(m.floor%10===0?'Boss vaincu · sortie disponible':'Étage sécurisé · prochain passage ouvert');
+  if(m.floor%10===0)drop('coin',Math.min(64,m.floor+10),m.root.position,5);
+}
+earn(m.floor ? (m.floor%10===0 ? 120+m.floor*2 : 25+m.floor) : (m.type==='slime'?20:35));
+}
+function updateLoot(dt){for(let i=loots.length-1;i>=0;i--){const l=loots[i];l.root.visible=l.floor===(tower.inside?tower.floor:0);if(!l.root.visible)continue;l.root.rotation.y+=dt*2;l.root.position.y=.35+.06*Math.sin(simTime*4+i);if(player.position.distanceTo(l.root.position)<1.1){const rem=addItem(l.id,l.n);const transferred=l.n-rem;if(transferred)notice('+'+transferred+' '+items[l.id].name);l.n=rem;if(!rem){scene.remove(l.root);loots.splice(i,1)}else if(!transferred&&simTime>msgUntil)notice('Inventaire plein');if(transferred)saveCharacter()}}}
 function updateMonsters(dt){
   for(const m of monsters){
-    const p=m.profile;
+    if(!!m.floor!==tower.inside)continue;
+    const p=m.pending?m.activePattern:m.profile;
     if(m.dead){
+      if(m.floor)continue;
       if(simTime>=m.respawn && player.position.distanceTo(m.home)>2){
         m.dead=false;
         m.hp=m.max;
@@ -577,6 +597,12 @@ function updateMonsters(dt){
           }
           if(!hp){
             hp=maxHp;
+            if(m.floor){
+              restartTowerFloor();
+              notice('Étape reprise · étage '+tower.floor);
+              saveCharacter();
+              return;
+            }
             player.position.set(0,.17,4);
             moveV.set(0,0,0);
             notice('Retour au camp');
@@ -585,13 +611,15 @@ function updateMonsters(dt){
         }
       }
     }else{
-      const aggro=dist<6 && player.position.x>13 && root.position.distanceTo(m.home)<8;
+      const aggro=dist<(m.floor?8:6) && (m.floor||player.position.x>13) && root.position.distanceTo(m.home)<10;
       if(aggro){
         root.rotation.y=Math.atan2(dx,dz);
-        const startRange=p.reach+p.lunge*.55;
+        const pattern=m.bossPatterns ? bossPattern(m,guard,dodge>0) : p;
+        const startRange=pattern.reach+pattern.lunge*.55;
         if(dist<=startRange && !m.cd && monsters.filter(other=>other.pending).length<3){
           m.pending=true;
-          m.wind=p.wind;
+          m.activePattern=pattern;
+          m.wind=pattern.wind;
           m.heading=root.rotation.y;
         }else if(dist>startRange*.82){
           const step=Math.min(dist,p.speed*dt);
@@ -608,7 +636,161 @@ function updateMonsters(dt){
     m.fill.position.x=-.34*(1-m.hp/m.max);
   }
 }
+const TOWER_TOP=30;
+const TOWER_Z=-52;
+const tower={floor:1,inside:false,cleared:false};
+const towerBtn=document.getElementById('towerBtn');
+const towerStatus=document.getElementById('towerStatus');
+const portal=group(0,.17,-10.9);
+const rune=new T.MeshBasicMaterial({color:0xbac7f3,side:T.DoubleSide});
+mesh(new T.TorusGeometry(1.05,.08,9,38),rune,0,1.52,0,portal,false);
+for(const side of [-1,1]){
+  const standing=mesh(new T.DodecahedronGeometry(.70,0),stone[2],side*1.11,1.05,0,portal);
+  standing.scale.set(.67,2,.75);
+  standing.rotation.z=side*.09;
+}
+const towerRoom=group(0,0,TOWER_Z);
+const towerFloor=mat(0x51586a);
+cyl(9.2,9.3,.25,0,.015,0,towerFloor,towerRoom,48);
+for(let index=0;index<16;index++){
+  const angle=index*Math.PI/8;
+  const rock=mesh(new T.DodecahedronGeometry(.93,0),stone[index%5],Math.cos(angle)*9.4,.72,Math.sin(angle)*9.4,towerRoom);
+  rock.scale.set(.88,1.35+(index%3)*.25,.78);
+  rock.rotation.y=angle;
+}
+const innerRing=mesh(new T.RingGeometry(3.2,3.28,48),rune,0,.151,0,towerRoom,false);
+innerRing.rotation.x=-Math.PI/2;
+
+function towerAction(state) {
+  if(!state.inside)return 'enter';
+  if(!state.cleared)return null;
+  if(state.floor===TOWER_TOP)return 'exit';
+  return state.floor%10===0 ? 'choice' : 'next';
+}
+
+function bossPattern(m, guarding, dodging){
+  if(guarding)return m.bossPatterns[0];
+  if(dodging)return m.bossPatterns[1];
+  return m.bossPatterns[m.patternIndex++ % m.bossPatterns.length];
+}
+
+function setupTowerFloor(){
+  const sharedGeometry=new Set(geometries.values());
+  const sharedMaterials=new Set([dark]);
+  for(let i=monsters.length-1;i>=0;i--){
+    if(!monsters[i].floor)continue;
+    const root=monsters[i].root;
+    const materials=new Set();
+    root.traverse(node=>{
+      if(node.geometry && !sharedGeometry.has(node.geometry))node.geometry.dispose();
+      if(node.material && !sharedMaterials.has(node.material))materials.add(node.material);
+    });
+    for(const material of materials)material.dispose();
+    scene.remove(root);
+    monsters.splice(i,1);
+  }
+  const boss=tower.floor%10===0;
+  towerFloor.color.setHex([0x51586a,0x645040,0x435857][Math.floor((tower.floor-1)/10)]);
+  if(tower.cleared)return;
+  if(boss){
+    const tier=tower.floor/10;
+    const profile={name:['Sentinelle de basalte','Cerf des braises','Gardien des racines'][tier-1],
+      color:[0x545e72,0x93553e,0x587763][tier-1],hp:100+tier*35,wind:.90,reach:2.55,damage:14+tier*3,lunge:0,arc:1.55,speed:1.4};
+    const m=spawnMonster('beast',0,TOWER_Z-2,profile);
+    m.floor=tower.floor;
+    m.patternIndex=0;
+    m.bossPatterns=[{...profile,wind:.58,reach:1.9,arc:.70},{...profile,wind:1.05,lunge:2.15,arc:.50}];
+    m.scale=2.15;
+    m.root.scale.setScalar(m.scale);
+    m.radius=.96;
+    return;
+  }
+  const count=2+Math.floor((tower.floor-1)/10);
+  for(let i=0;i<count;i++){
+    const angle=i*2*Math.PI/count+.4;
+    const type=(tower.floor+i)%2===0?'slime':'beast';
+    const m=spawnMonster(type,Math.cos(angle)*3.2,TOWER_Z+Math.sin(angle)*3.2,{
+      name:type==='slime'?'Limon de la Tour':'Rôdeur de la Tour',
+      color:type==='slime'?0x667f71:0x78667d,
+      hp:28+tower.floor*2,wind:.55+i*.08,reach:1.7,damage:7+Math.floor(tower.floor/3),
+      lunge:i%2?1.05:0,arc:type==='slime'?Math.PI:1.1,speed:1.1+i*.12
+    });
+    m.floor=tower.floor;
+  }
+}
+
+function restartTowerFloor(){
+  tower.cleared=false;
+  player.position.set(0,.17,TOWER_Z+6);
+  player.rotation.y=Math.PI;
+  moveV.set(0,0,0);
+  attack=dodge=0;
+  queuedAttack=false;
+  bladePrevious=null;
+  guard=false;
+  setupTowerFloor();
+}
+
+function enterTower(){
+  tower.inside=true;
+  if(tower.cleared){
+    player.position.set(0,.17,TOWER_Z+6);
+    setupTowerFloor();
+  }else restartTowerFloor();
+  saveCharacter();
+}
+
+function leaveTower(){
+  tower.inside=false;
+  player.position.set(0,.17,-9.6);
+  moveV.set(0,0,0);
+  setupTowerFloor();
+  panel.hidden=true;
+  saveCharacter();
+}
+
+function nextTowerFloor(){
+  if(!tower.cleared || tower.floor>=TOWER_TOP)return;
+  tower.floor++;
+  restartTowerFloor();
+  panel.hidden=true;
+  saveCharacter();
+}
+
+function towerInteract(){
+  if(!panel.hidden || attack || dodge || !tower.inside && Math.hypot(player.position.x,player.position.z+10.9)>2.25)return;
+  const action=towerAction(tower);
+  if(action==='enter')enterTower();
+  if(action==='next')nextTowerFloor();
+  if(action==='exit')leaveTower();
+  if(action==='choice')openPanel('tower');
+}
+
+function renderTowerChoice(){
+  sysTitle.textContent='Étage '+tower.floor+' · Boss vaincu';
+  const exit=document.createElement('button');
+  exit.textContent='Retour au camp';
+  exit.onclick=leaveTower;
+  const next=document.createElement('button');
+  next.textContent='Continuer vers l’étage '+(tower.floor+1);
+  next.onclick=nextTowerFloor;
+  const detail=document.createElement('p');
+  detail.textContent='En continuant, prochaine sortie après le boss de l’étage '+(tower.floor+10)+'.';
+  sysBody.replaceChildren(detail,exit,next);
+}
+
+function updateTower(){
+  towerStatus.hidden=!tower.inside;
+  if(tower.inside)towerStatus.textContent='Tour · étage '+tower.floor+'/'+TOWER_TOP+(tower.cleared?' · sécurisé':'');
+  const action=towerAction(tower);
+  towerBtn.hidden=!panel.hidden || !action || (!tower.inside && Math.hypot(player.position.x,player.position.z+10.9)>2.25);
+  towerBtn.textContent={enter:'Entrer dans la Tour',next:'Étage suivant',choice:'Sortir ou continuer',exit:'Sortir de la Tour'}[action]||'';
+}
+towerBtn.onclick=towerInteract;
+addEventListener('keydown',event=>{if(event.code==='KeyE'&&!event.repeat)towerInteract()});
+
 loadCharacter();
+if(tower.inside)setupTowerFloor();
 applyEquipment();
 renderCredits();
 updateStats();
