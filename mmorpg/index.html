@@ -7,7 +7,7 @@
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#172524;color:#e9e3d6;font:14px system-ui,sans-serif;touch-action:none}canvas{display:block;touch-action:none}#hud{position:fixed;inset:0;pointer-events:none;padding: max(15px,env(safe-area-inset-top)) 18px 18px}#brand{font-family:Georgia,serif;font-size:24px;letter-spacing:1px;text-shadow:0 2px 6px #000}small{display:block;opacity:.75;font-size:11px;letter-spacing:2px;margin:5px 0 12px;text-transform:uppercase}.meter{width:145px;height:7px;margin:6px 0;background:#1a2526;border:1px solid #a6a39475;border-radius:4px;overflow:hidden}.meter i{display:block;width:100%;height:100%;background:#bda16a;transition:width .08s}#state{margin-top:10px;color:#f8e8ba;text-shadow:0 1px 4px #000}#hint{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#101816aa;border:1px solid #c5bc9a44;border-radius:7px;padding:9px 15px;font-size:12px}#joy,#actions{display:none;position:fixed;z-index:4;touch-action:none}#joy{width:112px;height:112px;left:22px;bottom:max(30px,env(safe-area-inset-bottom));border:1px solid #e1d6b678;border-radius:50%;background:#131e2080}#knob{position:absolute;left:33px;top:33px;width:44px;height:44px;border-radius:50%;background:#c4b18d99;pointer-events:none}#actions{right:16px;bottom:max(26px,env(safe-area-inset-bottom));display:none;grid-template-columns:65px 65px;gap:9px}button{touch-action:none;color:#eee4d2;background:#182524b8;border:1px solid #c1b29199;border-radius:50%;width:62px;height:62px;font:11px system-ui;user-select:none}button:active,button[aria-pressed="true"]{background:#80744d;border-color:#f5d99b;box-shadow:0 0 14px #e4b66b55}#actions button:first-child{grid-column:2}#loading{position:fixed;inset:0;display:grid;place-items:center;text-align:center;background:#172524;z-index:8;padding:25px}#loading[hidden]{display:none}@media(pointer:coarse){#joy{display:block}#actions{display:grid}#hint{bottom:8px;font-size:10px;padding:4px 8px}#brand{font-size:20px}}@media(orientation:portrait){#hint{display:none}}
 </style>
 </head><body>
-<div id="hud"><div id="brand">La Cour des Échos</div><small>Zone d'entraînement • prototype 0.7</small><div>Endurance</div><div class="meter"><i id="stamina"></i></div><div id="state">Au repos</div><div id="hint">ZQSD / WASD · souris glissée : caméra · Maj : courir · Espace : esquive · clic : attaque · F : garde</div></div>
+<div id="hud"><div id="brand">La Cour des Échos</div><small>Zone d'entraînement • prototype 0.8</small><div>Endurance</div><div class="meter"><i id="stamina"></i></div><div id="state">Au repos</div><div id="hint">ZQSD / WASD · souris glissée : caméra · Maj : courir · Espace : esquive · clic : attaque · F : garde</div></div>
 <div id="joy"><div id="knob"></div></div><div id="actions"><button data-act="attack">Attaque</button><button data-act="guard">Garde</button><button data-act="dodge">Esquive</button><button data-act="run" aria-pressed="false">Course</button></div>
 <div id="loading">Chargement de la cour…</div>
 <script type="module">
@@ -76,8 +76,8 @@ const targetCam=new T.Vector3(),desired=new T.Vector3();cam.position.set(0,5,11)
 function loop(){requestAnimationFrame(loop);accumulator+=Math.min(clock.getDelta(),.10);while(accumulator>=STEP){simulate(STEP);accumulator-=STEP}renderer.render(scene,cam)}function simulate(dt){simTick++;simTime+=dt;const time=simTime;let x=joyX+(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('KeyQ')||keys.has('ArrowLeft')?1:0),z=joyY+(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('KeyZ')||keys.has('ArrowUp')?1:0);
 const input=new T.Vector3(x*Math.cos(yaw)+z*Math.sin(yaw),0,-x*Math.sin(yaw)+z*Math.cos(yaw));if(input.length()>1)input.normalize();let sprint=(keys.has('ShiftLeft')||keys.has('ShiftRight')||runTouch)&&stam>1&&input.lengthSq()>.02&&!guard&&!attack&&!dodge;let speed=guard?1.35:sprint?6.2:3.35;if(attack)speed=.65;input.multiplyScalar(speed);moveV.lerp(input,1-Math.exp(-dt*13));if(dodge){const step=Math.min(dt,dodge),t=1-dodge/.62;advance(dodgeDir.clone().multiplyScalar(2.0+6.6*Math.sin(Math.PI*t)),step);dodge=Math.max(0,dodge-step);moveV.set(0,0,0)}else{advance(moveV,dt);if(!attack&&moveV.lengthSq()>.06){let angle=Math.atan2(moveV.x,moveV.z),diff=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y));player.rotation.y+=diff*(1-Math.exp(-dt*15))}}
 if(sprint)stam=Math.max(0,stam-dt*16);else if(!attack&&!dodge)stam=Math.min(100,stam+dt*21);if(stam<=1&&runTouch){runTouch=false;const rb=document.querySelector('[data-act="run"]');rb.setAttribute('aria-pressed','false');rb.textContent='Course'}
-let moving=Math.min(1,moveV.length()/3.35);phase+=dt*(sprint?12:7.8)*moving;const gait=Math.sin(phase);hips.position.y=.94+(1-Math.cos(phase*2))*.023*moving+Math.sin(time*2.4)*.006*(1-moving);hips.rotation.z=gait*.035*moving;torso.rotation.x=(sprint?.14:.045)*moving;rig.rotation.x=0;rig.position.y=0;cape.rotation.x=-.12-moving*.25+Math.sin(time*4)*.03;
-for(let i=0;i<2;i++){const p=phase+i*Math.PI;legs[i].upper.rotation.x=Math.sin(p)*(sprint?.82:.57)*moving;legs[i].lower.rotation.x=Math.max(0,-Math.sin(p-.38))*(sprint?1.18:.82)*moving}
+let moving=Math.min(1,moveV.length()/3.35);phase+=dt*(sprint?12:7.8)*moving;const gait=Math.sin(phase);hips.position.y=.94+(1-Math.cos(phase*2))*.023*moving+Math.sin(time*2.4)*.006*(1-moving);hips.rotation.z=gait*.035*moving;hips.rotation.y=0;hips.rotation.x=0;hips.position.x=0;hips.position.z=0;torso.rotation.z=0;torso.rotation.x=(sprint?.14:.045)*moving;rig.rotation.x=0;rig.position.y=0;cape.rotation.x=-.12-moving*.25+Math.sin(time*4)*.03;
+for(let i=0;i<2;i++){const p=phase+i*Math.PI;legs[i].upper.rotation.y=0;legs[i].upper.rotation.z=0;legs[i].upper.rotation.x=Math.sin(p)*(sprint?.82:.57)*moving;legs[i].lower.rotation.x=Math.max(0,-Math.sin(p-.38))*(sprint?1.18:.82)*moving}
 L.upper.rotation.set(-Math.sin(phase)*.44*moving,0,.13);R.upper.rotation.set(Math.sin(phase)*.35*moving,0,-.13);L.lower.rotation.x=-.25;R.lower.rotation.x=-.42;torso.rotation.y=0;
 if(guard){L.upper.rotation.x=-1.1;R.upper.rotation.x=-.9;R.lower.rotation.x=-.95}
 slash.visible=false;let swordAngle=.12,swordElevation=.32,activeSweep=false,attackFinished=false;
@@ -85,9 +85,28 @@ if(guard){swordAngle=-.32;swordElevation=1.05}
 if(attack){const prev=1-attack/ATTACK_DURATION;attack=Math.max(0,attack-dt);attackFinished=attack<=1e-8;if(attackFinished)attack=0;const t=1-attack/ATTACK_DURATION;
 const u=T.MathUtils.smoothstep(t,SWEEP_START,SWEEP_END),w=T.MathUtils.smoothstep(t,0,SWEEP_START)*(1-T.MathUtils.smoothstep(t,SWEEP_END,1));
 const angle=T.MathUtils.lerp(attackSpec.a,attackSpec.b,u),elevation=T.MathUtils.lerp(attackSpec.h,attackSpec.l,u);
-torso.rotation.y=angle*.32*w;torso.rotation.x+=.12*u*w;
-R.upper.rotation.x=T.MathUtils.lerp(Math.sin(phase)*.35*moving,-.87-.36*Math.sin(elevation),w);R.upper.rotation.y=angle*.62*w;R.upper.rotation.z=T.MathUtils.lerp(-.13,-.47+.28*u,w);R.lower.rotation.x=T.MathUtils.lerp(-.42,-.85+.52*u,w);
-swordAngle=T.MathUtils.lerp(.12,angle,w);swordElevation=T.MathUtils.lerp(.32,elevation,w);activeSweep=t>=SWEEP_START&&prev<=SWEEP_END;
+// Sequential kinetic chain: load the rear leg, rotate pelvis, torso, then arm and blade.
+const sm=(a,b)=>T.MathUtils.smoothstep(t,a,b),mix=T.MathUtils.lerp;
+const direction=Math.sign(attackSpec.a-attackSpec.b)||1;
+const load=sm(0,.16),release=sm(.16,.50),settle=1-sm(.73,1);
+const pelvisTurn=mix(.30,-.42,release)*load*settle*direction;
+const trunkTurn=mix(.31,-.43,sm(.22,.61))*sm(.05,.23)*settle*direction;
+const weight=mix(-.11,.13,release)*load*settle;
+const crouch=(.10*Math.sin(Math.PI*sm(0,.79))+.025)*load*settle;
+hips.position.x=weight*direction;hips.position.z=.14*release*load*settle;
+hips.position.y-=crouch;hips.rotation.y=pelvisTurn;hips.rotation.z=-weight*.52*direction;
+hips.rotation.x=.08*release*load*settle;
+torso.rotation.y=trunkTurn;torso.rotation.x+=mix(-.10,.22,sm(.22,.67))*load*settle;
+torso.rotation.z=.10*direction*mix(1,-1,sm(.23,.65))*load*settle;
+for(let i=0;i<2;i++){const l=legs[i],side=i===0?-1:1,front=side===-direction;const bend=(front?mix(.22,.62,release):mix(.65,.24,release))*load*settle;
+l.upper.rotation.x=mix(l.upper.rotation.x,-bend*.53,load*settle);l.lower.rotation.x=mix(l.lower.rotation.x,bend,load*settle);
+l.upper.rotation.y=-pelvisTurn*.65+side*.10*load*settle;l.upper.rotation.z=side*.16*load*settle;}
+L.upper.rotation.x=mix(L.upper.rotation.x,-.30-.62*release,load*settle);L.upper.rotation.y=-trunkTurn*.72;L.upper.rotation.z=.13+.35*load*settle;L.lower.rotation.x=-.25-.48*load*settle;
+const armWeight=sm(.07,SWEEP_START)*(1-sm(SWEEP_END,1)),armU=sm(SWEEP_START-.035,SWEEP_END-.035);
+R.upper.rotation.x=mix(Math.sin(phase)*.35*moving,-.87-.36*Math.sin(elevation),armWeight);
+R.upper.rotation.y=mix(attackSpec.a,attackSpec.b,armU)*.72*armWeight;
+R.upper.rotation.z=mix(-.13,-.47+.28*armU,armWeight);R.lower.rotation.x=mix(-.42,-.91+.60*armU,armWeight);
+swordAngle=mix(.12,angle,w);swordElevation=mix(.32,elevation,w);activeSweep=t>=SWEEP_START&&prev<=SWEEP_END;
 }
 if(dodge){const t=1-dodge/.62,c=T.MathUtils.smoothstep(t,0,.20)*(1-T.MathUtils.smoothstep(t,.78,1)),rot=T.MathUtils.smoothstep(t,.12,.88)*Math.PI*2;hips.position.y=.94-.43*c;hips.rotation.z=0;hips.rotation.x=rot;rig.position.y=.05*c;torso.rotation.x=.48*c;for(const l of legs){l.upper.rotation.x=-1.45*c;l.lower.rotation.x=1.95*c}L.upper.rotation.x=-1.3*c;R.upper.rotation.x=-1.3*c;L.lower.rotation.x=-1.4*c;R.lower.rotation.x=-1.4*c;swordAngle=.30;swordElevation=.72}else{hips.rotation.x=0}
 orientSword(swordAngle,swordElevation);
