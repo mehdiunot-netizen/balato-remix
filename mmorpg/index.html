@@ -9,9 +9,26 @@
 #merchantBtn{position:fixed;z-index:5;left:50%;bottom:max(145px,calc(env(safe-area-inset-bottom) + 145px));transform:translateX(-50%);width:auto;height:auto;padding:12px 18px;border-radius:8px;background:#182524ee;color:#f5e6be}
 #merchantBtn[hidden]{display:none}
 .credits{display:inline-block;margin-top:8px;padding:4px 8px;border:1px solid #d5ab6566;border-radius:4px;background:#1a211ce6;color:#f5d399;font-variant-numeric:tabular-nums}
+
+#system.shop{border:1px solid #ad8b59;background:#211e18f7;color:#f5e8cf;box-shadow:0 12px 40px #0009;font:14px system-ui}
+#system.shop h2{color:#f5dbad;text-shadow:none;font:24px Georgia,serif;letter-spacing:0}
+#system.shop button{border:1px solid #947249;background:#382b1e;color:#ffe7ba;touch-action:manipulation}
+#system.shop button:disabled{opacity:.55}
+.shop-summary{margin:8px 0 15px;color:#edc783;font-weight:650}
+.shop-section{margin:16px 0 5px;color:#ead6b2;font:17px Georgia,serif}
+.shop-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #c8a57233}
+.shop-row small{margin:3px 0 0;letter-spacing:0;text-transform:none;color:#d9c5a5}
+.item-icon{position:relative;display:inline-grid;place-items:center;width:25px;height:25px;color:#efd59a;vertical-align:middle}
+.item-icon::before,.item-icon::after{position:absolute;content:''}
+.item-sword::before{width:7px;height:18px;background:linear-gradient(90deg,#657581,#eef1e6 50%,#8798a0 55%);clip-path:polygon(50% 0,100% 25%,100% 100%,0 100%,0 25%);transform:rotate(38deg);top:1px;left:11px}
+.item-sword::after{width:13px;height:4px;background:#d3ac61;border-radius:2px;transform:rotate(38deg);top:16px;left:3px;box-shadow:0 2px #4c3824}
+.item-armor::before{inset:2px;background:linear-gradient(130deg,#d9ac75,#78553d 45%,#4a3329);clip-path:polygon(0 26%,26% 5%,38% 25%,62% 25%,74% 5%,100% 26%,87% 51%,76% 45%,84% 100%,16% 100%,24% 45%,13% 51%)}
+.item-armor::after{width:13px;height:2px;background:#c9a677;top:17px;left:6px;transform:rotate(-12deg)}
+.item-salve::before{inset:7px 4px 2px;background:linear-gradient(145deg,#c8f89d,#52835f 52%,#294d3f);border:1px solid #b0d7b4;border-radius:5px 5px 7px 7px}
+.item-salve::after{width:9px;height:5px;background:#cba16b;border-radius:2px;top:3px;left:8px}
 </style>
 </head><body>
-<div id="hud"><div id="brand">La Cour des Échos</div><small>Zone d'entraînement • prototype 0.23</small><div>Endurance</div><div class="meter"><i id="stamina"></i></div><div>Vie <span id="hpText">100/100</span></div><div class="meter"><i id="hp"></i></div><div id="levelText">Niv. 1 · XP 0/50</div><div class="meter"><i id="xp"></i></div><div id="state">Au repos</div><div id="credits" class="credits">◎ 0 crédits</div><div id="msg">Monstres : est · Meule : ouest · Marchand : au sud</div><div id="hint">ZQSD / WASD · souris glissée : caméra · Maj : courir · Espace : esquive · clic : attaque · F : garde</div></div>
+<div id="hud"><div id="brand">La Cour des Échos</div><small>Zone d'entraînement • prototype 0.24</small><div>Endurance</div><div class="meter"><i id="stamina"></i></div><div>Vie <span id="hpText">100/100</span></div><div class="meter"><i id="hp"></i></div><div id="levelText">Niv. 1 · XP 0/50</div><div class="meter"><i id="xp"></i></div><div id="state">Au repos</div><div id="credits" class="credits">◎ 0 crédits</div><div id="msg">Monstres : est · Meule : ouest · Marchand : au sud</div><div id="hint">ZQSD / WASD · souris glissée : caméra · Maj : courir · Espace : esquive · clic : attaque · F : garde</div></div>
 <div id="joy"><div id="knob"></div></div><div id="actions"><button data-act="attack">Attaque</button><button data-act="guard">Garde</button><button data-act="dodge">Esquive</button><button data-act="run" aria-pressed="false">Course</button></div>
 <button id="merchantBtn" hidden>Vendre du butin</button><button id="sharpenBtn" hidden>Aiguiser l’épée (+3 dégâts)</button><div id="sysButtons"><button id="bagBtn">Sac</button><button id="skillBtn">Compétences</button></div><section id="system" hidden><header><h2 id="sysTitle">INVENTAIRE</h2><button id="closeSys">Fermer</button></header><div id="sysBody"></div></section><div id="loading">Chargement de la cour…</div>
 <script>
@@ -139,9 +156,10 @@ staminaEl.style.width=stam+'%';stateEl.textContent=dodge?'Esquive':attack?('Comb
 targetCam.copy(player.position).add(new T.Vector3(0,1.25,0));let dist=6.7;desired.set(targetCam.x+Math.sin(yaw)*Math.cos(pitch)*dist,targetCam.y+Math.sin(pitch)*dist,targetCam.z+Math.cos(yaw)*Math.cos(pitch)*dist);cam.position.lerp(desired,1-Math.exp(-dt*12));cam.lookAt(targetCam)}
 
 const panel=document.getElementById('system'),sysBody=document.getElementById('sysBody'),sysTitle=document.getElementById('sysTitle');
-const inventory=Array(40).fill(null),items={gel:{name:'Gel de slime',icon:'●',max:64,type:'Matériau',desc:'Substance gélatineuse récupérée sur un slime.'},fang:{name:'Croc',icon:'⌁',max:64,type:'Matériau',desc:'Dent pointue récupérée sur un rôdeur.'},coin:{name:'Pièce',icon:'◎',max:64,type:'Monnaie',desc:'Pièce récupérée sur les monstres. Le marchand du camp rachète les matériaux et équipements.'},sword:{name:'Épée brute',icon:'⚔',max:1,type:'Arme',desc:'Épée de rôdeur. Équipée, elle ajoute 4 dégâts.'},armor:{name:'Armure',icon:'▣',max:1,type:'Protection',desc:'Protection de cuir. Équipée, elle réduit de 3 les dégâts subis, avec un minimum de 1.'}};
+const inventory=Array(40).fill(null),items={gel:{name:'Gel de slime',icon:'●',max:64,type:'Matériau',desc:'Trois gels permettent de préparer un remède chez le marchand.'},fang:{name:'Croc',icon:'⌁',max:64,type:'Matériau',desc:'Quatre crocs servent à renforcer une épée brute.'},coin:{name:'Pièce',icon:'◎',max:64,type:'Monnaie',desc:'Pièce récupérée sur les monstres. Le marchand du camp rachète les matériaux et équipements.'},sword:{name:'Épée brute',icon:'⚔',max:1,type:'Arme',desc:'Épée de rôdeur. Équipée, elle ajoute 4 dégâts.'},armor:{name:'Armure',icon:'▣',max:1,type:'Protection',desc:'Protection de cuir. Équipée, elle réduit de 3 les dégâts subis, avec un minimum de 1.'},salve:{name:'Remède de mousse',icon:'✚',max:64,type:'Consommable',desc:'Restaure jusqu’à 30 PV.'}};
 let level=1,xp=0,skillPoints=0,power=0,vitality=0,sharp=0,hp=100,maxHp=100,selected=-1,tab='bag',msgUntil=0;
 let coins = 0;
+let temper = 0;
 const equipped = {sword: null, armor: null};
 const rawSteel = mat(0xa6a7a4,.48,.53);
 const cuirass = oval(0,.29,0,.298,.36,.176,mat(0x685044),torso);
@@ -172,7 +190,7 @@ const saveKey = 'chatgpt-mmorpg:senko:v1';
 function saveCharacter() {
   try {
     localStorage.setItem(saveKey, JSON.stringify({
-      level, xp, skillPoints, power, vitality, sharp, inventory, coins, hp, equipped,
+      level, xp, skillPoints, power, vitality, sharp, inventory, coins, hp, equipped, temper,
       position: [player.position.x, player.position.z, player.rotation.y],
       groundLoot: loots.map(({id,n,root}) => ({id,n,x:root.position.x,z:root.position.z})),
       encounterState: monsters.map(m => ({
@@ -199,6 +217,7 @@ function loadCharacter() {
     vitality = integer(data.vitality, 0, level - 1 - power);
     skillPoints = integer(data.skillPoints, 0, level - 1 - power - vitality);
     sharp = integer(data.sharp, 0, 1);
+    temper = integer(data.temper, 0, 1);
     maxHp = 100 + vitality * 10;
     hp = integer(data.hp, 1, maxHp, maxHp);
     if (Array.isArray(data.position)) {
@@ -251,12 +270,12 @@ function loadCharacter() {
 
 const struck=new Set(),monsters=[],loots=[];
 const grindX=-3,grindZ=3;const grind=group(grindX,.17,grindZ);block(1.2,.18,.85,0,.09,0,stone[2],grind);for(const x of [-.43,.43]){block(.17,.75,.6,x,.47,0,wood,grind);block(.25,.14,.7,x,.86,0,iron,grind)}const wheel=cyl(.47,.47,.23,0,.91,0,stone[3],grind,32);wheel.rotation.z=Math.PI/2;cyl(.075,.075,1.23,0,.91,0,iron,grind).rotation.z=Math.PI/2;block(.25,.065,.60,.64,.91,.25,wood,grind);const marker=mesh(new T.RingGeometry(.76,.84,40),new T.MeshBasicMaterial({color:0xd2ad66,side:T.DoubleSide}),grindX,.19,grindZ,scene,false);marker.rotation.x=-Math.PI/2;obstacles.push({x:grindX,z:grindZ,r:.66});const sharpenBtn=document.getElementById('sharpenBtn');let grindTime=0;function nearGrind(){return Math.hypot(player.position.x-grindX,player.position.z-grindZ)<1.85}function sharpenWeapon(){if(!nearGrind()||!panel.hidden||attack||dodge||sharp>=1)return;sharp++;grindTime=1;notice('Épée aiguisée : '+damage()+' dégâts (+3)');saveCharacter();if(!panel.hidden)renderPanel()}sharpenBtn.onclick=sharpenWeapon;addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat)sharpenWeapon()});function updateGrind(dt){sharpenBtn.hidden=!nearGrind()||!panel.hidden||!!attack||!!dodge;sharpenBtn.disabled=sharp>=1;sharpenBtn.textContent=sharp>=1?'Épée déjà aiguisée':'Aiguiser l’épée (+3 dégâts)';if(grindTime>0){grindTime=Math.max(0,grindTime-dt);wheel.rotateY(dt*9)}}
-function damage(){return 12+(level-1)*2+power*3+sharp*3+(equipped.sword===null?0:4)}
+function damage(){return 12+(level-1)*2+power*3+sharp*3+(equipped.sword===null?0:4+temper*3)}
 function notice(t){document.getElementById('msg').textContent=t;msgUntil=simTime+3}
 function addItem(id,n){if(id==="coin"){const credited=Math.min(n,Number.MAX_SAFE_INTEGER-coins);coins+=credited;renderCredits();return n-credited}const def=items[id];if(!def)return n;for(let i=0;i<40&&n;i++){const v=inventory[i];if(v&&v.id===id&&v.n<def.max){const q=Math.min(n,def.max-v.n);v.n+=q;n-=q}}for(let i=0;i<40&&n;i++)if(!inventory[i]){const q=Math.min(n,def.max);inventory[i]={id,n:q};n-=q}return n}
 function updateStats(){document.getElementById('hpText').textContent=Math.ceil(hp)+'/'+maxHp;document.getElementById('hp').style.width=100*hp/maxHp+'%';document.getElementById('levelText').textContent='Niv. '+level+' · XP '+xp+'/'+(level*50);document.getElementById('xp').style.width=100*xp/(level*50)+'%'}
 function earn(n){xp+=n;while(xp>=level*50){xp-=level*50;level++;skillPoints++;hp=maxHp;notice('Niveau '+level+' ! +1 point de compétence')}saveCharacter()}
-function renderPanel(){if(tab==='merchant'){renderMerchant();return}sysTitle.textContent=tab==='bag'?'INVENTAIRE // SYS_ERR':'COMPÉTENCES // SYS_ERR';sysBody.replaceChildren();const el=(tag,txt,parent=sysBody)=>{const e=document.createElement(tag);e.textContent=txt;parent.append(e);return e};if(tab==='bag'){el('div',inventory.filter(Boolean).length+'/40 cases · '+(equipped.sword===null?'Épée d’entraînement':'Épée brute')+' · Aiguisage +'+(sharp*3)+' · '+damage()+' dégâts');const grid=el('div','');grid.id='slots';inventory.forEach((v,i)=>{const b=el('button',v?items[v.id].icon:'·',grid);b.className='slot'+(selected===i?' selected':'');b.title=v?items[v.id].name:'Vide';b.setAttribute('aria-label',v?items[v.id].name+' × '+v.n:'Case vide');b.style.touchAction='manipulation';if(v)el('b',isEquipped(i)?'✓':String(v.n),b);b.onclick=()=>{selected=i;renderPanel()}});const v=inventory[selected];const d=el('div','');d.id='details';if(v){const def=items[v.id];el('strong',def.icon+' '+def.name,d);el('p',def.type+' · Quantité : '+v.n+' / '+def.max,d);el('p',def.desc,d);if(v.id==='sword'||v.id==='armor'){const action=el('button',isEquipped(selected)?'Retirer':'Équiper',d);action.onclick=()=>toggleEquipment(selected)}}else el('p','Sélectionne un objet dans ton sac pour afficher sa fiche.',d);}else{el('p','Niveau '+level+' · '+skillPoints+' point(s) disponible(s)');for(const [name,desc,act] of [['Force','+3 dégâts',()=>power++],['Vitalité','+10 PV max',()=>{vitality++;maxHp+=10;hp+=10}]]){el('p',name+' : '+(name==='Force'?power:vitality)+' · '+desc);const b=el('button','Améliorer');b.disabled=!skillPoints;b.onclick=()=>{if(skillPoints){skillPoints--;act();saveCharacter();updateStats();renderPanel()}}}}}
+function renderPanel(){panel.classList.toggle('shop',tab==='merchant');if(tab==='merchant'){renderMerchant();return}sysTitle.textContent=tab==='bag'?'INVENTAIRE // SYS_ERR':'COMPÉTENCES // SYS_ERR';sysBody.replaceChildren();const el=(tag,txt,parent=sysBody)=>{const e=document.createElement(tag);e.textContent=txt;parent.append(e);return e};if(tab==='bag'){el('div',inventory.filter(Boolean).length+'/40 cases · '+(equipped.sword===null?'Épée d’entraînement':'Épée brute')+' · Aiguisage +'+(sharp*3)+' · '+damage()+' dégâts');const grid=el('div','');grid.id='slots';inventory.forEach((v,i)=>{const b=el('button',v?'':'·',grid);if(v)b.append(itemIcon(v.id));b.className='slot'+(selected===i?' selected':'');b.title=v?items[v.id].name:'Vide';b.setAttribute('aria-label',v?items[v.id].name+' × '+v.n:'Case vide');b.style.touchAction='manipulation';if(v)el('b',isEquipped(i)?'✓':String(v.n),b);b.onclick=()=>{selected=i;renderPanel()}});const v=inventory[selected];const d=el('div','');d.id='details';if(v){const def=items[v.id];el('strong',def.icon+' '+def.name,d);el('p',def.type+' · Quantité : '+v.n+' / '+def.max,d);el('p',def.desc,d);if(v.id==='sword'||v.id==='armor'){const action=el('button',isEquipped(selected)?'Retirer':'Équiper',d);action.onclick=()=>toggleEquipment(selected)}if(v.id==='salve'){const action=el('button','Utiliser',d);action.disabled=hp>=maxHp;action.onclick=useSalve}}else el('p','Sélectionne un objet dans ton sac pour afficher sa fiche.',d);}else{el('p','Niveau '+level+' · '+skillPoints+' point(s) disponible(s)');for(const [name,desc,act] of [['Force','+3 dégâts',()=>power++],['Vitalité','+10 PV max',()=>{vitality++;maxHp+=10;hp+=10}]]){el('p',name+' : '+(name==='Force'?power:vitality)+' · '+desc);const b=el('button','Améliorer');b.disabled=!skillPoints;b.onclick=()=>{if(skillPoints){skillPoints--;act();saveCharacter();updateStats();renderPanel()}}}}}
 function openPanel(t){if(!panel.hidden&&tab===t){panel.hidden=true;return}tab=t;panel.hidden=false;joyX=joyY=0;keys.clear();guard=false;moveV.set(0,0,0);document.getElementById('knob').style.transform='';renderPanel()}
 document.getElementById('bagBtn').onclick=()=>openPanel('bag');document.getElementById('skillBtn').onclick=()=>openPanel('skills');document.getElementById('closeSys').onclick=()=>panel.hidden=true;addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='KeyI')openPanel('bag');if(e.code==='KeyK')openPanel('skills');if(e.code==='Escape')panel.hidden=true});
 const merchant = group(0, .17, 8);
@@ -322,40 +341,115 @@ addEventListener('keydown', event => {
   if (event.code === 'KeyE' && !event.repeat) openMerchant();
 });
 
-function sellLoot(id) {
-  const slot = inventory.findIndex((entry,index) => entry?.id === id && !isEquipped(index));
-  const price = Object.prototype.hasOwnProperty.call(buyback, id) ? buyback[id] : 0;
-  if (slot < 0 || !price) return 'Objet indisponible.';
-  if (Number.MAX_SAFE_INTEGER - coins < price) return 'La bourse est pleine.';
-  if (--inventory[slot].n === 0) inventory[slot] = null;
-  coins += price;
+function itemIcon(id) {
+  const icon = document.createElement('span');
+  icon.className = 'item-icon item-' + id;
+  icon.setAttribute('aria-hidden','true');
+  if (id !== 'sword' && id !== 'armor' && id !== 'salve') icon.textContent = items[id].icon;
+  return icon;
+}
+
+function sellLoot(index) {
+  const entry = Number.isInteger(index) ? inventory[index] : null;
+  if (!entry || isEquipped(index) || !Object.prototype.hasOwnProperty.call(buyback, entry.id)) {
+    return 'Pile indisponible.';
+  }
+  const payout = buyback[entry.id] * entry.n;
+  if (Number.MAX_SAFE_INTEGER - coins < payout) return 'La bourse est pleine.';
+  inventory[index] = null;
+  coins += payout;
   renderCredits();
   saveCharacter();
-  return items[id].name + ' vendu · +' + price + ' crédits';
+  return entry.n + ' × ' + items[entry.id].name + ' vendu · +' + payout + ' crédits';
+}
+
+function materialCount(id) {
+  return inventory.reduce((sum, entry) => sum + (entry?.id === id ? entry.n : 0), 0);
+}
+
+function consumeMaterial(id, quantity) {
+  for (let index = 0; index < inventory.length && quantity > 0; index++) {
+    const entry = inventory[index];
+    if (entry?.id !== id) continue;
+    const taken = Math.min(quantity, entry.n);
+    entry.n -= taken;
+    quantity -= taken;
+    if (!entry.n) inventory[index] = null;
+  }
+}
+
+function brewSalve() {
+  if (materialCount('gel') < 3) return 'Il faut trois gels.';
+  const before = inventory.map(entry => entry && {...entry});
+  consumeMaterial('gel',3);
+  if (addItem('salve',1)) {
+    inventory.splice(0,inventory.length,...before);
+    return 'Le sac est plein.';
+  }
+  saveCharacter();
+  return 'Remède préparé.';
+}
+
+function useSalve() {
+  const entry = inventory[selected];
+  if (entry?.id !== 'salve' || hp >= maxHp) return;
+  hp = Math.min(maxHp,hp+30);
+  if (--entry.n === 0) inventory[selected] = null;
+  saveCharacter();
+  updateStats();
+  renderPanel();
+}
+
+function reinforceSword() {
+  if (temper || equipped.sword === null || materialCount('fang') < 4 || coins < 16) {
+    return 'Équipe une épée brute et apporte quatre crocs et 16 crédits.';
+  }
+  consumeMaterial('fang',4);
+  coins -= 16;
+  temper = 1;
+  renderCredits();
+  saveCharacter();
+  return 'Épées brutes renforcées · +3 dégâts.';
 }
 
 function renderMerchant(message = '') {
-  sysTitle.textContent = 'Marchand du camp';
+  sysTitle.textContent = 'Comptoir du camp';
   sysBody.replaceChildren();
-  const status = document.createElement('p');
-  status.setAttribute('role', 'status');
-  status.textContent = (message || 'Sélectionne un objet pour en vendre un exemplaire.') + ' · Solde : ' + coins.toLocaleString('fr-FR') + ' crédits';
-  sysBody.append(status);
-  for (const [id, price] of Object.entries(buyback)) {
-    const quantity = inventory.reduce((sum, entry, index) => sum + (entry?.id === id && !isEquipped(index) ? entry.n : 0), 0);
-    if (!quantity) continue;
-    const row = document.createElement('p');
-    const button = document.createElement('button');
-    button.textContent = items[id].name + ' × ' + quantity + ' · Vendre 1 pour ' + price + ' crédits';
-    button.onclick = () => renderMerchant(sellLoot(id));
-    row.append(button);
-    sysBody.append(row);
-  }
-  if (sysBody.children.length === 1) {
-    const empty = document.createElement('p');
-    empty.textContent = 'Aucun butin à vendre.';
-    sysBody.append(empty);
-  }
+  const element = (tag,text,className,parent=sysBody) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (className) node.className = className;
+    parent.append(node);
+    return node;
+  };
+  element('p','◎ '+coins.toLocaleString('fr-FR')+' crédits','shop-summary');
+  if(message) element('p',message,'').setAttribute('role','status');
+
+  const row = (id,title,detail,actionText,action,disabled=false) => {
+    const entry = element('div','','shop-row');
+    entry.append(itemIcon(id));
+    const label = element('div',title,'',entry);
+    element('small',detail,'',label);
+    const button = element('button',actionText,'',entry);
+    button.disabled = disabled;
+    button.onclick = () => renderMerchant(action());
+  };
+  element('h3','Rachat du butin','shop-section');
+  let listed = 0;
+  inventory.forEach((entry,index) => {
+    if (!entry || isEquipped(index) || !Object.prototype.hasOwnProperty.call(buyback,entry.id)) return;
+    listed++;
+    const payout = entry.n * buyback[entry.id];
+    row(entry.id,items[entry.id].name+' × '+entry.n,buyback[entry.id]+' crédits / unité',
+      'Vendre · '+payout,() => sellLoot(index));
+  });
+  if (!listed) element('p','Aucun butin disponible à la vente.','');
+
+  element('h3','Atelier','shop-section');
+  row('salve','Remède de mousse','3 gels · restaure jusqu’à 30 PV',
+    'Préparer',brewSalve,materialCount('gel')<3);
+  row('sword','Renfort d’épée brute',temper?'Renfort acquis':'4 crocs + 16 crédits · +3 dégâts',
+    'Renforcer',reinforceSword,!!temper || equipped.sword===null || materialCount('fang')<4 || coins<16);
 }
 
 const arena=group(0,0,0);const ring=mesh(new T.RingGeometry(8.35,8.48,72),new T.MeshBasicMaterial({color:0xb36455,side:T.DoubleSide}),20,.017,0,arena,false);ring.rotation.x=-Math.PI/2;
