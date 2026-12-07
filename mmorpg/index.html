@@ -279,7 +279,7 @@ for (const x of [-.54, .52]) {
 }
 
 const merchantBody = group(0, 0, -.42, merchant);
-oval(0, 1.18, 0, .29, .45, .19, merchantWool, merchantBody);
+oval(0, 1.18, 0, .259, .45, .19, merchantWool, merchantBody);
 oval(0, 1.72, .025, .14, .19, .145, bodySkin, merchantBody);
 oval(0, 1.83, -.03, .15, .10, .145, hair, merchantBody);
 oval(0, 1.68, .156, .031, .046, .044, bodySkin, merchantBody);
@@ -292,9 +292,9 @@ const sash = block(.48, .097, .33, 0, 1.04, 0, leather, merchantBody);
 sash.rotation.z = .07;
 block(.085, .075, .027, 0, 1.04, .18, gold, merchantBody);
 for (const side of [-1, 1]) {
-  const arm = oval(side * .32, 1.20, .07, .10, .29, .10, merchantWool, merchantBody);
-  arm.rotation.z = side * -.28;
-  oval(side * .31, .99, .15, .066, .085, .064, bodySkin, merchantBody);
+  const arm = oval(side * .249, 1.20, .06, .105, .29, .105, merchantWool, merchantBody);
+  arm.rotation.z = side * .11;
+  oval(side * .27, .95, .12, .067, .085, .064, bodySkin, merchantBody);
   oval(side * .13, .52, 0, .11, .38, .11, leather, merchantBody);
 }
 block(1.40, .12, .70, 0, .86, .27, wood, merchant);
