@@ -7,7 +7,16 @@ html,body{overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callou
 <div id="vignette"></div><div id="hud"><div class="top"><div class="panel"><strong>UN MILLION DE FEUILLES</strong><br><small id="mode"></small><br><span id="progress"></span><br><small class="revision">Prototype 0.13</small></div><div class="panel" id="stats"></div></div><div id="cross"></div><div id="notice" hidden></div><div id="prompt"></div><div class="bottom"><div class="joy" id="joy"><div id="knob"></div></div><div class="actions"><button id="swap">Équipement</button><button id="act">Interagir</button></div></div></div>
 <div class="modal" id="modal"><div class="sheet"><div class="terminal-header"><span>● TERMINAL 01 / RÉSEAU INTERNE</span><span>EN LIGNE</span></div><h2>Gestion de l’entrepôt</h2><div id="shop"></div><p><small>Déplacement : joystick / ZQSD ou WASD. Regarde en glissant sur la scène. Les achats se font à ce poste. Le broyeur se commande directement sur la machine.</small></p><button id="close">Quitter le terminal</button></div></div>
 <script type="module">
-import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+const loadmsg=document.getElementById('loadmsg');
+let T;
+try{
+ T=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js');
+}catch(primaryError){
+ try{T=await import('https://unpkg.com/three@0.160.1/build/three.module.js');}
+ catch(secondaryError){if(loadmsg)loadmsg.textContent='Impossible de télécharger Three.js. Essaie Safari ou vérifie la connexion.';throw secondaryError;}
+}
+window.addEventListener('error',e=>{if(loadmsg)loadmsg.textContent='Erreur 3D : '+e.message;});
+window.addEventListener('unhandledrejection',e=>{if(loadmsg)loadmsg.textContent='Erreur de chargement : '+String(e.reason).slice(0,160);});
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.floor(n).toLocaleString('fr-FR'), money=n=>n.toLocaleString('fr-FR',{maximumFractionDigits:2});
 const types=[{name:'Classique',cost:75,repair:5,amount:100,color:0x87b957},{name:'Pro',cost:300,repair:20,amount:500,color:0x579ac9},{name:'Max',cost:1200,repair:75,amount:2000,color:0xd6ad4b}];
@@ -198,4 +207,4 @@ intake.material.color.setHex(state.job?0xffe49c:0xf0a344);warm.intensity=state.j
 if(now>noticeUntil)$('notice').hidden=true;tick+=dt;if(tick>.15){tick=0;target=findTarget();$('prompt').textContent=target?target.label:'Explore l’entrepôt';hud();}
 renderer.render(scene,cam);}
 document.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('selectstart',e=>e.preventDefault());for(const event of ['gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>e.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});hud();$('boot').remove();requestAnimationFrame(loop);setInterval(save,5000);
-</script><script>setTimeout(function(){var b=document.getElementById('loadmsg');if(b)b.textContent='Le moteur 3D ne répond pas. Vérifie la connexion Internet puis recharge.'},12000)</script></body></html>
+</script><script>setTimeout(function(){var b=document.getElementById('loadmsg');if(b&&!b.textContent.startsWith('Erreur')&&!b.textContent.startsWith('Impossible'))b.textContent='Le moteur 3D ne démarre pas. Recharge ou essaie Safari.'},12000)</script></body></html>
