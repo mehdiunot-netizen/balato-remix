@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'index.html'
       - 'rpg/**'
       - '.github/workflows/pages-rpg.yml'
   workflow_dispatch:
